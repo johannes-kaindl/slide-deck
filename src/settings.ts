@@ -322,7 +322,7 @@ export class SlideDeckSettingTab extends PluginSettingTab {
     setting.addDropdown((c) => { for (const e of themes) c.addOption(e.key, e.label ?? e.key); c.setValue(exportPick).onChange((v) => { exportPick = v; }); });
     setting.addButton((b) => b.setButtonText(t("settings.exportTheme.button")).onClick(async () => {
       const entry = this.plugin.themeStore.resolve(exportPick);
-      const path = await writeThemeCss(this.app.vault.adapter, this.plugin.settings.themesFolder, entry.key, entry.themeCss);
+      const path = await writeThemeCss(this.app, this.plugin.settings.themesFolder, entry.key, entry.themeCss);
       new Notice(t("notice.themeExported", path));
       await this.plugin.refreshThemes();
       this.refreshUi(); // a new theme file may have appeared → re-render definitions (dropdown + chips)

@@ -2,6 +2,7 @@ import { App, FileSystemAdapter, Notice, type DataAdapter } from "obsidian";
 import { keyFromFilename } from "./vendor/deck-core/pure/theme-key";
 import { normalizeFolder } from "./vendor/kit/folder-hide";
 import { ensureDir } from "./vendor/kit/ensure-dir";
+import { reservePath } from "./vendor/kit-obsidian/path-reservation";
 
 /** List *.css in the themes folder; each becomes { key, css }. Unreadable files are skipped. */
 export async function scanThemeFiles(adapter: DataAdapter, folder: string): Promise<{ key: string; css: string }[]> {
@@ -21,17 +22,26 @@ export async function scanThemeFiles(adapter: DataAdapter, folder: string): Prom
 }
 
 /** Write a theme's CSS into the folder as <key>.css (or <key>-copy.css… to avoid clobbering).
- *  Returns the path written. Creates the folder on demand. */
-export async function writeThemeCss(adapter: DataAdapter, folder: string, key: string, css: string): Promise<string> {
+ *  Returns the path written. Creates the folder on demand. Each candidate is reserved (obsidian-kit `path-reservation`) before the check, so two
+ *  copies started together (a double click) do not write the same name: the adapter overwrites silently. */
+export async function writeThemeCss(app: App, folder: string, key: string, css: string): Promise<string> {
+  const adapter = app.vault.adapter;
   const dir = normalizeFolder(folder);
   if (dir) await ensureDir(adapter, dir);
   const pathFor = (name: string) => (dir ? `${dir}/${name}` : name);
-  let path = pathFor(`${key}.css`);
-  let n = 1;
-  while (await adapter.exists(path)) { path = pathFor(`${key}-copy${n > 1 ? n : ""}.css`); n++; }
   const header = `/* slide-deck theme: ${key} — edit the --sd-* tokens below.\n   The frontmatter "theme:" value is this file's name without ".css". */\n`;
-  await adapter.write(path, header + css);
-  return path;
+  for (let n = 0; ; n++) {
+    const path = pathFor(n === 0 ? `${key}.css` : `${key}-copy${n > 1 ? n : ""}.css`);
+    const release = reservePath(app, path);
+    if (release === null) continue; // another call is writing this name right now
+    try {
+      if (await adapter.exists(path)) continue;
+      await adapter.write(path, header + css);
+      return path;
+    } finally {
+      release();
+    }
+  }
 }
 
 /** Open the themes folder in the system file manager (desktop only). Falls back to a Notice. */

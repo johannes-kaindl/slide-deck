@@ -1,10 +1,10 @@
 {
   "source": "obsidian-kit",
-  "version": "0.111.0",
-  "sha": "3ba6442",
+  "version": "0.115.0",
+  "sha": "166ccc8",
   "vendored": "kit-css.ts, obsidian-mock.ts, window-timers.ts, linear-probe.ts",
-  "code_kit_version": "0.93.0",
-  "code_kit_sha": "8f43ca7",
+  "code_kit_version": "0.96.0",
+  "code_kit_sha": "988fd2d",
   "code_kit_vendored": "remote-sources.json, happy-dom-blind.json",
   "license": "AGPL-3.0-or-later"
 }
