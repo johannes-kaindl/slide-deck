@@ -1,11 +1,8 @@
 # GUI-Smoke — Checkliste
 
-Was gegen ein **laufendes** Obsidian geprüft wird, weil die vitest-Suite es strukturell nicht
-kann: sie läuft mit `environment: "node"` — kein DOM, kein iframe, keine Schrift-Metriken.
-Alles zwischen „das Deck ist geparst" und „die Folie steht im Fenster" ist dort unsichtbar.
+Was gegen ein **laufendes** Obsidian geprüft wird, weil die vitest-Suite es strukturell nicht kann: sie läuft mit `environment: "node"` — kein DOM, kein iframe, keine Schrift-Metriken. Alles zwischen „das Deck ist geparst" und „die Folie steht im Fenster" ist dort unsichtbar.
 
-**Automatisiert:** `npm run smoke:gui -- --port <port>` (`scripts/gui-smoke.ts`; `--port` ist Pflicht, `--vault` hat die Plugin-Id als Standard).
-**Von Hand bleibt**, was ein Treiber nicht entscheiden kann — unten in § Hand-Runde.
+**Automatisiert:** `npm run smoke:gui -- --port <port>` (`scripts/gui-smoke.ts`; `--port` ist Pflicht, `--vault` hat die Plugin-Id als Standard). **Von Hand bleibt**, was ein Treiber nicht entscheiden kann — unten in § Hand-Runde.
 
 ## Vorbereitung
 
@@ -14,10 +11,7 @@ npm run build
 npm run shots:obsidian -- --setup      # Staging-Vault aus docs/images/fixture/ bauen
 ```
 
-Der Vault heißt `slide-deck` und liegt unter `$STAGING_VAULTS_DIR`. Er ist Wegwerfware: verloren
-heißt neu gebaut. Ein Lauf gegen den Arbeitsvault ist **kein** Ersatz — dort liegt der
-Store-Build statt des Repo-Stands, und `manifest.version` sieht den Unterschied nicht (beide
-tragen dieselbe Nummer). Der Treiber prüft die Herkunft deshalb per sha1, bevor er misst.
+Der Vault heißt `slide-deck` und liegt unter `$STAGING_VAULTS_DIR`. Er ist Wegwerfware: verloren heißt neu gebaut. Ein Lauf gegen den Arbeitsvault ist **kein** Ersatz — dort liegt der Store-Build statt des Repo-Stands, und `manifest.version` sieht den Unterschied nicht (beide tragen dieselbe Nummer). Der Treiber prüft die Herkunft deshalb per sha1, bevor er misst.
 
 ⚠️ **Vor dem Lauf: eine eigene Zweitinstanz, nie die reguläre.** Der Treiber verlangt `--port <port>` (kein Standardport; 9222 gehört der regulären Instanz) und nutzt **keine** laufende Instanz mit: ein eigenes Profil `UD`, ein eigener Port, der CDP-Lock. Das Rezept steht im Kopf von `scripts/gui-smoke.ts`; in Kurzform:
 
@@ -106,21 +100,11 @@ Der erste Lauf nach der Profilanlage ist ein Aufwärmlauf. Verbindliche Regeln z
 | PD2 | Desktop-PDF ohne Druckdialog | `plugin.exportPdf()` schreibt `<Export-Ordner>/<Notiz>.pdf`; gemessen am Byte-Strom: `%PDF`, `/Count` = Folienzahl, `/MediaBox` aller Seiten 960×540 pt (Canvas 1280×720 px × 0,75), Producer `Skia/PDF`. Mit `SMOKE_PDF_DIR` (ohne `focus`-Lock) oder `SMOKE_SHOT_DIR` wird das PDF abgelegt und mit `pdftoppm` zu PNG gerendert, die Seiten sieht man selbst an |
 | PD1 | Mobiler PDF-Export: die lose Datei führt kein Skript aus | `plugin.exportPdf({ mobile: true })` (der mobile Zweig ist auf dem Desktop nicht anwählbar: `app.emulateMobile` ändert `Platform.isDesktopApp` nicht) schreibt die HTML-Datei, `openWithDefaultApp` ist ersetzt. Die Notiz trägt `<script>`, `<img onerror>`, `<a href="javascript:">` und ein `<iframe srcdoc>`; die Datei wird in einen Rahmen **ohne** `sandbox` geladen. **Gegenprobe im Punkt:** dieselbe Datei ohne das Policy-`meta` lässt alle vier Muster laufen (Marken), mit Policy keins; `data:`-Bild, KaTeX-Formel und Mermaid-SVG stehen; ein `http:`-Bild wird gesperrt, ein `https:`-Bild nicht. Mit `SMOKE_SHOT_DIR` zwei Bilder (je Folie) |
 
-**A8 und D2 fahren gegen `docs/themes/regression-deck.md`.** Der Treiber schreibt den Prüfling zur
-Laufzeit als `Regression deck.md` in den Vault und räumt ihn danach in den Papierkorb (`--keep`
-lässt ihn liegen). Bewusst keine zweite Kopie im Fixture: der Prüfling hat eine Quelle, und die
-Gegenprobe soll die Quelle treffen, nicht einen Stand von gestern.
+**A8 und D2 fahren gegen `docs/themes/regression-deck.md`.** Der Treiber schreibt den Prüfling zur Laufzeit als `Regression deck.md` in den Vault und räumt ihn danach in den Papierkorb (`--keep` lässt ihn liegen). Bewusst keine zweite Kopie im Fixture: der Prüfling hat eine Quelle, und die Gegenprobe soll die Quelle treffen, nicht einen Stand von gestern.
 
-**B2 ist der Wächter für den Befund von CORE-TEST-04** (`unauthorized` fehlte im Wörterbuch,
-die Oberfläche zeigte den Schlüssel und sah aus wie ein plausibler String). Der Typecheck deckt
-seither die Endpunkt-Statusklassen ab; **jeder andere** Schlüssel fällt weiterhin nur hier auf.
+**B2 ist der Wächter für den Befund von CORE-TEST-04** (`unauthorized` fehlte im Wörterbuch, die Oberfläche zeigte den Schlüssel und sah aus wie ein plausibler String). Der Typecheck deckt seither die Endpunkt-Statusklassen ab; **jeder andere** Schlüssel fällt weiterhin nur hier auf.
 
-**B5 misst die Sache, nicht ihr Mittel — und die Gegenprobe hat gezeigt, warum das nötig war.**
-`hostFor()` reicht *ein* Setting an einen §8-Block weiter, der darin *mehrere* Zeilen zeichnet.
-Obsidians `.setting-item` ist `display:flex; flex-direction:row` — ohne Gegenmaßnahme stünden
-Endpunkt-Liste, Modellfeld und Denk-Schalter nebeneinander statt untereinander (das Risiko aus
-0.6.0). Die Aufgabe hatte dafür „einen Punkt auf `display`/`flex-direction` des Hosts" verlangt.
-**Ein solcher Punkt hätte den benannten Defekt nicht gefunden.**
+**B5 misst die Sache, nicht ihr Mittel — und die Gegenprobe hat gezeigt, warum das nötig war.** `hostFor()` reicht *ein* Setting an einen §8-Block weiter, der darin *mehrere* Zeilen zeichnet. Obsidians `.setting-item` ist `display:flex; flex-direction:row` — ohne Gegenmaßnahme stünden Endpunkt-Liste, Modellfeld und Denk-Schalter nebeneinander statt untereinander (das Risiko aus 0.6.0). Die Aufgabe hatte dafür „einen Punkt auf `display`/`flex-direction` des Hosts" verlangt. **Ein solcher Punkt hätte den benannten Defekt nicht gefunden.**
 
 Gemessen am 2026-09-03 mit drei Sabotagen:
 
@@ -130,130 +114,43 @@ Gemessen am 2026-09-03 mit drei Sabotagen:
 | nur `display: block` aus `styles.css` | grün | die Klasse ist gestrippt, der Host ist ohnehin ein `div` |
 | **beides** | **rot** | 3 Hosts `display:flex`, 0 mit gestapelten Kindern |
 
-**Die Blöcke hängen also an zwei unabhängigen Riegeln, nicht an einem.** Das ist keine Schwäche
-des Prüfpunkts, sondern eine Eigenschaft des Aufbaus: solange ein Riegel hält, ist die Sache in
-Ordnung, und ein roter Punkt wäre falsch. Deshalb misst B5 den **Zustand** („stapeln sie?") statt
-eines der beiden Mittel — ein Punkt auf `settingBodyHost` allein wäre bei Sabotage 1 rot geworden,
-obwohl die Oberfläche korrekt aussieht, und ein Punkt auf `display` allein wäre dort grün
-geblieben, ohne je etwas gemessen zu haben.
+**Die Blöcke hängen also an zwei unabhängigen Riegeln, nicht an einem.** Das ist keine Schwäche des Prüfpunkts, sondern eine Eigenschaft des Aufbaus: solange ein Riegel hält, ist die Sache in Ordnung, und ein roter Punkt wäre falsch. Deshalb misst B5 den **Zustand** („stapeln sie?") statt eines der beiden Mittel — ein Punkt auf `settingBodyHost` allein wäre bei Sabotage 1 rot geworden, obwohl die Oberfläche korrekt aussieht, und ein Punkt auf `display` allein wäre dort grün geblieben, ohne je etwas gemessen zu haben.
 
-⚠️ **Der Umkehrschluss steht auch fest:** ein Ausfall eines einzelnen Riegels bleibt unbemerkt.
-Wer `settingBodyHost` entfernt, weil „der Smoke ja grün bleibt", nimmt dem Aufbau die Redundanz,
-ohne dass irgendetwas widerspricht — die Doppelung ist Absicht und gehört nicht wegoptimiert.
+⚠️ **Der Umkehrschluss steht auch fest:** ein Ausfall eines einzelnen Riegels bleibt unbemerkt. Wer `settingBodyHost` entfernt, weil „der Smoke ja grün bleibt", nimmt dem Aufbau die Redundanz, ohne dass irgendetwas widerspricht — die Doppelung ist Absicht und gehört nicht wegoptimiert.
 
-Die Gegenkontrolle auf das gewöhnliche `.setting-item` ist Pflicht, nicht Zierde: in einer
-Obsidian-Version, die es nicht mehr als Flex-Row zeichnet, wäre „Host ist nicht flex" gratis wahr
-und der Punkt grün ohne Gegenstand — dasselbe Muster wie bei A3.
+Die Gegenkontrolle auf das gewöhnliche `.setting-item` ist Pflicht, nicht Zierde: in einer Obsidian-Version, die es nicht mehr als Flex-Row zeichnet, wäre „Host ist nicht flex" gratis wahr und der Punkt grün ohne Gegenstand — dasselbe Muster wie bei A3.
 
-**M ist der einzige Beleg, den `deck-core` nicht selbst führen kann.** `mermaidVarsFromDocument`
-hängt eine `.sd-slide`-Sonde ins Deck-Dokument und liest die Tokens per `getComputedStyle` —
-ohne Browser gibt es nichts zu messen, und `vitest` läuft dort wie hier mit
-`environment: "node"`. Der Abschnitt stellt seinen Gegenstand selbst her: er legt ein
-Ordner-Theme (`zz-mermaid-probe.css`) und eine Prüfnotiz an und räumt beide in den Papierkorb.
-Zwei Eigenschaften der Theme-Datei sind Absicht — die Farbe kommt über eine `var()`-Kette, und
-`--sd-surface` ist zweimal deklariert. Genau daran wäre der billigere Weg gescheitert, der bei
-der Entscheidung zur Wahl stand (Regex im Pure-Core): er hätte den Literaltext
-`var(--probe-akzent)` an Mermaid gereicht. **Der Punkt misst damit nicht nur, dass die
-Ableitung wirkt, sondern den Fall, für den sie so gebaut wurde.**
+**M ist der einzige Beleg, den `deck-core` nicht selbst führen kann.** `mermaidVarsFromDocument` hängt eine `.sd-slide`-Sonde ins Deck-Dokument und liest die Tokens per `getComputedStyle` — ohne Browser gibt es nichts zu messen, und `vitest` läuft dort wie hier mit `environment: "node"`. Der Abschnitt stellt seinen Gegenstand selbst her: er legt ein Ordner-Theme (`zz-mermaid-probe.css`) und eine Prüfnotiz an und räumt beide in den Papierkorb. Zwei Eigenschaften der Theme-Datei sind Absicht — die Farbe kommt über eine `var()`-Kette, und `--sd-surface` ist zweimal deklariert. Genau daran wäre der billigere Weg gescheitert, der bei der Entscheidung zur Wahl stand (Regex im Pure-Core): er hätte den Literaltext `var(--probe-akzent)` an Mermaid gereicht. **Der Punkt misst damit nicht nur, dass die Ableitung wirkt, sondern den Fall, für den sie so gebaut wurde.**
 
-M2 ist nicht die Gegenprobe zu M1, sondern ein eigener Gegenstand: ohne ihn wäre M1 auch dann
-grün, wenn die Ableitung eine ausdrückliche Theme-Entscheidung überstimmt — der Defekt, den
-`deck-core` 0.6.0 hatte und 0.6.1 behob. Beide Punkte sind einzeln sabotiert worden
-(Token-Sonde tot → nur M1 rot; `mermaidPinned` ignoriert → nur M2 rot), s. § Durchläufe.
+M2 ist nicht die Gegenprobe zu M1, sondern ein eigener Gegenstand: ohne ihn wäre M1 auch dann grün, wenn die Ableitung eine ausdrückliche Theme-Entscheidung überstimmt — der Defekt, den `deck-core` 0.6.0 hatte und 0.6.1 behob. Beide Punkte sind einzeln sabotiert worden (Token-Sonde tot → nur M1 rot; `mermaidPinned` ignoriert → nur M2 rot), s. § Durchläufe.
 
-**M3–M5 (2026-09-05) hängen am selben Gerüst und messen je zwei Fälle in EINEM Punkt.** Das
-ist kein Sparen an Prüfpunkten, sondern die Absicherung gegen die Falle vom 2026-09-04: der
-Theme-Wechsel zwischen den Fällen läuft über `modify`, und `modify` löst die Neuregistrierung
-**nicht** aus. Ohne `refreshThemes()` dazwischen misst der zweite Fall das Theme des ersten,
-liefert dieselbe Zahl und ist grün, ohne seinen Gegenstand gesehen zu haben. **Zwei
-verschiedene Zahlen im Protokoll sind deshalb der Beleg, dass der Apparat überhaupt wach war** —
-identische wären der stille Fehlschlag, egal welches Vorzeichen sie tragen.
+**M3–M5 (2026-09-05) hängen am selben Gerüst und messen je zwei Fälle in EINEM Punkt.** Das ist kein Sparen an Prüfpunkten, sondern die Absicherung gegen die Falle vom 2026-09-04: der Theme-Wechsel zwischen den Fällen läuft über `modify`, und `modify` löst die Neuregistrierung **nicht** aus. Ohne `refreshThemes()` dazwischen misst der zweite Fall das Theme des ersten, liefert dieselbe Zahl und ist grün, ohne seinen Gegenstand gesehen zu haben. **Zwei verschiedene Zahlen im Protokoll sind deshalb der Beleg, dass der Apparat überhaupt wach war** — identische wären der stille Fehlschlag, egal welches Vorzeichen sie tragen.
 
-Aus demselben Grund löscht M3 das alte PNG, bevor er exportiert: er läuft zweimal über
-dieselbe Notiz, und ein Poll auf `exists` + `size` fände beim zweiten Mal sofort das Artefakt
-des ersten Laufs (der offene Befund an D1/D2). Nach dem Löschen kann eine gefundene Datei nur
-die neue sein.
+Aus demselben Grund löscht M3 das alte PNG, bevor er exportiert: er läuft zweimal über dieselbe Notiz, und ein Poll auf `exists` + `size` fände beim zweiten Mal sofort das Artefakt des ersten Laufs (der offene Befund an D1/D2). Nach dem Löschen kann eine gefundene Datei nur die neue sein.
 
-Jeder der drei stellt seinen Theme-Fall **selbst** her, statt den Stand des Vorgängers zu
-erben. Dass das nötig ist, hat der erste Lauf gezeigt: M3s Ja-Fall erbte das Aufräum-Theme aus
-M5 und maß ein Segment ohne Probefarbe — 0 Pixel gegen 2.256 in der Gegenprobe. Gefangen hat
-es die eingebaute Gegenprobe, weil sie **mehr** lieferte als der Fall, der gewinnen soll.
+Jeder der drei stellt seinen Theme-Fall **selbst** her, statt den Stand des Vorgängers zu erben. Dass das nötig ist, hat der erste Lauf gezeigt: M3s Ja-Fall erbte das Aufräum-Theme aus M5 und maß ein Segment ohne Probefarbe — 0 Pixel gegen 2.256 in der Gegenprobe. Gefangen hat es die eingebaute Gegenprobe, weil sie **mehr** lieferte als der Fall, der gewinnen soll.
 
-⚠️ **Der Abschnitt steht vor D, nicht dahinter.** Der Export-Abschnitt setzt eine Probe-Regel
-ins `customCss` und räumt sie erst im `finally` des Laufs weg; liefe M danach, färbte sie in
-die Messung hinein. Die Probefarben sind zusätzlich verschieden gewählt (`#00838f` gegen
-`#d81b60`) — tauchten in einem roten Protokoll zwei Punkte mit derselben Farbe auf, wäre nicht
-mehr zu sehen, welcher Weg sie dorthin gebracht hat.
+⚠️ **Der Abschnitt steht vor D, nicht dahinter.** Der Export-Abschnitt setzt eine Probe-Regel ins `customCss` und räumt sie erst im `finally` des Laufs weg; liefe M danach, färbte sie in die Messung hinein. Die Probefarben sind zusätzlich verschieden gewählt (`#00838f` gegen `#d81b60`) — tauchten in einem roten Protokoll zwei Punkte mit derselben Farbe auf, wäre nicht mehr zu sehen, welcher Weg sie dorthin gebracht hat.
 
-**N steht vor D, aus demselben Grund wie M:** der Export-Abschnitt setzt eine Probe-Regel ins
-`customCss` und räumt sie erst im `finally` des Laufs weg; liefe N danach, hätte D bereits
-gefärbt, ohne dass N das gebraucht hätte — aber die Reihenfolge ist ohnehin die verbindliche
-Konvention für alles, was vor D läuft.
+**N steht vor D, aus demselben Grund wie M:** der Export-Abschnitt setzt eine Probe-Regel ins `customCss` und räumt sie erst im `finally` des Laufs weg; liefe N danach, hätte D bereits gefärbt, ohne dass N das gebraucht hätte — aber die Reihenfolge ist ohnehin die verbindliche Konvention für alles, was vor D läuft.
 
-**N2 hat beim ersten Anlauf eine falsche Annahme über die Karte widerlegt.** Die naheliegende
-Erwartung — Knopf aktiv, wenn `local-image-generator` registriert ist, Empty-State sonst —
-stimmt nicht: `registerSlotCard` startet die Karte **immer** im Zustand `idle` (Knopf aktiv),
-unabhängig davon, ob die API existiert. `readImageApi(app)` wird erst gelesen, wenn `runSlot`
-läuft — also erst beim Klick auf „Generate". Ein Punkt, der nur den ersten Render liest, hätte
-in beiden Fällen „aktiv" gemeldet und wäre am eigenen Gegenstand vorbeigemessen. N2 klickt
-deshalb den Knopf und liest danach: mit gestubter API läuft `runSlot` bis `status: "blocked"`
-(die Stub-`generate()` liefert `reason: "busy"`) — der Knopf bleibt **aktiv** (Stand seit der
-Schluss-Review-Fixwelle, s. u.), die Karte bleibt die volle Ansicht mit
-`.sd-slot-function`/`.sd-slot-prompt`; ohne API bricht `readImageApi` synchron ab, die Karte
-wird zum Empty-State und trägt laut `renderCard` (früher Return bei `vm.empty`) **keine** der
-beiden Klassen. Genau dieser Kontrast ist die vom Review verlangte Klassenprobe „gegen den Fall
-ohne API".
+**N2 hat beim ersten Anlauf eine falsche Annahme über die Karte widerlegt.** Die naheliegende Erwartung — Knopf aktiv, wenn `local-image-generator` registriert ist, Empty-State sonst — stimmt nicht: `registerSlotCard` startet die Karte **immer** im Zustand `idle` (Knopf aktiv), unabhängig davon, ob die API existiert. `readImageApi(app)` wird erst gelesen, wenn `runSlot` läuft — also erst beim Klick auf „Generate". Ein Punkt, der nur den ersten Render liest, hätte in beiden Fällen „aktiv" gemeldet und wäre am eigenen Gegenstand vorbeigemessen. N2 klickt deshalb den Knopf und liest danach: mit gestubter API läuft `runSlot` bis `status: "blocked"` (die Stub-`generate()` liefert `reason: "busy"`) — der Knopf bleibt **aktiv** (Stand seit der Schluss-Review-Fixwelle, s. u.), die Karte bleibt die volle Ansicht mit `.sd-slot-function`/`.sd-slot-prompt`; ohne API bricht `readImageApi` synchron ab, die Karte wird zum Empty-State und trägt laut `renderCard` (früher Return bei `vm.empty`) **keine** der beiden Klassen. Genau dieser Kontrast ist die vom Review verlangte Klassenprobe „gegen den Fall ohne API".
 
-⚠️ **N2 erwartete zunächst „gesperrt" statt „aktiv" — das war der Stand VOR der
-Schluss-Review-Fixwelle (2026-09-06), nicht ein Fehler des Punkts.** `blocked` sperrte den Knopf
-bis dahin dauerhaft, auch bei heilbaren Gründen — ausgerechnet `busy` sagt dem Nutzer „warte, bis
-er fertig ist", und wer wartete, hatte danach keinen Knopf mehr; der einzige Ausweg war, die
-Notiz komplett neu zu rendern. Der Fix (`slot-card-model.ts`, Fall `blocked`) gibt den Knopf jetzt
-frei, genau wie `error` es schon tat. N2 hielt die alte (fehlerhafte) Erwartung fest, bis der
-Smoke-Lauf nach der Fixwelle sie als rot meldete — der Punkt hat damit **funktioniert**: er
-bewacht jetzt genau die Sackgasse, die gerade behoben wurde, und ein Rücksprung auf „gesperrt"
-wäre die Regression.
+⚠️ **N2 erwartete zunächst „gesperrt" statt „aktiv" — das war der Stand VOR der Schluss-Review-Fixwelle (2026-09-06), nicht ein Fehler des Punkts.** `blocked` sperrte den Knopf bis dahin dauerhaft, auch bei heilbaren Gründen — ausgerechnet `busy` sagt dem Nutzer „warte, bis er fertig ist", und wer wartete, hatte danach keinen Knopf mehr; der einzige Ausweg war, die Notiz komplett neu zu rendern. Der Fix (`slot-card-model.ts`, Fall `blocked`) gibt den Knopf jetzt frei, genau wie `error` es schon tat. N2 hielt die alte (fehlerhafte) Erwartung fest, bis der Smoke-Lauf nach der Fixwelle sie als rot meldete — der Punkt hat damit **funktioniert**: er bewacht jetzt genau die Sackgasse, die gerade behoben wurde, und ein Rücksprung auf „gesperrt" wäre die Regression.
 
-**Der zweite Treiberfehler beim Bauen von N2: zwei offene Leseansichten teilen sich `document`.**
-Ein frisches Blatt pro `knopfZustand`-Aufruf (`getLeaf(true)`) reicht nicht — ohne das alte
-vorher abzutrennen, stehen zwei `.sd-slot-card` im DOM, und ein ungescopter
-`document.querySelector` griff beim zweiten Aufruf weiterhin die ERSTE (stehengebliebene) Karte.
-Beide Fälle meldeten deshalb identisch „gesperrt" — der stille Fehlschlag, den diese Datei an
-mehreren Stellen davor warnt. Der Fix: alle Markdown-Blätter abtrennen, bevor das nächste
-öffnet, und danach über `blatt.view.containerEl` lesen statt über das globale `document`.
+**Der zweite Treiberfehler beim Bauen von N2: zwei offene Leseansichten teilen sich `document`.** Ein frisches Blatt pro `knopfZustand`-Aufruf (`getLeaf(true)`) reicht nicht — ohne das alte vorher abzutrennen, stehen zwei `.sd-slot-card` im DOM, und ein ungescopter `document.querySelector` griff beim zweiten Aufruf weiterhin die ERSTE (stehengebliebene) Karte. Beide Fälle meldeten deshalb identisch „gesperrt" — der stille Fehlschlag, den diese Datei an mehreren Stellen davor warnt. Der Fix: alle Markdown-Blätter abtrennen, bevor das nächste öffnet, und danach über `blatt.view.containerEl` lesen statt über das globale `document`.
 
-**N2b prüft die Rückschreib-MECHANIK, nicht den zufälligen Vorbestand dieses Vaults.**
-`local-image-generator` ist im Staging-Vault nie installiert — ein Punkt, der nur den hiesigen
-Vorbestand spiegelt, führt deshalb in jedem Lauf denselben Zweig („war nicht installiert") und
-misst den eigentlich schutzbedürftigeren Fall („war installiert → ist danach **dasselbe
-Objekt**") in keinem einzigen Durchlauf. Und ein Vergleich auf `!== undefined` allein wäre auch
-dann wahr, wenn dort ein **fremdes** Objekt läge — also genau dann, wenn die Wiederherstellung
-schiefgegangen ist. Die erste Fassung dieses Punkts hatte beide Lücken.
+**N2b prüft die Rückschreib-MECHANIK, nicht den zufälligen Vorbestand dieses Vaults.** `local-image-generator` ist im Staging-Vault nie installiert — ein Punkt, der nur den hiesigen Vorbestand spiegelt, führt deshalb in jedem Lauf denselben Zweig („war nicht installiert") und misst den eigentlich schutzbedürftigeren Fall („war installiert → ist danach **dasselbe Objekt**") in keinem einzigen Durchlauf. Und ein Vergleich auf `!== undefined` allein wäre auch dann wahr, wenn dort ein **fremdes** Objekt läge — also genau dann, wenn die Wiederherstellung schiefgegangen ist. Die erste Fassung dieses Punkts hatte beide Lücken.
 
-N2b legt deshalb vor jeder Messung einen synthetischen, eindeutig wiedererkennbaren Wächter an
-und fährt zweimal dieselbe Sichern-Stub-Zurückschreiben-Mechanik wie N2s eigenes `finally` (auch
-ein Treiber, der einen Stub „unbedingt" löscht statt zurückzuschreiben, zerstört bei jedem, der
-das echte LIG installiert hat, dessen Live-Registrierung — der eigene Lauf bliebe grün, der
-Schaden entstünde beim Nachbarn): einmal mit Wächter vorher (danach muss exakt **derselbe**
-Wächter wieder da sein, `===`, nicht bloß „irgendetwas"), einmal ohne (danach muss der Slot
-wieder leer sein). Der echte Vorbestand dieses Vaults wird während der Messung gesichert und
-danach zurückgeschrieben — derselbe Sorgfalt, die der Punkt selbst einfordert.
+N2b legt deshalb vor jeder Messung einen synthetischen, eindeutig wiedererkennbaren Wächter an und fährt zweimal dieselbe Sichern-Stub-Zurückschreiben-Mechanik wie N2s eigenes `finally` (auch ein Treiber, der einen Stub „unbedingt" löscht statt zurückzuschreiben, zerstört bei jedem, der das echte LIG installiert hat, dessen Live-Registrierung — der eigene Lauf bliebe grün, der Schaden entstünde beim Nachbarn): einmal mit Wächter vorher (danach muss exakt **derselbe** Wächter wieder da sein, `===`, nicht bloß „irgendetwas"), einmal ohne (danach muss der Slot wieder leer sein). Der echte Vorbestand dieses Vaults wird während der Messung gesichert und danach zurückgeschrieben — derselbe Sorgfalt, die der Punkt selbst einfordert.
 
-**Bricht der Identitätsvergleich, wirft N2b zusätzlich zum roten `record()`.** Ein misslungenes
-Zurückschreiben ist kein Testergebnis, sondern ein Schaden an fremdem Zustand — der Lauf bricht
-ab, damit kein nachfolgender Punkt auf einem beschädigten Nachbarplugin-Slot aufbaut. Gegenprobe
-(2026-09-05, Fix-Runde 1): die Zurückschreib-Zeile durch ein bedingungsloses `delete` ersetzt →
-`mit Waechter: (nichts) · ohne: (nichts)`, rot, und der Lauf brach mit einer eigenen
-`Abbruch:`-Meldung ab, **bevor** N3/N4 liefen. Nach Rückbau wieder 5/5.
+**Bricht der Identitätsvergleich, wirft N2b zusätzlich zum roten `record()`.** Ein misslungenes Zurückschreiben ist kein Testergebnis, sondern ein Schaden an fremdem Zustand — der Lauf bricht ab, damit kein nachfolgender Punkt auf einem beschädigten Nachbarplugin-Slot aufbaut. Gegenprobe (2026-09-05, Fix-Runde 1): die Zurückschreib-Zeile durch ein bedingungsloses `delete` ersetzt → `mit Waechter: (nichts) · ohne: (nichts)`, rot, und der Lauf brach mit einer eigenen `Abbruch:`-Meldung ab, **bevor** N3/N4 liefen. Nach Rückbau wieder 5/5.
 
 ## Hand-Runde (bewusst nicht automatisiert)
 
 - **PDF-Export (Desktop):** seit Welle 33 ohne Systemdialog (Kit-Druckmodul), PD2 misst ihn. Nur der Rückfall auf `contentWindow.print()` (Druckdialog, modal) bleibt Handarbeit.
-- **PDF-Export (Mobile):** schreibt HTML in den Export-Ordner und übergibt an
-  `openWithDefaultApp`. Das Öffnen und Drucken auf dem Gerät braucht ein Gerät; die Datei selbst
-  (Policy, Inhalt) misst PD1.
-- **Ästhetik:** Ränder, Zeilenfall, Kontrast — „sieht gut aus" ist kein Prüfpunkt. Dafür sind
-  `npm run visual-smoke` und `docs/themes/regression-deck.md` da.
+- **PDF-Export (Mobile):** schreibt HTML in den Export-Ordner und übergibt an `openWithDefaultApp`. Das Öffnen und Drucken auf dem Gerät braucht ein Gerät; die Datei selbst (Policy, Inhalt) misst PD1.
+- **Ästhetik:** Ränder, Zeilenfall, Kontrast — „sieht gut aus" ist kein Prüfpunkt. Dafür sind `npm run visual-smoke` und `docs/themes/regression-deck.md` da.
 
 ## Durchläufe
 
@@ -289,67 +186,31 @@ Der Nenner einer Zeile ist die Bilanzzeile des Treibers am Ende eines Laufs (`N 
 
 ### Warum M überhaupt gebraucht wurde — und was der erste Anlauf kostete (2026-09-03)
 
-Der Abschnitt entstand als **Beleg für vendorierten Kern-Code**: `deck-core` 0.6.2 brachte die
-Token-Ableitung mit, konnte sie aber nicht belegen (kein laufendes Obsidian). Der erste Anlauf
-lief als Ad-hoc-Treiber neben dem Repo — und **seine Sabotage-Gegenprobe blieb grün.**
+Der Abschnitt entstand als **Beleg für vendorierten Kern-Code**: `deck-core` 0.6.2 brachte die Token-Ableitung mit, konnte sie aber nicht belegen (kein laufendes Obsidian). Der erste Anlauf lief als Ad-hoc-Treiber neben dem Repo — und **seine Sabotage-Gegenprobe blieb grün.**
 
-Nicht der Prüfpunkt war schuld, sondern der Aufbau: Obsidian hielt den Bundle im Speicher, der
-beim Öffnen des Fensters geladen worden war. Der Treiber schrieb die neue `main.js` und maß die
-alte; der eingebaute Defekt lief nie. Erst `disablePlugin`/`enablePlugin` vor der ersten Messung
-ließ ihn durchschlagen.
+Nicht der Prüfpunkt war schuld, sondern der Aufbau: Obsidian hielt den Bundle im Speicher, der beim Öffnen des Fensters geladen worden war. Der Treiber schrieb die neue `main.js` und maß die alte; der eingebaute Defekt lief nie. Erst `disablePlugin`/`enablePlugin` vor der ersten Messung ließ ihn durchschlagen.
 
-**Die allgemeine Form davon ist unangenehmer, als sie klingt:** `requireEigenerBuild` prüft die
-deployte `main.js` per sha1 gegen die im Repo. Das belegt die **Herkunft** des Builds — nicht,
-dass der laufende Prozess ihn geladen hat. Beide Aussagen klingen wie „der Lauf misst meinen
-Stand", geprüft wird nur eine. `scripts/gui-smoke.ts` lädt deshalb neu und druckt „frisch
-geladen"; wer einen Treiber daneben baut, erbt diese Zeile nicht. In `_docs/LESSONS.md`
-(2026-09-03, calendar-notes) festgehalten, dort mit einem zweiten Fall aus einem anderen Repo.
+**Die allgemeine Form davon ist unangenehmer, als sie klingt:** `requireEigenerBuild` prüft die deployte `main.js` per sha1 gegen die im Repo. Das belegt die **Herkunft** des Builds — nicht, dass der laufende Prozess ihn geladen hat. Beide Aussagen klingen wie „der Lauf misst meinen Stand", geprüft wird nur eine. `scripts/gui-smoke.ts` lädt deshalb neu und druckt „frisch geladen"; wer einen Treiber daneben baut, erbt diese Zeile nicht. In `_docs/LESSONS.md` (2026-09-03, calendar-notes) festgehalten, dort mit einem zweiten Fall aus einem anderen Repo.
 
 ### Was der erste Lauf von B4 gefunden hat — wieder im Werkzeug (2026-09-03)
 
-B4 war beim ersten Lauf rot: kein `input[placeholder]` im Tab trug den Modell-Satz. Die
-naheliegende Lesart „das Plugin hat den Placeholder verloren" war falsch. Der Placeholder gehört
-zum **Freitext-Fallback**, und der existiert nur, solange kein Endpunkt Modelle liefert — sobald
-die Probe zurück ist, wird das Feld zum Dropdown, am globalen Feld wie in der Kit-Zeile. Auf dem
-Maintainer-Rechner antwortet LM Studio auf `:1234`, also gab es im Tab schlicht kein Textfeld.
-Der Punkt stellt den Offline-Fall seither selbst her (Endpunkt auf einen toten Port, Tab neu
-öffnen, danach zurückstellen). Die Lehre ist dieselbe wie bei A3: **ein Prüfpunkt muss seinen
-Gegenstand herstellen, nicht voraussetzen** — was er misst, darf nicht davon abhängen, welche
-Dienste auf dem Rechner gerade laufen.
+B4 war beim ersten Lauf rot: kein `input[placeholder]` im Tab trug den Modell-Satz. Die naheliegende Lesart „das Plugin hat den Placeholder verloren" war falsch. Der Placeholder gehört zum **Freitext-Fallback**, und der existiert nur, solange kein Endpunkt Modelle liefert — sobald die Probe zurück ist, wird das Feld zum Dropdown, am globalen Feld wie in der Kit-Zeile. Auf dem Maintainer-Rechner antwortet LM Studio auf `:1234`, also gab es im Tab schlicht kein Textfeld. Der Punkt stellt den Offline-Fall seither selbst her (Endpunkt auf einen toten Port, Tab neu öffnen, danach zurückstellen). Die Lehre ist dieselbe wie bei A3: **ein Prüfpunkt muss seinen Gegenstand herstellen, nicht voraussetzen** — was er misst, darf nicht davon abhängen, welche Dienste auf dem Rechner gerade laufen.
 
-Ebenfalls im Werkzeug, aber vor dem ersten Lauf gefangen: ein `\b` vor `sd-slide-warn` im
-Klassen-Regex hätte auch `sd-slide-warn-soft` getroffen — der Bindestrich ist eine Wortgrenze.
-Für Klassenlisten gilt `(^|\s)name(\s|$)`, nicht `\b`.
+Ebenfalls im Werkzeug, aber vor dem ersten Lauf gefangen: ein `\b` vor `sd-slide-warn` im Klassen-Regex hätte auch `sd-slide-warn-soft` getroffen — der Bindestrich ist eine Wortgrenze. Für Klassenlisten gilt `(^|\s)name(\s|$)`, nicht `\b`.
 
 ### Was die erste Gegenprobe gefunden hat — im Werkzeug, nicht im Prüfling
 
-Drei Defekte wurden eingebaut (Formzeichen der Warnung entfernt, einen i18n-Schlüssel aus EN+DE
-gelöscht, `buildHideCss` auf leer). A5 und C1 wurden rot, **B2 blieb grün** — und die
-naheliegende Erklärung („der Schlüssel wird an der Stelle wohl gar nicht angezeigt") war falsch:
-er stand sichtbar im Tab, die Suche fand ihn nur nicht.
+Drei Defekte wurden eingebaut (Formzeichen der Warnung entfernt, einen i18n-Schlüssel aus EN+DE gelöscht, `buildHideCss` auf leer). A5 und C1 wurden rot, **B2 blieb grün** — und die naheliegende Erklärung („der Schlüssel wird an der Stelle wohl gar nicht angezeigt") war falsch: er stand sichtbar im Tab, die Suche fand ihn nur nicht.
 
-**Ursache: `\b` in einem Regex gegen `textContent`.** Die Texte benachbarter DOM-Knoten werden
-ohne Trenner aneinandergeklebt; im Settings-Tab steht deshalb `…-Keysettings.themesFolder.name`,
-und zwischen "y" und "s" ist keine Wortgrenze. Der Prüfpunkt war grün, während der Defekt im
-Fenster sichtbar war — die Fehlerklasse, die kein Wiederholen des Laufs je findet.
+**Ursache: `\b` in einem Regex gegen `textContent`.** Die Texte benachbarter DOM-Knoten werden ohne Trenner aneinandergeklebt; im Settings-Tab steht deshalb `…-Keysettings.themesFolder.name`, und zwischen "y" und "s" ist keine Wortgrenze. Der Prüfpunkt war grün, während der Defekt im Fenster sichtbar war — die Fehlerklasse, die kein Wiederholen des Laufs je findet.
 
-Zwei weitere Treiberfehler fielen schon beim Bauen auf, bevor sie einen Lauf kosteten: der
-Bilder-Export schreibt nach `<exportFolder>/<Notizname>/` statt flach in den Ordner, und er
-schreibt über `adapter.writeBinary` — Obsidians Datei-Index kennt die PNG erst verzögert, ein
-Prüfpunkt über `getAbstractFileByPath` hätte die Indizierung gemessen statt den Export.
+Zwei weitere Treiberfehler fielen schon beim Bauen auf, bevor sie einen Lauf kosteten: der Bilder-Export schreibt nach `<exportFolder>/<Notizname>/` statt flach in den Ordner, und er schreibt über `adapter.writeBinary` — Obsidians Datei-Index kennt die PNG erst verzögert, ein Prüfpunkt über `getAbstractFileByPath` hätte die Indizierung gemessen statt den Export.
 
 ### Warum D1 und D2 vor dem Export löschen (2026-09-05)
 
-Beide warten auf ihr Artefakt mit `exists` + `size > 1024`. **Beides erfüllt eine Datei des
-Vorlaufs sofort** — der Poll kehrt zurück, bevor der laufende Export geschrieben hat, und der
-Prüfpunkt misst den alten Stand. Der Treiber räumt zwar am Ende auf, aber genau dann nicht,
-wenn es darauf ankommt: bei `--keep`, nach einem Abbruch (der Aufräum-Block hängt an
-`.catch`) oder wenn eine Datei dem Index fehlt. `leereExport(ordner)` löscht deshalb vorher;
-danach kann eine gefundene Datei nur die neue sein.
+Beide warten auf ihr Artefakt mit `exists` + `size > 1024`. **Beides erfüllt eine Datei des Vorlaufs sofort** — der Poll kehrt zurück, bevor der laufende Export geschrieben hat, und der Prüfpunkt misst den alten Stand. Der Treiber räumt zwar am Ende auf, aber genau dann nicht, wenn es darauf ankommt: bei `--keep`, nach einem Abbruch (der Aufräum-Block hängt an `.catch`) oder wenn eine Datei dem Index fehlt. `leereExport(ordner)` löscht deshalb vorher; danach kann eine gefundene Datei nur die neue sein.
 
-**Bis zum 2026-09-05 war das ein Verdacht, kein Befund** — gemessen worden war es an einem
-Ad-hoc-Skript gleicher Bauart, nicht am Treiber. Jetzt ist es am Treiber gemessen, in beiden
-Punkten einzeln:
+**Bis zum 2026-09-05 war das ein Verdacht, kein Befund** — gemessen worden war es an einem Ad-hoc-Skript gleicher Bauart, nicht am Treiber. Jetzt ist es am Treiber gemessen, in beiden Punkten einzeln:
 
 | Gegenprobe | Aufbau | Ergebnis |
 |---|---|---|
@@ -357,34 +218,14 @@ Punkten einzeln:
 | **D2 ohne Löschung** | Farbe zurück auf `#d81b60`, `leereExport` ausgebaut | **rot**: gemeldet wird `rgb(46,125,50)`, die Farbe aus Lauf B. Der Punkt las die alte Datei |
 | **D1 ohne Löschung** | ein sechstes PNG in den Zielordner kopiert | **rot**: „6 PNG > 1 KB", und die Meldung stand noch auf „Exportiere…" — der Poll kehrte zurück, **während** der Export lief |
 
-⚠️ **Die harmlose Richtung ist die, die man sieht.** In allen drei Fällen wurde der Punkt rot,
-weil die Gegenprobe die Farbe bzw. die Dateizahl absichtlich verschoben hat. Im Alltag
-verschiebt sie niemand: derselbe Treiber, dieselbe Probe-Farbe, ein liegengebliebenes
-Artefakt — dann ist der Punkt **grün** und hat den aktuellen Build nie gesehen. Genau das war
-im D1-Lauf nebenbei zu sehen: D2 stand dort auf grün, obwohl seine Löschung noch ausgebaut
-war, weil die alte Datei zufällig dieselbe Farbe trug.
+⚠️ **Die harmlose Richtung ist die, die man sieht.** In allen drei Fällen wurde der Punkt rot, weil die Gegenprobe die Farbe bzw. die Dateizahl absichtlich verschoben hat. Im Alltag verschiebt sie niemand: derselbe Treiber, dieselbe Probe-Farbe, ein liegengebliebenes Artefakt — dann ist der Punkt **grün** und hat den aktuellen Build nie gesehen. Genau das war im D1-Lauf nebenbei zu sehen: D2 stand dort auf grün, obwohl seine Löschung noch ausgebaut war, weil die alte Datei zufällig dieselbe Farbe trug.
 
-**Negativbefund zu den Nachbarn (2026-09-05, gemessen):** `llm-lab` und `vault-rag` tragen die
-Bauart **nicht**. llm-labs Poll wartet auf eine frisch erzeugte `id` im Dateiinhalt — das ist
-das empfohlene Gegenmittel, nicht die Falle; sein `exists` ist nur ein Vorfilter. vault-rag
-hat überhaupt keinen Artefakt-Poll (die Größenschwelle dort wählt eine **bestehende** Notiz
-aus). Der Verdacht aus der Task ist damit ausgeräumt, kein Zeiger nötig.
+**Negativbefund zu den Nachbarn (2026-09-05, gemessen):** `llm-lab` und `vault-rag` tragen die Bauart **nicht**. llm-labs Poll wartet auf eine frisch erzeugte `id` im Dateiinhalt — das ist das empfohlene Gegenmittel, nicht die Falle; sein `exists` ist nur ein Vorfilter. vault-rag hat überhaupt keinen Artefakt-Poll (die Größenschwelle dort wählt eine **bestehende** Notiz aus). Der Verdacht aus der Task ist damit ausgeräumt, kein Zeiger nötig.
 
 ### Was am 2026-09-05 nachgezogen wurde — und was die Lücke lehrte
 
-Bis zu diesem Tag standen hier drei Fähigkeiten ohne Prüfpunkt: `sd-mermaid-var` (0.7.0),
-`sender:` und `sd-modifiers` (0.9.0/0.10.0). Jede war zum Zeitpunkt ihres Baus vorbildlich
-belegt — Pixelprobe, Kern-Messung, vitest mit Gegenprobe — und keine war **bewacht**. Sie sind
-jetzt M3, M4 und M5.
+Bis zu diesem Tag standen hier drei Fähigkeiten ohne Prüfpunkt: `sd-mermaid-var` (0.7.0), `sender:` und `sd-modifiers` (0.9.0/0.10.0). Jede war zum Zeitpunkt ihres Baus vorbildlich belegt — Pixelprobe, Kern-Messung, vitest mit Gegenprobe — und keine war **bewacht**. Sie sind jetzt M3, M4 und M5.
 
-**Die Fehlerklasse ist größer als die drei Fälle: „belegt ist nicht bewacht."** Ein Beleg ist
-eine Momentaufnahme, ein Prüfpunkt die Dauerbewachung. Drei Features in zwei Tagen sind so
-durchgerutscht, jedes an einer Stelle, an der die Sorgfalt sichtbar hoch war — die Lücke
-entsteht nicht aus Nachlässigkeit, sondern daraus, dass ein guter Beleg sich wie ein
-Abschluss anfühlt. **Wer eine Fähigkeit belegt, hat sie noch nicht bewacht**; das nächste
-Vendoring kann sie brechen, ohne dass etwas widerspricht.
+**Die Fehlerklasse ist größer als die drei Fälle: „belegt ist nicht bewacht."** Ein Beleg ist eine Momentaufnahme, ein Prüfpunkt die Dauerbewachung. Drei Features in zwei Tagen sind so durchgerutscht, jedes an einer Stelle, an der die Sorgfalt sichtbar hoch war — die Lücke entsteht nicht aus Nachlässigkeit, sondern daraus, dass ein guter Beleg sich wie ein Abschluss anfühlt. **Wer eine Fähigkeit belegt, hat sie noch nicht bewacht**; das nächste Vendoring kann sie brechen, ohne dass etwas widerspricht.
 
-Der praktische Merksatz für den nächsten Ausbau: **eine neue Zusage von `deck-core` ist erst
-fertig, wenn sie einen Prüfpunkt hat, dessen Gegenprobe im selben Punkt sitzt.** Zwei
-verschiedene Zahlen im Protokoll — nicht eine grüne — sind der Beleg dafür, dass gemessen
-wurde.
+Der praktische Merksatz für den nächsten Ausbau: **eine neue Zusage von `deck-core` ist erst fertig, wenn sie einen Prüfpunkt hat, dessen Gegenprobe im selben Punkt sitzt.** Zwei verschiedene Zahlen im Protokoll — nicht eine grüne — sind der Beleg dafür, dass gemessen wurde.

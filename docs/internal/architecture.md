@@ -4,8 +4,7 @@ Modul-Layout und Datenfluss. Der Kern (`AGENTS.md`) nennt nur die Trennlinie und
 
 ## Pure-Core ↔ Obsidian-Adapter-Naht
 
-Der Kern (`src/vendor/deck-core/pure/**`) ist **vollständig obsidian-frei** und
-Node-testbar ohne DOM-Mock — vendoriert aus `deck-core` (Grund und Grenze: `.claude/rules/deck-core.md`). `src/vendor/deck-core/dom/` importiert DOM, aber nie Obsidian; nur die Adapter-Schicht in `src/` importiert Obsidian-APIs:
+Der Kern (`src/vendor/deck-core/pure/**`) ist **vollständig obsidian-frei** und Node-testbar ohne DOM-Mock — vendoriert aus `deck-core` (Grund und Grenze: `.claude/rules/deck-core.md`). `src/vendor/deck-core/dom/` importiert DOM, aber nie Obsidian; nur die Adapter-Schicht in `src/` importiert Obsidian-APIs:
 
 ```
 src/vendor/deck-core/pure/   Vendorierter Kern — kein obsidian-Import, kein DOM. Vollständig

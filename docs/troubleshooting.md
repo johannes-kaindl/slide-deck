@@ -4,8 +4,7 @@ Each entry starts with what you see — the wording is the plugin's own English 
 
 ## The preview is empty
 
-> No slides. Separate slides with a line containing only ---
-> Open a Markdown note, then click Refresh.
+> No slides. Separate slides with a line containing only --- Open a Markdown note, then click Refresh.
 
 **Cause:** no Markdown note is active, or the note has no `---` separators, so there is nothing to split.
 
@@ -13,8 +12,7 @@ Each entry starts with what you see — the wording is the plugin's own English 
 
 ## A generated deck was not saved, or a slide became plain text
 
-> The deck was not saved: it contains a remote source that could not be neutralised (slide 2).
-> Slide(s) 2 contained a remote source and were saved as plain text.
+> The deck was not saved: it contains a remote source that could not be neutralised (slide 2). Slide(s) 2 contained a remote source and were saved as plain text.
 
 **Cause:** the model wrote something a browser would load from the internet without a click (a remote image, a `<style>` with `url(…)`, a Mermaid diagram with `img: "https://…"`, a `click … href`, or an HTML attribute such as `src=` inside a label). Because secrets in your note are put back into the answer, such a source could leak them, so the plugin checks every generated slide a second time before it saves the deck.
 
@@ -38,8 +36,7 @@ Each entry starts with what you see — the wording is the plugin's own English 
 
 ## Export failed
 
-> Export failed: {reason}
-> No active note.
+> Export failed: {reason} No active note.
 
 **Cause:** an export needs an active note. Beyond that the reason names what went wrong, for example the export folder could not be written.
 
@@ -47,8 +44,7 @@ Each entry starts with what you see — the wording is the plugin's own English 
 
 ## PDF: nothing is saved
 
-> Print failed.
-> Opened {file} — use your browser's Print → Save as PDF (or Share).
+> Print failed. Opened {file} — use your browser's Print → Save as PDF (or Share).
 
 **Cause:** on desktop the PDF export opens the **system print dialog** — the plugin does not write a PDF file itself. If the dialog is dismissed or the system refuses, "Print failed." appears. On mobile the export writes a self-contained HTML file and opens it with the default app (the second message).
 
@@ -85,11 +81,9 @@ Each entry starts with what you see — the wording is the plugin's own English 
 
 ## Generate: the deck is invalid or incomplete
 
-> The model did not return a valid deck ({reason}).
-> Deck written but may be incomplete — token limit reached.
-> Server error: {reason}. Load the model or raise its context length, then retry.
-> Server error: no answer from the endpoint (no data for 120s). Load the model or raise its context length, then retry.
-> The note may exceed the model context (~N tokens vs M). Consider shortening it.
+> The model did not return a valid deck ({reason}). Deck written but may be incomplete — token limit reached. Server error: {reason}. Load the model or raise its context length, then retry.
+>
+> Server error: no answer from the endpoint (no data for 120s). Load the model or raise its context length, then retry. The note may exceed the model context (~N tokens vs M). Consider shortening it.
 
 **Cause:** the model returned something that is not a deck, hit its output limit, or the note is larger than the model's context window. The text after “Server error:” is the server's own message (for example an unknown model or a full context); “no answer from the endpoint” means the server sent nothing for two minutes during a running answer, or for ten minutes before the first byte.
 

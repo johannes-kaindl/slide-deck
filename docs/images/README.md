@@ -1,28 +1,19 @@
 # Aufnahme-Vertrag — README-Bilder
 
-Dieser Ordner hält die Bilder, die `README.md` und `README.de.md` einbetten. Diese Datei ist
-der **Vertrag** dafür: welche Bilder es gibt, was jedes zeigen muss, in welcher Klasse es
-steht — und wie man sie reproduzierbar neu aufnimmt.
+Dieser Ordner hält die Bilder, die `README.md` und `README.de.md` einbetten. Diese Datei ist der **Vertrag** dafür: welche Bilder es gibt, was jedes zeigen muss, in welcher Klasse es steht — und wie man sie reproduzierbar neu aufnimmt.
 
-Geprüft wird der Vertrag automatisch: `npm run shots:check` gleicht **Vertrag ↔ Dateien ↔
-README-Einbettungen** in alle Richtungen ab. Ein Eintrag ohne Datei, eine Datei ohne Eintrag
-und eine Einbettung ohne Vertragszeile sind je ein Befund.
+Geprüft wird der Vertrag automatisch: `npm run shots:check` gleicht **Vertrag ↔ Dateien ↔ README-Einbettungen** in alle Richtungen ab. Ein Eintrag ohne Datei, eine Datei ohne Eintrag und eine Einbettung ohne Vertragszeile sind je ein Befund.
 
 ## Zwei Wege, und warum sie getrennt sind
 
-Die Folien entstehen in `deck-core` — parsen, Theme auflösen, rendern, Fit messen. Obsidian
-kommt dabei nicht vor. Deshalb braucht die Mehrheit der Bilder **kein laufendes Obsidian**:
+Die Folien entstehen in `deck-core` — parsen, Theme auflösen, rendern, Fit messen. Obsidian kommt dabei nicht vor. Deshalb braucht die Mehrheit der Bilder **kein laufendes Obsidian**:
 
 | Weg | Kommando | Was daraus entsteht |
 |---|---|---|
 | **A — Headless Chrome** | `npm run shots` | Alles, was nur Folien zeigt. Läuft überall, in Sekunden, ohne Vault. |
 | **B — laufendes Obsidian (CDP)** | `npm run shots:obsidian` | Nur, was Obsidians eigene Oberfläche im Bild braucht. |
 
-Weg A rendert durch **dieselbe Pipeline wie das Plugin** (`parseDeck` → `buildIsolatedDeck`),
-nicht durch einen Nachbau — ein Bild zeigt also, was der Nutzer sieht. Jedes Theme bekommt
-sein eigenes iframe, weil `deckCss` `.sd-slide` global deklariert und neun Themes auf einer
-Seite einander sonst überschreiben. Das ist derselbe Isolationsmechanismus, den Vorschau und
-Export benutzen.
+Weg A rendert durch **dieselbe Pipeline wie das Plugin** (`parseDeck` → `buildIsolatedDeck`), nicht durch einen Nachbau — ein Bild zeigt also, was der Nutzer sieht. Jedes Theme bekommt sein eigenes iframe, weil `deckCss` `.sd-slide` global deklariert und neun Themes auf einer Seite einander sonst überschreiben. Das ist derselbe Isolationsmechanismus, den Vorschau und Export benutzen.
 
 ## Die Bilder
 
@@ -48,38 +39,21 @@ npm run shots                 # alle vier Bilder
 npm run shots layouts         # nur eines
 ```
 
-Quelle sind die Decks in `fixture/` (`hero.md`, `callouts.md`, `theme-sample.md`,
-`layouts.md`) und `fixture/assets/demo-chart.svg`. Das Rezept — welches Bild aus welchem Deck
-in welchen Themes entsteht — steht in `scripts/shots.mjs` unter `SHOTS`.
+Quelle sind die Decks in `fixture/` (`hero.md`, `callouts.md`, `theme-sample.md`, `layouts.md`) und `fixture/assets/demo-chart.svg`. Das Rezept — welches Bild aus welchem Deck in welchen Themes entsteht — steht in `scripts/shots.mjs` unter `SHOTS`.
 
-Einträge mit Präfix `_` sind **Diagnose**, keine Auslieferung; sie laufen nur, wenn man sie
-ausdrücklich nennt (`npm run shots _cover-check`).
+Einträge mit Präfix `_` sind **Diagnose**, keine Auslieferung; sie laufen nur, wenn man sie ausdrücklich nennt (`npm run shots _cover-check`).
 
 ### Weg B — mit Obsidian
 
-⚠️ **Vor dem Quit koordinieren — Obsidian ist geteilte Infrastruktur.** Dieses Rezept
-braucht den frischen Start (ein Bild pro Start, jeder Lauf hinterlässt Zustand); Mitnutzen ist
-hier keine Alternative. Der Quit trifft aber die Instanz, an der möglicherweise eine andere
-Session arbeitet, und zerstört deren Zustand. Der eigene Lauf ist danach sauber grün; der
-Schaden fällt nicht auf.
+⚠️ **Vor dem Quit koordinieren — Obsidian ist geteilte Infrastruktur.** Dieses Rezept braucht den frischen Start (ein Bild pro Start, jeder Lauf hinterlässt Zustand); Mitnutzen ist hier keine Alternative. Der Quit trifft aber die Instanz, an der möglicherweise eine andere Session arbeitet, und zerstört deren Zustand. Der eigene Lauf ist danach sauber grün; der Schaden fällt nicht auf.
 
 ```bash
 lsof -nP -iTCP:9222 -sTCP:LISTEN >/dev/null && echo "belegt — erst fragen, wem"
 ```
 
-Hört der Port, hängt jemand dran: **erst fragen, dann quitten.** ⚠️ Und die Prüfung ersetzt die
-Frage nicht — sie zeigt aktive CDP-Treiber, aber nicht, wer ein Fenster offen hält oder auf den
-Port wartet; am 2026-08-30 hätte sie einen zwei Stunden alten Reindex nicht gezeigt, denn der
-hing an Ollama, nicht am Port.
+Hört der Port, hängt jemand dran: **erst fragen, dann quitten.** ⚠️ Und die Prüfung ersetzt die Frage nicht — sie zeigt aktive CDP-Treiber, aber nicht, wer ein Fenster offen hält oder auf den Port wartet; am 2026-08-30 hätte sie einen zwei Stunden alten Reindex nicht gezeigt, denn der hing an Ollama, nicht am Port.
 
-ⓘ **Hier stand bis 2026-09-02 „Obsidian ist Single-Instance" — das stimmt nicht.** Die Sperre
-hängt am Profil, nicht am Rechner: mit eigenem `--user-data-dir` und eigenem Debug-Port läuft
-eine zweite Instanz neben der regulären (gemessen 2026-09-02, Rezept in der `AGENTS.md` des
-Dachs). Dieses Rezept nimmt ohnehin gegen ein eigenes Staging-Vault auf — `--setup` baut es aus
-dem getrackten Fixture —, der dortige Vorbehalt gegen Zweitinstanzen bei README-Bildern („sollen
-den echten Vault zeigen") trifft es also nicht. Gefahren wurde der Weg hier noch nicht; wer den
-Quit vermeiden will, probiert ihn. Die Koordinationspflicht oben gilt für den Standardweg
-unverändert.
+ⓘ **Hier stand bis 2026-09-02 „Obsidian ist Single-Instance" — das stimmt nicht.** Die Sperre hängt am Profil, nicht am Rechner: mit eigenem `--user-data-dir` und eigenem Debug-Port läuft eine zweite Instanz neben der regulären (gemessen 2026-09-02, Rezept in der `AGENTS.md` des Dachs). Dieses Rezept nimmt ohnehin gegen ein eigenes Staging-Vault auf — `--setup` baut es aus dem getrackten Fixture —, der dortige Vorbehalt gegen Zweitinstanzen bei README-Bildern („sollen den echten Vault zeigen") trifft es also nicht. Gefahren wurde der Weg hier noch nicht; wer den Quit vermeiden will, probiert ihn. Die Koordinationspflicht oben gilt für den Standardweg unverändert.
 
 ```bash
 export STAGING_VAULTS_DIR=<verzeichnis ausserhalb der Repos>
@@ -91,13 +65,11 @@ npm run shots:obsidian -- --port <port>   # aufnehmen
 npm run shots:obsidian -- --only settings
 ```
 
-Der Vault entsteht vollständig aus `fixture/notes/` und `fixture/obsidian/` — er ist
-Wegwerfware. Nur `slide-deck` ist darin aktiv, sonst malen fremde Ribbon-Icons ins Bild.
+Der Vault entsteht vollständig aus `fixture/notes/` und `fixture/obsidian/` — er ist Wegwerfware. Nur `slide-deck` ist darin aktiv, sonst malen fremde Ribbon-Icons ins Bild.
 
 ## Fallstricke, die je einen Anlauf gekostet haben
 
-Alle gemessen am 2026-08-16, alle von der Sorte *„der Lauf meldet Erfolg, das Ergebnis ist
-wertlos"*.
+Alle gemessen am 2026-08-16, alle von der Sorte *„der Lauf meldet Erfolg, das Ergebnis ist wertlos"*.
 
 | Falle | Woran man sie erkennt | Was hilft |
 |---|---|---|
@@ -122,5 +94,4 @@ Beim Aufnehmen gefunden, nicht beim Aufnehmen verursacht:
 | **Zahlenwerte im Einstellungen-Tab folgen der System-Locale, nicht der UI-Sprache.** „Temperature" zeigt `0,3` mit Dezimalkomma, während die Oberfläche englisch ist. | `settings.png`, Abschnitt *AI (local)*. |
 | `note` und `info` tragen dasselbe Symbol (ℹ). Die Redundanz-Zusage (Farbe + **Form** + Label) trägt zwischen diesen beiden nur über das Label. | `callouts.png` |
 
-Der Fix für den ersten gehört nach **`deck-core`**, nicht in dieses Repo (`src/vendor/` ist
-gepinnte Kopie) — deshalb steht er hier und nicht als Änderung daneben.
+Der Fix für den ersten gehört nach **`deck-core`**, nicht in dieses Repo (`src/vendor/` ist gepinnte Kopie) — deshalb steht er hier und nicht als Änderung daneben.

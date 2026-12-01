@@ -2,32 +2,24 @@
 
 Orientierung für KI-Agenten (Claude Code, Codex, …) und Mitwirkende an diesem Repository.
 
-> **Workspace-Standards (maintainer-lokal):** Die verbindliche Leitkonvention steht in `_docs/CONVENTIONS.md`
-> im Multi-Projekt-Workspace des Maintainers, `../../workspace/_docs` relativ zu diesem Repo — nicht Teil dieses Repos,
-> ignorieren falls im Klon nicht vorhanden. Modell comply-or-explain.
+> **Workspace-Standards (maintainer-lokal):** Die verbindliche Leitkonvention steht in `_docs/CONVENTIONS.md` im Multi-Projekt-Workspace des Maintainers, `../../workspace/_docs` relativ zu diesem Repo — nicht Teil dieses Repos, ignorieren falls im Klon nicht vorhanden. Modell comply-or-explain.
 
 **Profil:** `ts-node` · `obsidian-plugin`.
 
 ## Project character
 
-**Projekt:** `slide-deck` (Plugin-id) — Obsidian-Plugin, das eine **Markdown-Notiz** in eine
-**Folienpräsentation** verwandelt und diese als PDF oder PNG-Bilderserie exportiert.
-Desktop und Mobile; die Folien entstehen lokal, nur das optionale Erzeugen eines Decks (Panel „Erzeugen“) spricht einen konfigurierbaren LLM-Endpunkt an. Autor: Johannes Kaindl.
+**Projekt:** `slide-deck` (Plugin-id) — Obsidian-Plugin, das eine **Markdown-Notiz** in eine **Folienpräsentation** verwandelt und diese als PDF oder PNG-Bilderserie exportiert. Desktop und Mobile; die Folien entstehen lokal, nur das optionale Erzeugen eines Decks (Panel „Erzeugen“) spricht einen konfigurierbaren LLM-Endpunkt an. Autor: Johannes Kaindl.
 
 Das Warum und die Herkunft: `docs/internal/decisions.md`.
 
-- **Fit-or-warn statt clip:** Folien, die zu viel Inhalt für den Canvas haben, werden bis zur
-  Lesbarkeits-Untergrenze (`minFontPx`) skaliert — unterschreitet der Bedarf diese Grenze,
-  wird die Folie gewarnt, nicht stumm beschnitten. Der Autor soll den Inhalt selbst verdichten.
-- **Feste Geometrie:** Der Canvas ist immer 1280×720 (16:9) oder 960×720 (4:3) px — nicht
-  flüssig. Das vereinfacht den Export (keine Viewport-Abhängigkeit).
+- **Fit-or-warn statt clip:** Folien, die zu viel Inhalt für den Canvas haben, werden bis zur Lesbarkeits-Untergrenze (`minFontPx`) skaliert — unterschreitet der Bedarf diese Grenze, wird die Folie gewarnt, nicht stumm beschnitten. Der Autor soll den Inhalt selbst verdichten.
+- **Feste Geometrie:** Der Canvas ist immer 1280×720 (16:9) oder 960×720 (4:3) px — nicht flüssig. Das vereinfacht den Export (keine Viewport-Abhängigkeit).
 
 ## Architecture principles
 
 **Pure-Core ↔ Obsidian-Adapter-Naht.** Der Kern (`src/vendor/deck-core/pure/**`) ist vollständig obsidian-frei und Node-testbar ohne DOM-Mock; er ist aus `deck-core` vendoriert. `src/vendor/deck-core/dom/` importiert DOM, aber nie Obsidian; nur die Adapter-Schicht in `src/` importiert Obsidian-APIs. Das Modul-Layout: `docs/internal/architecture.md`.
 
-**Invariante:** `src/vendor/deck-core/pure/**` darf niemals `obsidian` importieren.
-Ein purity-Check-Skript (`scripts/check-core-purity.mjs`) erzwingt das als Teil von `npm test`; es walkt auch `src/vendor/deck-core/dom` und `src/vendor/kit` (Regeln je Wurzel: `.claude/rules/deck-core.md`).
+**Invariante:** `src/vendor/deck-core/pure/**` darf niemals `obsidian` importieren. Ein purity-Check-Skript (`scripts/check-core-purity.mjs`) erzwingt das als Teil von `npm test`; es walkt auch `src/vendor/deck-core/dom` und `src/vendor/kit` (Regeln je Wurzel: `.claude/rules/deck-core.md`).
 
 **Realm-Invariante:** `src/vendor/deck-core/dom/render-dom.ts` darf keine Obsidian-DOM-Augmentierungen verwenden (`createDiv`/`createEl`/`createSpan`/`empty`/`addClass`/`removeClass`/`setText`/`setAttr`); Begründung in `.claude/rules/export-und-iframe.md`.
 
@@ -57,30 +49,19 @@ README-Bilder und GUI-Smoke: Aufnahme-Vertrag in `docs/images/README.md`, Checkl
 ## Conventions
 
 - **TS strict + `noImplicitAny`** — keine `any`-Casts für neue Typen.
-- **Tests:** vitest läuft mit `environment: "node"` — **kein DOM, kein happy-dom**.
-  Obsidian-Mock für reine Logik-Tests: `tests/__mocks__/obsidian.ts` re-exportiert das gevendorte Kit-Mock (`tests/vendor/kit/obsidian-mock.ts`), `tests/setup.ts` stellt `window` über `installWindowTimers({ full: true })` bereit.
-  DOM/iframe/Layout-Verhalten wird durch `bundle-smoke.mjs` und den GUI-Smoke (`docs/SMOKE.md`) abgedeckt.
-  Nach jeder Änderung müssen alle vitest-Tests grün bleiben. `npx tsc --noEmit` separat laufen
-  (vitest ≠ tsc).
-- **Core-Purity:** `scripts/check-core-purity.mjs` läuft als erster Schritt von `npm test` —
-  schlägt fehl, wenn `src/vendor/deck-core/**` oder `src/vendor/kit/**` einen `obsidian`-Import enthält.
+- **Tests:** vitest läuft mit `environment: "node"` — **kein DOM, kein happy-dom**. Obsidian-Mock für reine Logik-Tests: `tests/__mocks__/obsidian.ts` re-exportiert das gevendorte Kit-Mock (`tests/vendor/kit/obsidian-mock.ts`), `tests/setup.ts` stellt `window` über `installWindowTimers({ full: true })` bereit. DOM/iframe/Layout-Verhalten wird durch `bundle-smoke.mjs` und den GUI-Smoke (`docs/SMOKE.md`) abgedeckt. Nach jeder Änderung müssen alle vitest-Tests grün bleiben. `npx tsc --noEmit` separat laufen (vitest ≠ tsc).
+- **Core-Purity:** `scripts/check-core-purity.mjs` läuft als erster Schritt von `npm test` — schlägt fehl, wenn `src/vendor/deck-core/**` oder `src/vendor/kit/**` einen `obsidian`-Import enthält.
 - **Keine Inline-`eslint-disable` in `src/`:** `scripts/check-no-inline-disables.mjs` läuft als erster Schritt von `npm run lint`; der Community-Store wertet ein Inline-disable einer `obsidianmd/*`-Regel als **Error**. Sollzustand des Lints ist null Warnungen; die Fallen (Scanner-Pin, file-scoped Overrides): `.claude/rules/lint-store.md`.
-- **Commits:** Conventional Commits, deutsche Beschreibung erlaubt. **Nur berührte Dateien
-  stagen.** Trailer bei substanziellem AI-Beitrag:
-  `Co-Authored-By: Claude Opus 4.8 (1M context) <noreply@anthropic.com>`.
-- **i18n:** nutzersichtbare Strings via `t()` aus `i18n.ts` (EN kanonisch, EN/DE nach
-  App-Sprache). Keine Literal-UI-Strings in `main.ts`/`preview-view.ts`.
-- **Workspace-Standards:** PROF-OBS-03 (pure core), PROF-OBS-07 (i18n), CORE-META-01 (README),
-  CORE-AGENT-01 (AGENTS.md).
+- **Commits:** Conventional Commits, deutsche Beschreibung erlaubt. **Nur berührte Dateien stagen.** Trailer bei substanziellem AI-Beitrag: `Co-Authored-By: Claude Opus 4.8 (1M context) <noreply@anthropic.com>`.
+- **i18n:** nutzersichtbare Strings via `t()` aus `i18n.ts` (EN kanonisch, EN/DE nach App-Sprache). Keine Literal-UI-Strings in `main.ts`/`preview-view.ts`.
+- **Workspace-Standards:** PROF-OBS-03 (pure core), PROF-OBS-07 (i18n), CORE-META-01 (README), CORE-AGENT-01 (AGENTS.md).
 
 ## Gotchas
 
-- **Fit-or-warn — Overflow ist beabsichtigt:** Folien werden bei `minFontPx` gewarnt, nicht
-  beschnitten. Das ist kein Bug — der Nutzer soll den Inhalt verdichten.
+- **Fit-or-warn — Overflow ist beabsichtigt:** Folien werden bei `minFontPx` gewarnt, nicht beschnitten. Das ist kein Bug — der Nutzer soll den Inhalt verdichten.
 - **`data.json`** — von Obsidian persistierte Plugin-Config — git-ignored, nie committen.
 - **`main.js`** — Build-Artefakt — git-ignored, nie manuell editieren.
-- **Deploy:** `npm run deploy` setzt `$OBSIDIAN_PLUGIN_DIR` voraus (Pfad zum Plugin-Ordner
-  im Vault). Ohne diese Variable schlägt das Kommando explizit fehl.
+- **Deploy:** `npm run deploy` setzt `$OBSIDIAN_PLUGIN_DIR` voraus (Pfad zum Plugin-Ordner im Vault). Ohne diese Variable schlägt das Kommando explizit fehl.
 - **`isDesktopOnly: false`** — das Plugin läuft auf Mobile. Alle Desktop-only-APIs sind bewacht: PDF-Export verzweigt auf `Platform.isDesktopApp` (Desktop: `contentWindow.print()`; Mobile: HTML-Datei schreiben + `openWithDefaultApp`); „Im Finder anzeigen“ prüft `FileSystemAdapter` und fällt auf einen `Notice`-Fallback zurück.
 - **Die Folie rendert in einem `sandbox="allow-same-origin"`-iframe,** darum gilt dort nur natives DOM, keine Obsidian-Augmentierung. Mehr: `.claude/rules/export-und-iframe.md`.
 
@@ -101,14 +82,8 @@ README-Bilder und GUI-Smoke: Aufnahme-Vertrag in `docs/images/README.md`, Checkl
 ## Memory
 
 - **Projekt-Memory:** unter `~/.claude/projects/<slug>/memory/` (CORE-AGENT-02) — der Slug folgt dem Repo-Ort und ist kein fester Name
-- **SDD-Artefakte (ab 2026-07-16):** **Cockpit**, nicht Repo — `$VAULT/25_Coding/markdown-presentation/_SDD/`
-  (CORE-META-14). Specs/Plans tragen Arbeitskontext (Vault-Pfade, Schwester-Repo-Interna), der in
-  einem public Repo niemandem nützt. Das Repo behält die Design-Essenz in dieser Datei + `CHANGELOG.md`.
-  `.superpowers/sdd/` bleibt der git-ignorierte Scratch-Ort für laufende Ledger/Reports.
-- **Nie im Repo:** absolute Pfade außerhalb des Repos (`/Users/…`, Vault-Pfade) — Platzhalter nutzen
-  (`$VAULT/…`). Herkunftsnachweise als Repo-Name + `Datei:Zeile` (`// vault-rag pattern`) sind dagegen
-  erwünscht: sie begründen Design-Entscheidungen.
-  Gate: `scripts/check-no-abs-paths.mjs` (Teil von `npm test`).
+- **SDD-Artefakte (ab 2026-07-16):** **Cockpit**, nicht Repo — `$VAULT/25_Coding/markdown-presentation/_SDD/` (CORE-META-14). Specs/Plans tragen Arbeitskontext (Vault-Pfade, Schwester-Repo-Interna), der in einem public Repo niemandem nützt. Das Repo behält die Design-Essenz in dieser Datei + `CHANGELOG.md`. `.superpowers/sdd/` bleibt der git-ignorierte Scratch-Ort für laufende Ledger/Reports.
+- **Nie im Repo:** absolute Pfade außerhalb des Repos (`/Users/…`, Vault-Pfade) — Platzhalter nutzen (`$VAULT/…`). Herkunftsnachweise als Repo-Name + `Datei:Zeile` (`// vault-rag pattern`) sind dagegen erwünscht: sie begründen Design-Entscheidungen. Gate: `scripts/check-no-abs-paths.mjs` (Teil von `npm test`).
 
 ## Abweichungen von der Leitkonvention
 
@@ -116,17 +91,12 @@ Keine.
 
 ## UI-Abweichungen
 
-- **strings-location** — Grund: (UI-STANDARD §10 nennt `src/i18n/strings.ts` als Ablageort)
-  Die Texte dieses Plugins liegen in `src/i18n.ts` (EN kanonisch, EN/DE); ein Umzug würde nur Dateipfade
-  ändern, keinen Text und keine Auflösung von Fachbegriffen. Entscheidung Master Welle 14, 2026-09-30.
-  — gilt-solange: `src/i18n.ts` die einzige Textquelle des Plugins ist
+- **strings-location** — Grund: (UI-STANDARD §10 nennt `src/i18n/strings.ts` als Ablageort) Die Texte dieses Plugins liegen in `src/i18n.ts` (EN kanonisch, EN/DE); ein Umzug würde nur Dateipfade ändern, keinen Text und keine Auflösung von Fachbegriffen. Entscheidung Master Welle 14, 2026-09-30. — gilt-solange: `src/i18n.ts` die einzige Textquelle des Plugins ist
 
 ## Dach-Kontext (obsidian-plugins)
 
 Dieses Repo liegt unter dem Koordinations-Dach `obsidian-plugins/` (dem Elternverzeichnis dieses Repos).
-**Vor dem Lösen eines Problems:** `../AGENTS.md` (Kit-first-Regel) und `../REGISTRY.md`
-(Lösungs-Registry) prüfen — viele Probleme sind in Nachbar-Plugins oder im
-`obsidian-kit` bereits gelöst.
 
-**Vor jeder UI-Arbeit** (Views, Modals, Settings-Tabs, CSS): `../UI-STANDARD.md` ist
-verbindlich (Obsidian-nativ first, ein Frontend pro Plugin, nur Theme-CSS-Variablen).
+**Vor dem Lösen eines Problems:** `../AGENTS.md` (Kit-first-Regel) und `../REGISTRY.md` (Lösungs-Registry) prüfen — viele Probleme sind in Nachbar-Plugins oder im `obsidian-kit` bereits gelöst.
+
+**Vor jeder UI-Arbeit** (Views, Modals, Settings-Tabs, CSS): `../UI-STANDARD.md` ist verbindlich (Obsidian-nativ first, ein Frontend pro Plugin, nur Theme-CSS-Variablen).

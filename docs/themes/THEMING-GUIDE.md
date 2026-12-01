@@ -1,17 +1,12 @@
 # Slide-Deck Theming Guide
 
-How to write a theme for the slide-deck Obsidian plugin — for humans **and** for
-LLMs asked to "build/adjust a slide-deck theme". Start from
-[`example.css`](example.css) — copy it, rename it, change the values.
+How to write a theme for the slide-deck Obsidian plugin — for humans **and** for LLMs asked to "build/adjust a slide-deck theme". Start from [`example.css`](example.css) — copy it, rename it, change the values.
 
 ---
 
 ## 1. The mental model (read this first)
 
-A theme is **one `.css` file** in your themes folder (default `Slide-Deck-Themes/`,
-configurable in settings). The plugin scans the folder; **each file becomes one
-theme**, and the **file name without `.css` is the theme's key** — the value you
-put in a note's frontmatter or pick in the preview's theme dropdown:
+A theme is **one `.css` file** in your themes folder (default `Slide-Deck-Themes/`, configurable in settings). The plugin scans the folder; **each file becomes one theme**, and the **file name without `.css` is the theme's key** — the value you put in a note's frontmatter or pick in the preview's theme dropdown:
 
 ```yaml
 ---
@@ -19,22 +14,13 @@ theme: example        # ← loads Slide-Deck-Themes/example.css
 ---
 ```
 
-**Frontmatter `theme:` is the source of truth for a note.** The settings
-"Default theme" only applies to notes that have *no* `theme:` key.
+**Frontmatter `theme:` is the source of truth for a note.** The settings "Default theme" only applies to notes that have *no* `theme:` key.
 
-**You do NOT restyle the whole slide.** The plugin always injects a shared,
-theme-independent base — the fixed slide box, headings, lists, code wrapper,
-callouts, and all layouts — written entirely against `var(--sd-*)` tokens. Your
-theme's **only required job is to give those tokens values.** That is why light
-and dark differ in ~7 values, not in two separate stylesheets — and why there is
-**no `base.css` to inherit from**: the shared part lives in the plugin, never in
-your file.
+**You do NOT restyle the whole slide.** The plugin always injects a shared, theme-independent base — the fixed slide box, headings, lists, code wrapper, callouts, and all layouts — written entirely against `var(--sd-*)` tokens. Your theme's **only required job is to give those tokens values.** That is why light and dark differ in ~7 values, not in two separate stylesheets — and why there is
 
-The structure now ships a full design system: a modular type scale (ratio
-1.25), a spacing scale, vertical rhythm (blocks own no margins; space comes
-from adjacency), and tokenized blockquotes, rules, code panels and callouts.
-Concretely: **a 7-token theme already looks finished** — §2 lists the optional
-tokens for adding character on top of that.
+**no `base.css` to inherit from**: the shared part lives in the plugin, never in your file.
+
+The structure now ships a full design system: a modular type scale (ratio 1.25), a spacing scale, vertical rhythm (blocks own no margins; space comes from adjacency), and tokenized blockquotes, rules, code panels and callouts. Concretely: **a 7-token theme already looks finished** — §2 lists the optional tokens for adding character on top of that.
 
 ### CSS layer order (later overrides earlier)
 
@@ -42,16 +28,13 @@ tokens for adding character on top of that.
 katex  →  code-highlight  →  structure  →  layouts  →  YOUR THEME FILE  →  global "Custom CSS" setting
 ```
 
-Your file comes after structure and layouts, so any rule you add overrides the
-plugin defaults. The global **Custom CSS** setting comes after your file, so it
-can override any theme (it applies to every deck).
+Your file comes after structure and layouts, so any rule you add overrides the plugin defaults. The global **Custom CSS** setting comes after your file, so it can override any theme (it applies to every deck).
 
 ---
 
 ## 2. §1 · The seven tokens (the whole required contract)
 
-Set these on `.sd-slide` (custom properties inherit, so every element resolves
-them). This block alone is a complete, valid theme.
+Set these on `.sd-slide` (custom properties inherit, so every element resolves them). This block alone is a complete, valid theme.
 
 | Token | Purpose | `kogane` (dark) | `kami` (light) |
 |---|---|---|---|
@@ -79,20 +62,13 @@ them). This block alone is a complete, valid theme.
 
 ### About `--sd-base`
 
-`--sd-base` is the body font size **and** the legibility floor for the
-fit-or-warn engine: a slide is scaled down to fit, but never below `--sd-base`
-— past that it is flagged as overflowing instead of shrinking further. The
-plugin reads this value out of your file, so keep it a plain `NNpx` (e.g.
-`28px`). Larger floor = fewer words per slide before a warning.
+`--sd-base` is the body font size **and** the legibility floor for the fit-or-warn engine: a slide is scaled down to fit, but never below `--sd-base` — past that it is flagged as overflowing instead of shrinking further. The plugin reads this value out of your file, so keep it a plain `NNpx` (e.g. `28px`). Larger floor = fewer words per slide before a warning.
 
 ---
 
 ## 3. §2 · Character tokens (optional)
 
-Everything below has a sensible default — the seven-token theme from §1 works
-without any of it. Set only the ones you want to change; all others fall back
-to the plugin defaults listed here (verified against the shipped structure and
-layout CSS — these are the only tokens the renderer actually reads).
+Everything below has a sensible default — the seven-token theme from §1 works without any of it. Set only the ones you want to change; all others fall back to the plugin defaults listed here (verified against the shipped structure and layout CSS — these are the only tokens the renderer actually reads).
 
 ### Type scale (ratio 1.25)
 
@@ -139,9 +115,7 @@ layout CSS — these are the only tokens the renderer actually reads).
 | `--sd-surface` | `#f4f6f8` | Callout panel background |
 | `--sd-callout-fg` | `#16181d` | Callout text colour |
 
-\* Blockquote text reads `--sd-muted` too, but falls back to `inherit`
-(i.e. `--sd-fg`) instead of `#6b7280` if you leave it unset — a dark theme that
-only sets the seven §1 tokens still gets a legible blockquote.
+\* Blockquote text reads `--sd-muted` too, but falls back to `inherit` (i.e. `--sd-fg`) instead of `#6b7280` if you leave it unset — a dark theme that only sets the seven §1 tokens still gets a legible blockquote.
 
 ### Hero title treatment
 
@@ -167,9 +141,7 @@ only sets the seven §1 tokens still gets a legible blockquote.
 | `--sd-slot-font` | `var(--sd-mono, …)` | Slot font family — slots speak the deck's metadata (eyebrow) voice |
 | `--sd-slot-fg` | `var(--sd-muted, #6b7280)` | Slot colour |
 
-**Page-number classes.** The pagination slot (`paginate: true`) is
-`.sd-slide-pagination` with three spans, so a theme can style the current number apart
-from the total:
+**Page-number classes.** The pagination slot (`paginate: true`) is `.sd-slide-pagination` with three spans, so a theme can style the current number apart from the total:
 
 ```html
 <div class="sd-slide-pagination"><span class="sd-page-current">3</span><span class="sd-page-sep"> / </span><span class="sd-page-total">12</span></div>
@@ -181,8 +153,7 @@ from the total:
 .sd-slide-pagination .sd-page-total { opacity: .6; }
 ```
 
-The text stays exactly "3 / 12". Use these spans instead of `counter()` for a page
-number (see "Export limits" in §7).
+The text stays exactly "3 / 12". Use these spans instead of `counter()` for a page number (see "Export limits" in §7).
 
 ### Layout-specific
 
@@ -210,49 +181,24 @@ Keep the width a width: a `transform: scaleX(…)` would equal its default on a 
 
 ## 4. What you should NOT style anymore
 
-The design system in §2 replaces a handful of things themes used to hand-roll.
-Don't re-add these — they fight the rhythm/scale system instead of composing
-with it:
+The design system in §2 replaces a handful of things themes used to hand-roll. Don't re-add these — they fight the rhythm/scale system instead of composing with it:
 
-- **`h1`/`h2` `font-size` rules.** Use `--sd-size-h1` / `--sd-size-h2` /
-  `--sd-size-display` (§2) instead of a raw `.sd-slide h1 { font-size: … }`
-  override — the scale is a single ratio (1.25); changing one rung by hand
-  desyncs it from the others.
-- **List/paragraph alignment tweaks.** Axiom: lists are never line-centered.
-  Hero layouts (`title`, `section`, `quote`) center the *block* as a whole
-  (flex alignment on the container) while list text itself stays start-aligned
-  — don't add `text-align: center` to `ul`/`ol`/`li`.
-- **Margins on headings, paragraphs, lists, code, blockquotes.** Vertical
-  rhythm is owned by the plugin's adjacency rule (the "owl" selector,
-  `* + *`) driven by the `--sd-space-*` scale. A theme that sets its own margins
-  breaks the rhythm for every layout at once.
+- **`h1`/`h2` `font-size` rules.** Use `--sd-size-h1` / `--sd-size-h2` / `--sd-size-display` (§2) instead of a raw `.sd-slide h1 { font-size: … }` override — the scale is a single ratio (1.25); changing one rung by hand desyncs it from the others.
+- **List/paragraph alignment tweaks.** Axiom: lists are never line-centered. Hero layouts (`title`, `section`, `quote`) center the *block* as a whole (flex alignment on the container) while list text itself stays start-aligned — don't add `text-align: center` to `ul`/`ol`/`li`.
+- **Margins on headings, paragraphs, lists, code, blockquotes.** Vertical rhythm is owned by the plugin's adjacency rule (the "owl" selector, `* + *`) driven by the `--sd-space-*` scale. A theme that sets its own margins breaks the rhythm for every layout at once.
 
-  **Since deck-core 0.15.0 the reset has specificity zero.** The plugin resets
-  `h1, h2, p, ul, ol, pre, blockquote, table` to `margin: 0` with
-  `:where(.sd-slide) :where(…)`, so the adjacency spacing between neighbours (paragraph
-  then list, list then paragraph, paragraph then code …) now applies; before, the
-  reset (specificity 0,1,1) beat it and there was no gap. Two consequences for themes:
+  **Since deck-core 0.15.0 the reset has specificity zero.** The plugin resets `h1, h2, p, ul, ol, pre, blockquote, table` to `margin: 0` with `:where(.sd-slide) :where(…)`, so the adjacency spacing between neighbours (paragraph then list, list then paragraph, paragraph then code …) now applies; before, the reset (specificity 0,1,1) beat it and there was no gap. Two consequences for themes:
 
-  - Element rules such as `p { margin-bottom: … }` or `ul { margin: … }` were
-    neutralised by the old reset and **now apply**. If you wrote them as a counter to
-    the reset, remove them and check your slides.
-  - A theme that **copied the old reset** (`.sd-slide h1, …, table { margin: 0 }`, as
-    older Folder themes did) cancels the fix for itself again. Migration: write it with
-    `:where()` or drop it.
+  - Element rules such as `p { margin-bottom: … }` or `ul { margin: … }` were neutralised by the old reset and **now apply**. If you wrote them as a counter to the reset, remove them and check your slides.
+  - A theme that **copied the old reset** (`.sd-slide h1, …, table { margin: 0 }`, as older Folder themes did) cancels the fix for itself again. Migration: write it with `:where()` or drop it.
 
-Rule-level overrides are still *technically* possible — your file loads after
-`structure`/`layouts` in the cascade (see "CSS layer order" above), so a raw `.sd-slide h1 { … }` rule
-in your theme does win. It's just **unsupported**: it isn't covered by the fit
-engine's assumptions and will drift the next time the design system changes.
-Prefer setting a token.
+Rule-level overrides are still *technically* possible — your file loads after `structure`/`layouts` in the cascade (see "CSS layer order" above), so a raw `.sd-slide h1 { … }` rule in your theme does win. It's just **unsupported**: it isn't covered by the fit engine's assumptions and will drift the next time the design system changes. Prefer setting a token.
 
 ---
 
 ## 5. Built-in themes
 
-Five Nordstern presets ship with the plugin. Each sets the §1 contract plus
-most of the §2 character tokens; pick one as a reading example, or as a
-starting point via **Export theme as .css** (Settings).
+Five Nordstern presets ship with the plugin. Each sets the §1 contract plus most of the §2 character tokens; pick one as a reading example, or as a starting point via **Export theme as .css** (Settings).
 
 | Key | Label | Voice | Base px |
 |---|---|---|---|
@@ -262,15 +208,11 @@ starting point via **Export theme as .css** (Settings).
 | `kairo` | Kairo · 回路 — the circuit | Dark, cool cyan accent, circuit-board texture | `28` |
 | `kurenai` | Kurenai · 紅 — danger signal | Dark, red accent, alert texture | `28` |
 
-Dark built-ins (`kogane`, `sumi`, `kairo`, `kurenai`) use a real dark
-highlight.js scheme and Mermaid's `dark` theme, so code and diagrams stay
-legible on a dark background — see §7 for how a user theme opts into the same
-thing.
+Dark built-ins (`kogane`, `sumi`, `kairo`, `kurenai`) use a real dark highlight.js scheme and Mermaid's `dark` theme, so code and diagrams stay legible on a dark background — see §7 for how a user theme opts into the same thing.
 
 ### Legacy keys (0.4.x) still work
 
-Older decks with a pre-Nordstern `theme:` value keep rendering — the key
-resolves silently to its successor, no note needs editing:
+Older decks with a pre-Nordstern `theme:` value keep rendering — the key resolves silently to its successor, no note needs editing:
 
 | Legacy key | Resolves to |
 |---|---|
@@ -279,8 +221,7 @@ resolves silently to its successor, no note needs editing:
 | `serif` | `kami` |
 | `high-contrast` | `sumi` |
 
-An unrecognized/missing key (including a user theme file that was deleted)
-also falls back to `kami`.
+An unrecognized/missing key (including a user theme file that was deleted) also falls back to `kami`.
 
 ---
 
@@ -288,28 +229,14 @@ also falls back to `kami`.
 
 When asked to build or modify a slide-deck `.css` theme, follow these exactly:
 
-1. **One file. Scope everything to `.sd-slide`** (or its descendants). Never
-   style `html`/`body`, never change geometry, padding-box, or `--sd-w`/`--sd-h`.
-2. **Always include the seven §1 tokens** (above: `--sd-bg`, `--sd-fg`,
-   `--sd-accent`, `--sd-code-bg`, `--sd-font`, `--sd-heading-font`,
-   `--sd-base`) with valid values. The file name (without `.css`) is the theme
-   key — tell the user what to put in `theme:`.
-3. **Set `--sd-base` to a plain `NNpx`** (e.g. `28px`); it is parsed by the
-   plugin as the legibility floor.
-4. **Don't hand-roll type size, spacing, or margins** (§4) — if you want a
-   bigger hero title or tighter section gaps, set the matching §2 token
-   (`--sd-size-display`, `--sd-space-xl`, …) instead of a raw rule.
-5. **No network:** never emit `@import` or remote `url(...)`. For exact fonts,
-   use data-URI `@font-face` (§8); otherwise name families + system fallback.
-6. **Contrast/WCAG:** ensure `--sd-fg` on `--sd-bg` and text on `--sd-accent`
-   meet at least AA (4.5:1 for body). Verify, don't guess.
-7. **If the theme is dark, set `--sd-surface` and `--sd-callout-fg`** (§2) to a
-   dark panel + light text pair, or callouts render light-on-dark. Also
-   consider a `/* sd-hljs: github-dark */` and `/* sd-mermaid: dark */` header
-   directive (§7) so code and diagrams aren't stuck on the light scheme.
-8. **Keep optional §2 tokens optional and commented**; the §1 token block must
-   work standalone. Prefer one accent colour reused via a local `--my-*`
-   variable.
+1. **One file. Scope everything to `.sd-slide`** (or its descendants). Never style `html`/`body`, never change geometry, padding-box, or `--sd-w`/`--sd-h`.
+2. **Always include the seven §1 tokens** (above: `--sd-bg`, `--sd-fg`, `--sd-accent`, `--sd-code-bg`, `--sd-font`, `--sd-heading-font`, `--sd-base`) with valid values. The file name (without `.css`) is the theme key — tell the user what to put in `theme:`.
+3. **Set `--sd-base` to a plain `NNpx`** (e.g. `28px`); it is parsed by the plugin as the legibility floor.
+4. **Don't hand-roll type size, spacing, or margins** (§4) — if you want a bigger hero title or tighter section gaps, set the matching §2 token (`--sd-size-display`, `--sd-space-xl`, …) instead of a raw rule.
+5. **No network:** never emit `@import` or remote `url(...)`. For exact fonts, use data-URI `@font-face` (§8); otherwise name families + system fallback.
+6. **Contrast/WCAG:** ensure `--sd-fg` on `--sd-bg` and text on `--sd-accent` meet at least AA (4.5:1 for body). Verify, don't guess.
+7. **If the theme is dark, set `--sd-surface` and `--sd-callout-fg`** (§2) to a dark panel + light text pair, or callouts render light-on-dark. Also consider a `/* sd-hljs: github-dark */` and `/* sd-mermaid: dark */` header directive (§7) so code and diagrams aren't stuck on the light scheme.
+8. **Keep optional §2 tokens optional and commented**; the §1 token block must work standalone. Prefer one accent colour reused via a local `--my-*` variable.
 
 Minimal skeleton to start from (or copy `example.css` directly):
 
@@ -328,81 +255,41 @@ Minimal skeleton to start from (or copy `example.css` directly):
 
 ## 7. Caveats (the sharp edges)
 
-- **Code-highlight and Mermaid inherit `kami`'s scheme by default.** A user
-  theme gets `kami`'s highlight.js scheme (`github`, light) and Mermaid theme
-  (`default`, light) unless the `.css` file declares an optional header
-  directive:
+- **Code-highlight and Mermaid inherit `kami`'s scheme by default.** A user theme gets `kami`'s highlight.js scheme (`github`, light) and Mermaid theme (`default`, light) unless the `.css` file declares an optional header directive:
 
   ```css
   /* sd-hljs: github-dark */
   /* sd-mermaid: dark */
   ```
 
-  `sd-mermaid` accepts `default` / `dark` / `neutral` / `forest`. On a light
-  theme the inherited default is fine as-is; on a dark theme, set both — see
-  any of the dark built-ins for the values they use (`github-dark` / `dark`).
-- **`/* sd-mermaid-var: <name> <value> */` sets single Mermaid `themeVariables`.**
-  The directive may appear any number of times, one variable per line, e.g.
-  `/* sd-mermaid-var: primaryColor #d81b60 */`. A declared variable outranks both
-  the `sd-mermaid` base theme and the values the plugin derives from your tokens —
-  this is the way to tune Mermaid colours, instead of fighting the diagram with CSS.
-- **An optional `/* sd-label: My Theme */` directive** sets the human-readable
-  name shown in the theme dropdown and Settings' theme list; without it, the
-  UI falls back to the file name (the theme key).
-- **No network. Ever.** Do not use `@import url(...)` or remote `@font-face`
-  `src: url(https://…)`. The slide renders in a sandboxed `srcdoc` iframe and
-  the plugin is offline-by-design; remote URLs leak your IP, fail offline, and
-  are unreliable in PNG/PDF export. (See §8 for the privacy-safe font path.)
-- **Export fidelity.** PNG export uses `modern-screenshot` and PDF uses the print
-  pipeline; both render the same isolated iframe. Exotic CSS (filters, complex
-  gradients, blend modes) may differ in export — test by exporting, not just by
-  eyeballing the preview.
-- **Export limits: `counter()` in `content` is missing from the PNG export.**
-  `modern-screenshot` 4.7.0 (the newest release) removes every `counter(...)` from the
-  `content` of a pseudo-element while it clones the slide (`copyPseudoClass`), on
-  purpose. A rule such as `.page::after { content: counter(page) }` shows in the
-  preview and the PDF but **not** in the PNG. Do not number with CSS counters in
-  pseudo-elements. Instead:
-  - for the page number, style the `.sd-page-current` / `.sd-page-total` spans (§3,
-    "Page-number classes");
-  - the `agenda` and `threads` layouts do this for you: the plugin puts a
-    `<span class="sd-item-num">01</span>` as the first child of every list item, and
-    the numbers show in preview, PDF and PNG alike. A theme that styled
-    `.sd-layout-agenda ol > li::before` or the counter `sd-agenda` / `sd-threads` must
-    target `.sd-item-num` instead.
-  - for your own numbered layout, write the number into the Markdown, or style the list's
-    own marker (`li::marker`), which the export keeps.
-- **Heading levels: a deck without `#` reads `##` as the title.** If no slide of the deck
-  has a `#` heading, the highest level used becomes the title (`##` → `h1`, `###` → `h2`),
-  so notes written from `##` on get the title, section, stat and cover-image looks.
-  One `#` anywhere in the deck (say `# Thanks` at the end) keeps the plain reading for the
-  whole deck. A theme that styled `h2` as the slide title for such decks now meets an
-  `h1` there. Example: `docs/themes/h2-deck.md`.
-- **Stay inside `.sd-slide`.** Don't restyle `html`/`body` or fight the fixed
-  1280×720 / 960×720 geometry — that's fit-critical and owned by the plugin.
+  `sd-mermaid` accepts `default` / `dark` / `neutral` / `forest`. On a light theme the inherited default is fine as-is; on a dark theme, set both — see any of the dark built-ins for the values they use (`github-dark` / `dark`).
+- **`/* sd-mermaid-var: <name> <value> */` sets single Mermaid `themeVariables`.** The directive may appear any number of times, one variable per line, e.g. `/* sd-mermaid-var: primaryColor #d81b60 */`. A declared variable outranks both the `sd-mermaid` base theme and the values the plugin derives from your tokens — this is the way to tune Mermaid colours, instead of fighting the diagram with CSS.
+- **An optional `/* sd-label: My Theme */` directive** sets the human-readable name shown in the theme dropdown and Settings' theme list; without it, the UI falls back to the file name (the theme key).
+- **No network. Ever.** Do not use `@import url(...)` or remote `@font-face` `src: url(https://…)`. The slide renders in a sandboxed `srcdoc` iframe and the plugin is offline-by-design; remote URLs leak your IP, fail offline, and are unreliable in PNG/PDF export. (See §8 for the privacy-safe font path.)
+- **Export fidelity.** PNG export uses `modern-screenshot` and PDF uses the print pipeline; both render the same isolated iframe. Exotic CSS (filters, complex gradients, blend modes) may differ in export — test by exporting, not just by eyeballing the preview.
+- **Export limits: `counter()` in `content` is missing from the PNG export.** `modern-screenshot` 4.7.0 (the newest release) removes every `counter(...)` from the `content` of a pseudo-element while it clones the slide (`copyPseudoClass`), on purpose. A rule such as `.page::after { content: counter(page) }` shows in the preview and the PDF but **not** in the PNG. Do not number with CSS counters in pseudo-elements. Instead:
+  - for the page number, style the `.sd-page-current` / `.sd-page-total` spans (§3, "Page-number classes");
+  - the `agenda` and `threads` layouts do this for you: the plugin puts a `<span class="sd-item-num">01</span>` as the first child of every list item, and the numbers show in preview, PDF and PNG alike. A theme that styled `.sd-layout-agenda ol > li::before` or the counter `sd-agenda` / `sd-threads` must target `.sd-item-num` instead.
+  - for your own numbered layout, write the number into the Markdown, or style the list's own marker (`li::marker`), which the export keeps.
+- **Heading levels: a deck without `#` reads `##` as the title.** If no slide of the deck has a `#` heading, the highest level used becomes the title (`##` → `h1`, `###` → `h2`), so notes written from `##` on get the title, section, stat and cover-image looks. One `#` anywhere in the deck (say `# Thanks` at the end) keeps the plain reading for the whole deck. A theme that styled `h2` as the slide title for such decks now meets an `h1` there. Example: `docs/themes/h2-deck.md`.
+- **Stay inside `.sd-slide`.** Don't restyle `html`/`body` or fight the fixed 1280×720 / 960×720 geometry — that's fit-critical and owned by the plugin.
 
 ---
 
 ## 8. Fonts & privacy
 
-**Default (recommended): name the faces, fall back to system.** Naming a family
-in a stack does **not** trigger any request — only `@font-face`/`@import` do. So:
+**Default (recommended): name the faces, fall back to system.** Naming a family in a stack does **not** trigger any request — only `@font-face`/`@import` do. So:
 
 ```css
 --sd-heading-font: "EB Garamond", "Iowan Old Style", Palatino, Georgia, serif;
 --sd-font:         "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 ```
 
-If the named face is installed it renders exactly; otherwise the system fallback
-does. Zero network, zero tracking, works offline and in export.
+If the named face is installed it renders exactly; otherwise the system fallback does. Zero network, zero tracking, works offline and in export.
 
-**Never use Google Fonts** (`@import url('https://fonts.googleapis.com/…')`) — it
-sends your IP to Google on every render and breaks offline/export.
+**Never use Google Fonts** (`@import url('https://fonts.googleapis.com/…')`) — it sends your IP to Google on every render and breaks offline/export.
 
-**Gold standard for the *exact* faces, fully offline & private: self-host via
-data-URI `@font-face`.** Embed the font binary as base64 directly in your theme
-file — the same technique the plugin uses to inline KaTeX's fonts. Use only
-embeddable licences (EB Garamond, Inter, JetBrains Mono are all OFL):
+**Gold standard for the *exact* faces, fully offline & private: self-host via data-URI `@font-face`.** Embed the font binary as base64 directly in your theme file — the same technique the plugin uses to inline KaTeX's fonts. Use only embeddable licences (EB Garamond, Inter, JetBrains Mono are all OFL):
 
 ```css
 /* In your theme .css — exact face, no network, works in export. */
@@ -415,23 +302,15 @@ embeddable licences (EB Garamond, Inter, JetBrains Mono are all OFL):
 }
 ```
 
-Generate the base64 with e.g. `base64 -i EBGaramond-Italic.woff2`. The file gets
-large, but it is self-contained and private. Subset the font first (e.g. to
-Latin) to keep it small.
+Generate the base64 with e.g. `base64 -i EBGaramond-Italic.woff2`. The file gets large, but it is self-contained and private. Subset the font first (e.g. to Latin) to keep it small.
 
 ---
 
 ## 9. Install & use
 
-1. Put the `.css` file in your themes folder (settings → "Open in Finder" opens
-   it; drop the file in).
-2. It appears in the preview's **Theme** dropdown and in the settings
-   "Available themes" reference list (the key = file name without `.css`; the
-   display label = the optional `sd-label` directive, §7, or the key itself).
-3. Apply it: pick it in the preview dropdown (try-on), then **Set** to write
-   `theme:` into the note — or type `theme: <key>` in the note's frontmatter
-   yourself.
+1. Put the `.css` file in your themes folder (settings → "Open in Finder" opens it; drop the file in).
+2. It appears in the preview's **Theme** dropdown and in the settings "Available themes" reference list (the key = file name without `.css`; the display label = the optional `sd-label` directive, §7, or the key itself).
+3. Apply it: pick it in the preview dropdown (try-on), then **Set** to write `theme:` into the note — or type `theme: <key>` in the note's frontmatter yourself.
 4. Export (PDF / images) renders with the note's resolved theme.
 
-Starting point: [`example.css`](example.css). Reference the five built-in
-Nordstern themes' exact values via **Export theme as .css** in Settings.
+Starting point: [`example.css`](example.css). Reference the five built-in Nordstern themes' exact values via **Export theme as .css** in Settings.

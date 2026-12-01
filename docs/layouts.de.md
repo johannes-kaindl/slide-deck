@@ -1,19 +1,12 @@
 # Folien-Layouts & Syntax
 
-Referenz für die Folien-Layouts des **Slide Deck**-Plugins — die Templates, die Dichte-Modifier,
-die Layout-/Spalten-Direktiven und wie das Layout abgeleitet wird, wenn du keins setzt. Für
-Deck-weite Einstellungen (Theme, Seitenverhältnis, Header-/Footer-/Paginierungs-Slots, der
-Folien-Trenner) siehe die [README](https://github.com/johannes-kaindl/slide-deck/blob/main/README.de.md).
+Referenz für die Folien-Layouts des **Slide Deck**-Plugins — die Templates, die Dichte-Modifier, die Layout-/Spalten-Direktiven und wie das Layout abgeleitet wird, wenn du keins setzt. Für Deck-weite Einstellungen (Theme, Seitenverhältnis, Header-/Footer-/Paginierungs-Slots, der Folien-Trenner) siehe die [README](https://github.com/johannes-kaindl/slide-deck/blob/main/README.de.md).
 
-> **`---` ist immer der Folien-Trenner** (Marp-Konvention) — es rendert nie als
-> Trennlinie innerhalb einer Folie. Für eine sichtbare Linie `***`, `___` oder ein
-> literales `<hr>` verwenden (die HTML-Form übersteht Markdown-Linter, die
-> Linien-Marker zu `---` normalisieren).
+> **`---` ist immer der Folien-Trenner** (Marp-Konvention) — es rendert nie als Trennlinie innerhalb einer Folie. Für eine sichtbare Linie `***`, `___` oder ein literales `<hr>` verwenden (die HTML-Form übersteht Markdown-Linter, die Linien-Marker zu `---` normalisieren).
 
 ## Layout wählen
 
-Füge am Anfang einer Folie einen HTML-Kommentar ein, um das Template zu wählen, und nutze einen
-Spalten-Kommentar, um Bereiche in Mehrspalten-Templates zu trennen:
+Füge am Anfang einer Folie einen HTML-Kommentar ein, um das Template zu wählen, und nutze einen Spalten-Kommentar, um Bereiche in Mehrspalten-Templates zu trennen:
 
 ```markdown
 <!-- layout: two-column -->
@@ -86,8 +79,7 @@ Eine explizite `<!-- layout -->`-Direktive überschreibt die Erkennung immer.
 
 ## Dichte-Modifier
 
-Hänge `compact` und/oder `code-heavy` an dieselbe Direktive an, um die Dichte zusätzlich zu jedem
-Template anzupassen — sie kombinieren miteinander und mit jedem Layout:
+Hänge `compact` und/oder `code-heavy` an dieselbe Direktive an, um die Dichte zusätzlich zu jedem Template anzupassen — sie kombinieren miteinander und mit jedem Layout:
 
 ```markdown
 <!-- layout: two-column compact -->
