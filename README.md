@@ -260,7 +260,7 @@ Note: the `---` in the YAML frontmatter block is the standard YAML delimiter and
 
 ## Network use (local AI)
 
-The **Generate presentation from note** command sends note content to an **OpenAI-compatible
+Generating a presentation (the **Generate** button in the panel **Open presentation generator**, or the command **Generate presentation from current note**) sends note content to an **OpenAI-compatible
 LLM endpoint that you configure** (default `http://localhost:1234`, i.e. a local LM Studio).
 No cloud service is involved unless you point the endpoint at one (or the LLM Endpoint Manager hands you a **Claude** endpoint: then the note's content goes to Anthropic) — the settings tab holds an
 **ordered list of endpoints**, tried in order, and each row can carry its own optional API key,

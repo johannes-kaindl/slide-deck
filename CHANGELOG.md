@@ -4,6 +4,18 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 ## [Unreleased]
 
+### Added
+
+- Command **Generate presentation from current note**: runs the generation of the panel with the active note and the panel's endpoint and model. If a deck for the note already exists, it does not replace it; it asks you to choose Replace or Copy in the panel.
+
+### Changed
+
+- The command that opens the generation panel is now called **Open presentation generator** (it opens the panel and starts nothing); its id stays `generate-deck`, so hotkeys keep working.
+
+### Fixed
+
+- A new deck note is reserved before it is created (obsidian-kit 0.115.0, `createNote` with path reservation): two decks created at the same moment for the same name no longer overwrite each other. Copying a built-in theme into the themes folder twice at once (a double click) now writes two files instead of one overwriting the other.
+
 ## [0.25.0] — 2026-11-25
 
 ### Fixed

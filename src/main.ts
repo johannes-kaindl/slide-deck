@@ -80,6 +80,15 @@ export default class SlideDeckPlugin extends Plugin {
       editorCallback: (editor) => insertImageSlot(this.app, editor),
     });
     this.addCommand({ id: "generate-deck", name: t("cmd.generateDeck"), callback: () => void this.activateGenerateView() });
+    this.addCommand({
+      id: "generate-deck-now",
+      name: t("cmd.generateDeckNow"),
+      checkCallback: (checking) => {
+        if (this.app.workspace.getActiveFile()?.extension !== "md") return false;
+        if (!checking) void this.generateNow();
+        return true;
+      },
+    });
 
     // Refresh the registry when a .css under the themes folder is added/removed/renamed.
     // Leerer Themes-Ordner heißt „kein Ordner“ (Standard von isInFolder), wie vorher mit startsWith.
@@ -228,6 +237,13 @@ export default class SlideDeckPlugin extends Plugin {
 
   /** Open (or reveal) the hub on the generation tab. */
   async activateGenerateView(): Promise<void> { await this.activateHub("generate"); }
+
+  /** Befehl `generate-deck-now`: Hub auf „Erzeugen“ öffnen und den Lauf mit der aktiven Notiz starten. */
+  async generateNow(): Promise<void> {
+    await this.activateHub("generate");
+    const view = this.app.workspace.getLeavesOfType(VIEW_TYPE_HUB)[0]?.view;
+    if (view instanceof SlideDeckHubView) await view.generateNow();
+  }
 
   /** Refresh the preview panel in every open hub leaf, regardless of which tab is active —
    *  the same guarantee the former standalone SlideDeckView gave (no active-leaf listener). */

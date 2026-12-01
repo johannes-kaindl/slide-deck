@@ -1,4 +1,4 @@
-import { TFile } from "obsidian";
+import { Notice, TFile } from "obsidian";
 import type SlideDeckPlugin from "./main";
 import type { DeckGenInput } from "./main";
 import { fetchEndpointContext } from "./vendor/kit-obsidian/backend-probe";
@@ -86,6 +86,18 @@ export class GeneratePanel implements HubPanel<HubTabId> {
   onShow(): void { if (this.mode === "input" && this.sourceLabel) void this.resolveEndpoint(); }
 
   onFileOpen(): void { if (this.mode === "input") this.refreshSourceBits(); }
+
+  /** Befehl `generate-deck-now` (UI-STANDARD §11 Nr. 3): derselbe Lauf wie der Knopf „Erzeugen“, mit der aktiven Notiz und den Werten des Panels.
+   *  Wartet den ersten Aufbau und die Auflösung des Endpunkts ab (höchstens 10 s). Liegt schon ein Deck vor, startet der Befehl nicht: die Wahl
+   *  „Ersetzen“ oder „Kopie“ trifft der Nutzer im Panel, ein Befehl ersetzt nichts ungefragt. Ohne Endpunkt, Modell oder Quelle nennt eine Notice den Grund. */
+  async runNow(): Promise<void> {
+    for (let i = 0; i < 100 && this.mode === "input" && (this.resolving || !this.genBtn); i++) await new Promise((r) => window.setTimeout(r, 100));
+    if (this.mode !== "input" || this.plugin.activeGeneration) return;
+    this.refreshSourceBits();
+    if (this.currentSource && this.existsAt(`${this.targetBase(this.currentSource)}.md`)) { new Notice(t("deck.now.exists")); return; }
+    if (this.genBtn && !this.genBtn.disabled) { await this.start(); return; }
+    new Notice(this.warnEl?.getText() || t("deck.now.notReady"));
+  }
 
   destroy(): void {
     this.closed = true;

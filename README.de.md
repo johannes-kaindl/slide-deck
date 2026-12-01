@@ -247,7 +247,7 @@ Hinweis: Das `---` im YAML-Frontmatter-Block ist der Standard-YAML-Begrenzer und
 
 ## Netzwerknutzung (lokale KI)
 
-Der Befehl **Präsentation aus Notiz erzeugen** sendet Notiz-Inhalte an einen **von dir
+Das Erzeugen einer Präsentation (Knopf **Erzeugen** im Panel **Präsentations-Erzeugung öffnen** oder Befehl **Präsentation aus aktueller Notiz erzeugen**) sendet Notiz-Inhalte an einen **von dir
 konfigurierten OpenAI-kompatiblen LLM-Endpoint** (Standard `http://localhost:1234`, also ein
 lokales LM Studio). Kein Cloud-Dienst ist beteiligt, solange du den Endpoint nicht auf einen
 richtest (oder der LLM Endpoint Manager dir einen **Claude**-Endpunkt liefert: dann geht der Notiz-Inhalt an Anthropic).
