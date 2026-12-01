@@ -4,6 +4,8 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 ## [Unreleased]
 
+## [0.26.0] — 2026-12-01
+
 ### Added
 
 - Command **Generate presentation from current note**: runs the generation of the panel with the active note and the panel's endpoint and model. If a deck for the note already exists, it does not replace it; it asks you to choose Replace or Copy in the panel.
