@@ -140,8 +140,7 @@ describe("migrateLegacyThemeKeys", () => {
 });
 
 // UI-STANDARD §8 „Hilfe-Zeile (Settings)": erstes Element, „Open documentation" auf den Doku-Index
-// und ein bug-Knopf auf die Issues. Unter Obsidian >= 1.13 zaehlt nur diese Liste — display()
-// wird nie gerufen —, deshalb ist die Reihenfolge hier zu pruefen, nicht im Fallback.
+// und ein bug-Knopf auf die Issues. Der Host zeichnet nur aus dieser Liste, deshalb ist die Reihenfolge hier zu pruefen.
 describe("SlideDeckSettingTab — Hilfe-Zeile", () => {
   const DOCS = "https://github.com/johannes-kaindl/slide-deck/blob/main/docs/README.md";
   const ISSUES = "https://github.com/johannes-kaindl/slide-deck/issues";
@@ -228,8 +227,8 @@ describe("SlideDeckSettingTab — Zeile Denk-Test", () => {
   });
 });
 
-// Welle 27 (Kit 0.70.0, installTabRefreshOnOpen): der Haken traegt nur, solange sein Abbau NICHT in hide() laeuft (das Oeffnen ruft renderTab(),
-// nicht display(); nach einem Abbau in hide() baut der Tab nur beim ersten Oeffnen neu). Der Abbau gehoert in onunload.
+// installUpdateOnShow: der Haken traegt nur, solange sein Abbau NICHT in hide() laeuft (nach einem Abbau in hide() liest der Tab seine
+// Definitionen nur beim ersten Oeffnen neu). Der Abbau gehoert in onunload.
 describe("SlideDeckSettingTab — Haken beim Oeffnen", () => {
   it("hide() laesst den Haken stehen, dispose() baut ihn ab", () => {
     const original = function renderTab(): void { /* native Funktion */ };

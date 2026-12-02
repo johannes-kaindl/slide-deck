@@ -3366,21 +3366,19 @@ async function pruefeKontextClaude(cdp: Cdp): Promise<void> {
   }
 }
 
-/** TR1 — der Oeffnen-Haken (`installTabRefreshOnOpen`, Kit 0.70.0): Obsidian ruft beim Oeffnen `renderTab()`, nicht `display()`; baut das
- *  Plugin den Haken in `hide()` ab, zeichnet der Tab nur beim ERSTEN Oeffnen vollstaendig neu. Der Punkt zaehlt die Aufrufe von
- *  `renderImperative` (der Aufbau, den der Haken ausloest) ueber zwei Oeffnen: je Oeffnen mindestens einer. Ein sichtbarer Wert taugt hier
- *  nicht: die native `renderTab` liest die Werte der Steuerelemente frisch, auch ohne den Haken (gemessen: der Tab zeigte einen von aussen
- *  geaenderten Wert in beiden Faellen). Gegenprobe im Aufbau: ohne Oeffnen steht der Zaehler auf 0. */
+/** TR1 — der Oeffnen-Haken (`installUpdateOnShow`): beim erneuten Zeigen liest der Tab seine Definitionen neu (Themenliste,
+ *  Denk-Test-Zeile); baut das Plugin den Haken in `hide()` ab, geschieht das nur beim ERSTEN Oeffnen. Der Punkt zaehlt die Aufrufe von
+ *  `update` ueber zwei Oeffnen: je Oeffnen mindestens einer. Gegenprobe im Aufbau: ohne Oeffnen steht der Zaehler auf 0. */
 async function pruefeTabAufbau(cdp: Cdp, ctx: Ctx): Promise<void> {
   const P = `app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}]`;
   const zaehler = (): Promise<number> => cdp.evaluate<number>(`return globalThis.__tr1 ?? -1;`);
   try {
     await cdp.evaluate(`
       const t = ${P}.settingTab;
-      const orig = t.renderImperative;
+      const orig = t.update;
       globalThis.__tr1 = 0;
       globalThis.__tr1Orig = orig;
-      t.renderImperative = function (...a) { globalThis.__tr1++; return orig.apply(this, a); };
+      t.update = function (...a) { globalThis.__tr1++; return orig.apply(this, a); };
       return true;
     `);
     const null0 = await zaehler();
@@ -3391,13 +3389,13 @@ async function pruefeTabAufbau(cdp: Cdp, ctx: Ctx): Promise<void> {
     await schliesseTab(cdp, zweit);
     const nachZweit = await zaehler();
     record(TR1_NAME, null0 === 0 && nachErst >= 1 && nachZweit > nachErst,
-      `Aufbauten (renderImperative): vor dem Oeffnen ${null0}, nach dem ersten Oeffnen ${nachErst}, nach dem zweiten ${nachZweit}`);
+      `Aufbauten (update): vor dem Oeffnen ${null0}, nach dem ersten Oeffnen ${nachErst}, nach dem zweiten ${nachZweit}`);
   } catch (e) {
     if (!bilanz.eintraege().some((x) => x.name === TR1_NAME)) bilanz.unmeasured(TR1_NAME, `Messung abgebrochen: ${(e as Error).message}`);
   } finally {
     await cdp.evaluate(`
       const t = ${P}.settingTab;
-      if (globalThis.__tr1Orig) t.renderImperative = globalThis.__tr1Orig;
+      if (globalThis.__tr1Orig) delete t.update;
       delete globalThis.__tr1; delete globalThis.__tr1Orig;
       return true;
     `).catch(() => undefined);

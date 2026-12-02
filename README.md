@@ -69,7 +69,7 @@ Turn a Markdown note into a slide deck and export it to PDF or a PNG image serie
 
 ## Requirements
 
-- **Obsidian ≥ 1.11.4** (`minAppVersion`; API keys live in Obsidian's secret storage, which arrived with 1.11.4). From 1.13.0 the settings tab uses the declarative settings API; older versions get the same settings through a classic fallback.
+- **Obsidian ≥ 1.15.1** (`minAppVersion`). API keys live in Obsidian's secret storage.
 - **Desktop + Mobile** (`isDesktopOnly: false`) — runs on desktop (Windows, macOS, Linux) and on mobile (iOS/iPadOS); desktop-only APIs are platform-guarded.
 - **Desktop PDF export** writes `<export-folder>/<note-name>.pdf` directly, one page per slide at the slide size, without the system print dialog. If saving fails, the system print dialog opens instead (choose "Save as PDF").
 - **Mobile PDF export** writes a self-contained HTML file into the export folder and opens it with the OS default app; from there you can print or share to PDF. The file name is `<export-folder>/<note-name>.html`.

@@ -67,7 +67,7 @@ Eine Markdown-Notiz in eine Präsentation verwandeln und als PDF oder PNG-Bilder
 
 ## Voraussetzungen
 
-- **Obsidian ≥ 1.11.4** (`minAppVersion`; API-Schlüssel liegen im Schlüsselbund von Obsidian, den es seit 1.11.4 gibt). Ab 1.13.0 nutzt der Einstellungs-Tab die deklarative Settings-API; ältere Versionen bekommen dieselben Einstellungen über einen klassischen Fallback.
+- **Obsidian ≥ 1.15.1** (`minAppVersion`). API-Schlüssel liegen im Schlüsselbund von Obsidian.
 - **Desktop + Mobile** (`isDesktopOnly: false`) — läuft auf dem Desktop (Windows, macOS, Linux) und auf Mobilgeräten (iOS/iPadOS); Desktop-only-APIs sind plattformgesichert.
 - **PDF-Export auf dem Desktop** schreibt `<Export-Ordner>/<Notizname>.pdf` direkt, eine Seite je Folie in Foliengröße, ohne System-Druckdialog. Scheitert das Speichern, öffnet sich stattdessen der Druckdialog („Als PDF speichern" wählen).
 - **PDF-Export auf Mobile** schreibt eine eigenständige HTML-Datei in den Export-Ordner und öffnet sie mit der Standard-App des Betriebssystems; von dort kann als PDF gedruckt oder geteilt werden. Der Dateiname lautet `<Export-Ordner>/<Notizname>.html`.

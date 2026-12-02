@@ -13,7 +13,7 @@ import { writeClipboard } from "./vendor/kit/clipboard";
 import { mergeSettings } from "./vendor/kit/settings";
 import { fillMissingRowModels, migrateEndpointList, type EndpointConfig } from "./vendor/kit/endpoint_config";
 import { sanitizeChoice, type EndpointChoice } from "./vendor/kit/endpoint-source";
-import { renderSettingDefinitions, settingBodyHost, refreshSettingsTab, installTabRefreshOnOpen } from "./vendor/kit-obsidian/settings_walker";
+import { settingBodyHost, installUpdateOnShow } from "./vendor/kit-obsidian/settings_walker";
 import { IMAGE_FUNCTIONS, DEFAULT_SUFFIXES, type ImageFunction } from "./image/functions";
 
 export interface SlideDeckSettings {
@@ -86,8 +86,7 @@ export function migrateLegacyThemeKeys(s: SlideDeckSettings): SlideDeckSettings 
   return alias ? { ...s, defaultTheme: alias } : s;
 }
 
-/** Declarative settings tab (Obsidian ≥ 1.13: getSettingDefinitions, not the deprecated
- *  imperative display()). Plain controls bind via key ↔ get/setControlValue; the two pieces
+/** Declarative settings tab: the host draws from getSettingDefinitions(). Plain controls bind via key ↔ get/setControlValue; the two pieces
  *  that need bespoke UI (the theme-key chip list, the export dropdown+button) use render. */
 export class SlideDeckSettingTab extends PluginSettingTab {
   private uninstallRefresh: () => void = () => {};
@@ -96,10 +95,9 @@ export class SlideDeckSettingTab extends PluginSettingTab {
 
   constructor(app: App, private plugin: SlideDeckPlugin) {
     super(app, plugin);
-    // "Last request" and deviations must be current when the tab opens. The full rebuild is
-    // `renderImperative()`, NOT `refreshUi()`: that goes through the native `update()`, which calls
-    // `renderTab()` — the hook itself — and the tab would stay empty on first open.
-    this.uninstallRefresh = installTabRefreshOnOpen(this, () => this.renderImperative());
+    // The list of rows (theme dropdown and chips, the thinking test row) depends on state outside the tab: the theme folder watcher
+    // and the endpoint family. Re-read the definitions whenever the tab is shown again.
+    this.uninstallRefresh = installUpdateOnShow(this);
   }
 
   getSettingDefinitions(): SettingDefinitionItem[] {
@@ -109,8 +107,7 @@ export class SlideDeckSettingTab extends PluginSettingTab {
     const claude = this.plugin.llm.source().family === "claude";
     const themes = this.plugin.themeStore.getThemes();
     const themeOptions = Object.fromEntries(themes.map((e) => [e.key, e.label ?? e.key]));
-    // Hilfe-Zeile (UI-STANDARD §8): ERSTES Element, keine Gruppe. Unter 1.13 ruft der Host display()
-    // nie; der Walker-Fallback zeichnet sie darunter von selbst.
+    // Hilfe-Zeile (UI-STANDARD §8): ERSTES Element, keine Gruppe.
     const help = helpSettingDefinition({
       ...githubHelpUrls("slide-deck"),
       texts: {
@@ -213,26 +210,19 @@ export class SlideDeckSettingTab extends PluginSettingTab {
     return { thought: reasoningHappened(r.content, r.reasoning) };
   }
 
-  /** Imperative fallback for Obsidian < 1.13 (which does not call getSettingDefinitions).
-   *  On ≥ 1.13 the framework renders declaratively and this is never called; it just
-   *  delegates to the walker so there is a single source of truth. */
-  display(): void { this.renderImperative(); }
-
   /** Obsidian calls this when the tab closes. Clearing the model cache is a REQUIREMENT, not
    *  housekeeping: it holds promises and deliberately survives tab rebuilds, so without this a
    *  server that was down when first probed stays "not reachable" for the rest of the session —
    *  starting LM Studio and reopening the settings would change nothing. */
   hide(): void {
     this.plugin.llm.hideSettings();
-    // NICHT `uninstallRefresh()` hier: Obsidian ruft beim Oeffnen `renderTab()`, nicht `display()` (Kit 0.70.0, gemessen an 1.14.5); wer den Haken
-    // in `hide()` abbaut, bekommt nur beim ersten Oeffnen einen neuen Aufbau. Der Abbau steht in `dispose()` (Plugin `onunload`).
+    // NICHT `uninstallRefresh()` hier: wer den Haken in `hide()` abbaut, bekommt nur beim ersten Oeffnen einen neuen Aufbau.
+    // Der Abbau steht in `dispose()` (Plugin `onunload`).
     super.hide();
   }
 
   /** Haengt den Oeffnen-Haken aus (Plugin `onunload`). */
   dispose(): void { this.uninstallRefresh(); }
-
-  private cleanupPrevious: () => void = () => {};
 
   /** Die Verbindung hat aufgeloest (Endpunkt oder Modell geaendert): die Zeile "Thinking test" haengt an der Familie und folgt ihr.
    *  Das Kit zeichnet im offenen Tab nur seinen eigenen Behaelter neu; ohne diesen Haken bliebe die Zeile bis zum naechsten Oeffnen stehen.
@@ -241,19 +231,7 @@ export class SlideDeckSettingTab extends PluginSettingTab {
     const claude = this.plugin.llm.source().family === "claude";
     if (claude === this.lastClaude) return;
     this.lastClaude = claude;
-    this.refreshUi();
-  }
-
-  private renderImperative(): void {
-    this.cleanupPrevious();
-    const { containerEl } = this;
-    containerEl.empty();
-    this.cleanupPrevious = renderSettingDefinitions(
-      containerEl,
-      this.getSettingDefinitions(),
-      this,
-      this.app,
-    );
+    this.update();
   }
 
   /** Read the current value for a bound control key. Called on every render. */
@@ -325,7 +303,7 @@ export class SlideDeckSettingTab extends PluginSettingTab {
       const path = await writeThemeCss(this.app, this.plugin.settings.themesFolder, entry.key, entry.themeCss);
       new Notice(t("notice.themeExported", path));
       await this.plugin.refreshThemes();
-      this.refreshUi(); // a new theme file may have appeared → re-render definitions (dropdown + chips)
+      this.update(); // a new theme file may have appeared → re-render definitions (dropdown + chips)
     }));
   }
 
@@ -346,7 +324,7 @@ export class SlideDeckSettingTab extends PluginSettingTab {
         else this.plugin.settings.imageSuffixes[fn] = wert;
         void this.plugin.saveSettings();
         const hatEintrag = fn in this.plugin.settings.imageSuffixes;
-        if (hatteEintrag !== hatEintrag) this.refreshUi();
+        if (hatteEintrag !== hatEintrag) this.update();
       });
     });
     if (aktuell !== "") {
@@ -354,14 +332,9 @@ export class SlideDeckSettingTab extends PluginSettingTab {
         .onClick(() => {
           delete this.plugin.settings.imageSuffixes[fn];
           void this.plugin.saveSettings();
-          this.refreshUi();
+          this.update();
         }));
     }
   }
 
-  /** Re-render the tab. On ≥ 1.13 the declarative framework exposes update(); on the < 1.13
-   *  fallback that method does not exist, so re-run our imperative display() instead. */
-  private refreshUi(): void {
-    refreshSettingsTab(this, () => this.renderImperative());
-  }
 }

@@ -4,6 +4,11 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 ## [Unreleased]
 
+### Changed
+
+- Obsidian 1.15.1 or newer is required. The settings page is drawn by Obsidian from the plugin's settings list.
+- obsidian-kit 0.116.0 and code-kit 0.97.0.
+
 ## [0.26.0] — 2026-12-01
 
 ### Added
