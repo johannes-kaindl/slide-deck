@@ -4,6 +4,8 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 ## [Unreleased]
 
+## [0.27.0] — 2026-12-02
+
 ### Changed
 
 - Obsidian 1.15.1 or newer is required. The settings page is drawn by Obsidian from the plugin's settings list.
