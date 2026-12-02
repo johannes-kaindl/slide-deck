@@ -5,6 +5,7 @@ import { validateDeckOutput } from "./vendor/deck-core/pure/llm/deck-validate";
 import type { ChatMessage } from "./vendor/deck-core/pure/llm/deck-prompt";
 import { buildRetryMessages } from "./vendor/kit/answer-retry";
 import type { DeckClient } from "./llm-client";
+import { isTruncated } from "./vendor/kit/sampling-profiles";
 
 export type GenPhase = "running" | "retrying" | "done" | "error" | "aborted";
 export interface GenState { phase: GenPhase; attempt: number; content: string; reasoning: string; error?: string }
@@ -82,7 +83,7 @@ export async function runGenerateDeck(deps: GenerateDeps): Promise<GenerateResul
     const validation = validateDeckOutput(themed);
     if (!validation.fatal) {
       deps.onState({ phase: "done", attempt, content: acc.content, reasoning: acc.reasoning });
-      return { status: "ok", markdown: themed, incomplete: finishReason === "length", usedFallback, sanitizedSlides: second.replaced };
+      return { status: "ok", markdown: themed, incomplete: isTruncated(finishReason), usedFallback, sanitizedSlides: second.replaced };
     }
     lastReason = validation.fatal;
     if (attempt < MAX_RUNS) messages = buildRetryMessages(deps.messages, acc.content, validation.fatal, RETRY_INSTRUCTION, { maxEcho: RETRY_MAX_ECHO });

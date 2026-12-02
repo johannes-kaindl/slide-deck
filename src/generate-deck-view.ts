@@ -112,7 +112,7 @@ export class GeneratePanel implements HubPanel<HubTabId> {
     const dir = parentPath && parentPath !== "/" ? `${parentPath}/` : "";
     return `${dir}${file.basename} — Deck`;
   }
-  private existsAt(p: string): boolean { return this.plugin.app.vault.getAbstractFileByPath(p) instanceof TFile; }
+  private existsAt(p: string): boolean { return this.plugin.app.vault.getFileByPath(p) !== null; }
   /** Das Modell, das ein Lauf jetzt mitschickt: Wahl der Modellzeile, sonst das der Quelle (Kit-Vertrag `modelInUse`). */
   private model(): string { return this.plugin.llm.modelInUse(); }
   /** Die Zeile gibt sich nicht selbst frei: vor jedem Neuaufbau des Inhalts abmelden. */

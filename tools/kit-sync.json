@@ -17,7 +17,8 @@
         "endpoint-source",
         "filename-sanitizer-source",
         "folder-hide",
-        "override-guard"
+        "override-guard",
+        "link-target"
       ],
       "rewrite": [
         [
@@ -67,7 +68,8 @@
         "i18n",
         "css-rules",
         "regexp-escape",
-        "is-record"
+        "is-record",
+        "debounce"
       ]
     },
     {
@@ -130,7 +132,13 @@
         "create-note",
         "path-reservation",
         "safe-file-name",
-        "plugin-settings"
+        "plugin-settings",
+        "plugin-language",
+        "open-note",
+        "sidebar-view",
+        "resolve-link",
+        "watch-folder",
+        "raster-canvas"
       ],
       "rewrite": [
         [

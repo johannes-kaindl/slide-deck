@@ -1,3 +1,4 @@
+import { resolveLinkTarget } from "./vendor/kit-obsidian/resolve-link";
 import { type App, TFile } from "obsidian";
 import { parseDeck, type DeckDirectives, type SlideDeck } from "./vendor/deck-core/pure/slide-model";
 import { resolveTheme, type ThemeRegistry } from "./vendor/deck-core/pure/presets";
@@ -53,9 +54,9 @@ export async function loadDeck(
   // Suche arbeiten deshalb am Pfad. Ein `\` direkt vor dem `|` gehört zur Tabellensyntax.
   for (const s of deck.slides) for (const m of s.markdown.matchAll(/!\[\[([^\]]+?)\]\]/g)) refs.add(embedPath(m[1]));
   for (const ref of refs) {
-    const dest = app.metadataCache.getFirstLinkpathDest(ref, file.path);
-    if (dest instanceof TFile && mimeForExtension(dest.extension) !== null) {
-      try { cache.set(ref, binaryToDataUrl(await app.vault.readBinary(dest), dest.extension)); } catch { /* missing -> warning later */ }
+    const hit = resolveLinkTarget(app, ref, file.path);
+    if (hit.ok && mimeForExtension(hit.file.extension) !== null) {
+      try { cache.set(ref, binaryToDataUrl(await app.vault.readBinary(hit.file), hit.file.extension)); } catch { /* missing -> warning later */ }
     }
   }
   const fmTheme = app.metadataCache.getFileCache(file)?.frontmatter?.theme as unknown;

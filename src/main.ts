@@ -1,10 +1,13 @@
-import { Plugin, getLanguage, TFile, TAbstractFile, Notice, normalizePath } from "obsidian";
+import { Plugin, Notice, normalizePath } from "obsidian";
+import { initPluginLanguage } from "./vendor/kit-obsidian/plugin-language";
+import { openNote } from "./vendor/kit-obsidian/open-note";
+import { openSidebarView } from "./vendor/kit-obsidian/sidebar-view";
+import { watchFolder } from "./vendor/kit-obsidian/watch-folder";
 import { exportPdf, exportImages } from "./export";
 import { SlideDeckHubView, VIEW_TYPE_HUB } from "./hub-view";
-import { t, pickLang, setLang } from "./i18n";
+import { t } from "./i18n";
 import { SlideDeckSettings, SlideDeckSettingTab, migrateLegacyThemeKeys, loadSettingsWithReport } from "./settings";
 import { ThemeStore } from "./theme-registry";
-import { isInFolder } from "./vendor/kit/folder-scope";
 import { createNote } from "./vendor/kit-obsidian/create-note";
 import { installFolderHide, type FolderHideHandle } from "./vendor/kit-obsidian/folder-hide";
 import { runGenerateDeck, type GenState, type GenerateResult, type GenerationHandle } from "./generate-deck";
@@ -37,7 +40,7 @@ export default class SlideDeckPlugin extends Plugin {
   private settingTab: SlideDeckSettingTab | null = null;
 
   async onload(): Promise<void> {
-    setLang(pickLang(getLanguage()));
+    initPluginLanguage();
     const loaded = loadSettingsWithReport(await this.loadData());
     this.settings = migrateLegacyThemeKeys(loaded.settings);
     if (loaded.dropped.length > 0) {
@@ -90,13 +93,9 @@ export default class SlideDeckPlugin extends Plugin {
       },
     });
 
-    // Refresh the registry when a .css under the themes folder is added/removed/renamed.
-    // Leerer Themes-Ordner heißt „kein Ordner“ (Standard von isInFolder), wie vorher mit startsWith.
-    const underThemes = (path: string) => isInFolder(path, this.settings.themesFolder) && path.toLowerCase().endsWith(".css");
-    const onVault = (f: TAbstractFile) => { if (underThemes(f.path)) void this.refreshThemes(); };
-    this.registerEvent(this.app.vault.on("create", (f) => { if (f instanceof TFile) onVault(f); }));
-    this.registerEvent(this.app.vault.on("delete", (f) => { if (f instanceof TFile) onVault(f); }));
-    this.registerEvent(this.app.vault.on("rename", (f, oldPath) => { if (f instanceof TFile) onVault(f); if (underThemes(oldPath)) void this.refreshThemes(); }));
+    // Refresh the registry when a .css under the themes folder is added/removed/renamed (only direct files count, as `themeStore` lists them).
+    watchFolder(this.app, this, { folder: () => this.settings.themesFolder, extensions: ["css"], recursive: false, events: ["create", "delete", "rename"] },
+      () => { void this.refreshThemes(); });
   }
 
   async saveSettings(): Promise<void> { await this.saveData(this.settings); }
@@ -120,8 +119,8 @@ export default class SlideDeckPlugin extends Plugin {
       // Einrueckung), sind schon jetzt sichtbar; nur "waehrend des Laufs geaendert" ist es
       // nicht — dafuer bleibt die Pruefung nach dem Lauf weiter unten stehen.
       const voll = fenceSlot(source);
-      const vorDatei = this.app.vault.getAbstractFileByPath(ctx.sourcePath);
-      if (!(vorDatei instanceof TFile)) {
+      const vorDatei = this.app.vault.getFileByPath(ctx.sourcePath);
+      if (!vorDatei) {
         onState({ kind: "error", message: t("image.slot.notFound") });
         return;
       }
@@ -157,11 +156,11 @@ export default class SlideDeckPlugin extends Plugin {
       const saved = await api.save(res.image);
       if (!saved.ok) { onState({ kind: "error", message: t("image.fail.write-failed", saved.message) }); return; }
 
-      const datei = this.app.vault.getAbstractFileByPath(ctx.sourcePath);
+      const datei = this.app.vault.getFileByPath(ctx.sourcePath);
       // Erzeugen UND Speichern sind an dieser Stelle bereits geglueckt — das Bild existiert,
       // wir koennen es nur nicht mehr einsetzen. Fuer den Nutzer ist das derselbe Fall wie
       // "Block nicht mehr auffindbar": er braucht den Pfad SEINES BILDES, nicht den der Notiz.
-      if (!(datei instanceof TFile)) { onState({ kind: "error", message: t("image.slot.lost", saved.imagePath) }); return; }
+      if (!datei) { onState({ kind: "error", message: t("image.slot.lost", saved.imagePath) }); return; }
 
       // Der Block wird ueber TEXTIDENTITAET wiedergefunden, nicht ueber die Zeilen aus
       // getSectionInfo: zwischen Start und Ende liegen Minuten, in denen die Notiz sich
@@ -224,13 +223,8 @@ export default class SlideDeckPlugin extends Plugin {
   /** Open (or reveal) the hub and switch it to the given tab. Both commands and the ribbon
    *  icon share one leaf/view now (UI-STANDARD §8 hub) instead of two separate leaves. */
   private async activateHub(tab: "preview" | "generate"): Promise<void> {
-    const { workspace } = this.app;
-    const existing = workspace.getLeavesOfType(VIEW_TYPE_HUB)[0];
-    const leaf = existing ?? workspace.getRightLeaf(false);
-    if (!leaf) return;
-    await leaf.setViewState({ type: VIEW_TYPE_HUB, active: true });
-    void workspace.revealLeaf(leaf);
-    if (leaf.view instanceof SlideDeckHubView) leaf.view.setTab(tab);
+    const leaf = await openSidebarView(this.app.workspace, VIEW_TYPE_HUB);
+    if (leaf?.view instanceof SlideDeckHubView) leaf.view.setTab(tab);
   }
 
   async activatePreview(): Promise<void> { await this.activateHub("preview"); }
@@ -255,9 +249,10 @@ export default class SlideDeckPlugin extends Plugin {
 
   /** Open a generated deck note, then activate + refresh the preview (order matters). */
   async openDeckNote(path: string): Promise<void> {
-    const file = this.app.vault.getAbstractFileByPath(normalizePath(path));
-    if (!(file instanceof TFile)) return;
-    await this.app.workspace.getLeaf(false).openFile(file);
+    const file = this.app.vault.getFileByPath(normalizePath(path));
+    if (!file) return;
+    const opened = await openNote(this.app, file);
+    if (!opened.ok) { console.warn("slide-deck: deck note not opened", opened); return; }
     await this.activatePreview();
     await this.refreshActivePreview();
   }
@@ -267,8 +262,8 @@ export default class SlideDeckPlugin extends Plugin {
    *  through the filename policy, a fresh " N" suffix when taken. */
   private async writeDeckNote(path: string, markdown: string, replace: boolean): Promise<string> {
     const p = normalizePath(path);
-    const existing = this.app.vault.getAbstractFileByPath(p);
-    if (existing instanceof TFile && replace) { await this.app.vault.modify(existing, markdown); return p; }
+    const existing = this.app.vault.getFileByPath(p);
+    if (existing && replace) { await this.app.vault.modify(existing, markdown); return p; }
     const cut = p.lastIndexOf("/");
     const res = await createNote(this.app, { folder: cut < 0 ? "" : p.slice(0, cut), name: p.slice(cut + 1).replace(/\.md$/i, ""), content: markdown, caller: this.manifest.id });
     if (!res.ok) throw new Error(res.message);

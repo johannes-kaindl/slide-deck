@@ -1,4 +1,5 @@
 import { MarkdownView, Notice, Platform, setIcon, type TFile } from "obsidian";
+import { openNote } from "./vendor/kit-obsidian/open-note";
 import { loadDeck } from "./adapter";
 import { buildIsolatedDeck } from "./vendor/deck-core/dom/render-dom";
 import { createIsolatedDeckIframe, type IsolatedIframe } from "./vendor/deck-core/dom/iframe-host";
@@ -234,7 +235,7 @@ export class PreviewPanel implements HubPanel<HubTabId> {
       leaf.view.editor.setCursor({ line, ch: 0 });
       leaf.view.editor.scrollIntoView({ from: { line, ch: 0 }, to: { line, ch: 0 } }, true);
     } else {
-      void this.plugin.app.workspace.openLinkText(path, "", false);
+      void openNote(this.plugin.app, path);
     }
   }
 }
