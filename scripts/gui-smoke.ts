@@ -1142,7 +1142,7 @@ async function hostLayout(cdp: Cdp, ctx: Ctx): Promise<LayoutMessung> {
       const wurzel = document.querySelector(".vertical-tab-content-container .vertical-tab-content")
         ?? document.querySelector(".vertical-tab-content");
       const hosts = [];
-      for (const h of (wurzel ? wurzel.querySelectorAll(".sd-settings-host") : [])) {
+      for (const h of (wurzel ? wurzel.querySelectorAll(".okit-setting-body") : [])) {
         const kinder = [...h.children].map((k) => k.getBoundingClientRect());
         const tops = new Set(kinder.map((r) => Math.round(r.top)));
         const lefts = new Set(kinder.map((r) => Math.round(r.left)));
@@ -1155,7 +1155,7 @@ async function hostLayout(cdp: Cdp, ctx: Ctx): Promise<LayoutMessung> {
           stapelt: kinder.length >= 2 && tops.size === kinder.length && lefts.size === 1,
         });
       }
-      const normal = wurzel ? wurzel.querySelector(".setting-item:not(.sd-settings-host)") : null;
+      const normal = wurzel ? wurzel.querySelector(".setting-item:not(.okit-setting-body)") : null;
       const normalDisplay = normal ? getComputedStyle(normal).display : "(keins gefunden)";
       return { hosts, normalIstFlex: normalDisplay === "flex", normalDisplay };
     `);
@@ -1283,7 +1283,7 @@ const einstellungen: Section = {
     }
 
     // B5: die §8-Bloecke stapeln, statt in einer Flex-Row zu landen. Das Risiko aus 0.6.0:
-    // `hostFor()` reicht EIN Setting an einen Block weiter, der darin MEHRERE Zeilen zeichnet
+    // `settingBodyHost()` reicht EIN Setting an einen Block weiter, der darin MEHRERE Zeilen zeichnet
     // — Obsidians `.setting-item` ist aber `display:flex; flex-direction:row`, und ohne das
     // Strippen dieser Klasse (`settingBodyHost`) wuerden Endpunkt-Liste, Modellfeld und
     // Denk-Schalter nebeneinander stehen statt untereinander. Im Repo praezedenzlos, von
@@ -1298,7 +1298,7 @@ const einstellungen: Section = {
         // gibt es nichts zu stapeln, die Aussage tragen dann display (nicht flex) und die Gegenkontrolle.
         && (gestapelt.length > 0 || layout.hosts.every((h) => h.kinder < 2)),
       layout.hosts.length === 0
-        ? "kein .sd-settings-host im Tab — der Punkt hat keinen Gegenstand"
+        ? "kein .okit-setting-body im Tab — der Punkt hat keinen Gegenstand"
         : !layout.normalIstFlex
           // Ohne diese Gegenkontrolle waere der Punkt tautologisch: in einer Obsidian-Version,
           // die `.setting-item` nicht mehr als Flex-Row zeichnet, waere "nicht flex" gratis

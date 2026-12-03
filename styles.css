@@ -247,18 +247,6 @@ button.okit-hub-more.is-hidden { display: none; }
 .sd-gen-stream { max-height: 320px; }
 .sd-gen-source-label { font-weight: 600; margin: 6px 0 10px; }
 
-/* Neutral block host for a §8 render block (see hostFor() in settings.ts). The definition
-   walker hands the block a real Setting whose settingEl is normally a flex row styled by
-   Obsidian's own ".setting-item" — unsuited to host several stacked ".setting-item" rows of
-   our own, so that class is stripped there. This carries the vertical rhythm (border + padding)
-   a top-level setting would otherwise have contributed, so spacing to neighboring settings
-   in the tab is preserved even though the row itself is no longer a ".setting-item". */
-.sd-settings-host {
-  display: block;
-  padding: var(--size-4-4) 0;
-  border-top: 1px solid var(--background-modifier-border);
-}
-
 /* --- AI settings: endpoint row editor (UI-STANDARD §8) ---
    Verbatim from obsidian-kit@0.100.0 ENDPOINT_LIST_CSS. The kit ships its rules as an
    exported string rather than a .css file (a CSS import is an assumption about the bundler) and
@@ -539,3 +527,19 @@ button.okit-hub-more.is-hidden { display: none; }
 .okit-model-bar-status { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; white-space: nowrap; }
 
 .okit-print-host { position: fixed; left: -10000px; top: 0; width: 794px; height: 1123px; }
+
+/* Kit: setting-body-host (obsidian-kit 0.117.0, SETTING_BODY_HOST_CSS) */
+/* Der Wirt steht in der Kartengruppe wie eine Zeile: seitlicher Abstand und Trennlinie wie bei den Nachbarn. flow-root hält die Abstände der Kinder im Wirt. */
+.setting-group .okit-setting-body:not(.setting-item) { display: flow-root; position: relative; padding-inline: var(--setting-items-padding-x); }
+.setting-group .okit-setting-body:not(.setting-item):not(:first-child)::before {
+  content: ""; position: absolute; top: calc(-1 * var(--border-width)); inset-inline: var(--setting-items-padding-x);
+  border-top: var(--setting-items-divider-width) solid var(--setting-items-divider-color);
+}
+/* Eigene Zeilen im Block stehen schon eingerückt: ihr seitlicher Abstand entfällt, auch in einer Hülle. */
+.setting-group .okit-setting-body:not(.setting-item) > * { --setting-items-padding-x: 0px; }
+/* Anderer Inhalt bekommt oben und unten den Zeilenabstand; steht vorn oder hinten eine eigene Zeile, bringt sie ihn mit. */
+.setting-group .okit-setting-body:not(.setting-item) > :first-child:not(.setting-item) { margin-top: var(--setting-items-padding-y); }
+.setting-group .okit-setting-body:not(.setting-item) > :last-child:not(.setting-item) { margin-bottom: var(--setting-items-padding-y); }
+.setting-group .okit-setting-body:not(.setting-item) > :first-child:not(.setting-item) > .setting-item:first-child { padding-top: 0; }
+.setting-group .okit-setting-body:not(.setting-item) > :first-child:not(.setting-item) > .setting-item:first-child::before { content: none; }
+.setting-group .okit-setting-body:not(.setting-item) > :last-child:not(.setting-item) > .setting-item:last-child { padding-bottom: 0; }

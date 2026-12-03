@@ -12,7 +12,7 @@ export interface ThinkingTestDeps {
  *  "Request" section; this button is what turns a name guess ("does this model think anyway?") into
  *  a fact. Never runs on its own: it costs a real LLM call. */
 export function renderThinkingTestRow(containerEl: HTMLElement, deps: ThinkingTestDeps): void {
-  // hostFor() blanks settingEl before this block draws, so the block must restate its own
+  // settingBodyHost() blanks settingEl before this block draws, so the block must restate its own
   // name and description (Finding 2 of the earlier thinking row).
   const setting = new Setting(containerEl)
     .setName(t("deck.settings.thinkingTest.name"))

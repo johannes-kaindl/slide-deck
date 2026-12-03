@@ -172,29 +172,15 @@ export class SlideDeckSettingTab extends PluginSettingTab {
     ];
   }
 
-  /** Thin wrapper around the kit walker's settingBodyHost(): the §8 blocks draw several
-   *  Setting rows, but the walker hands us exactly one — settingBodyHost() strips Obsidian's
-   *  "setting-item" flex-row class so nested rows stack instead of becoming flex children.
-   *  `sd-settings-host` (styles.css) is this repo's own addition on top: it carries the
-   *  vertical rhythm (border-top + padding) a top-level setting-item row would otherwise have
-   *  contributed, so spacing to neighboring settings in the tab is preserved. Kept local
-   *  rather than folded into the kit call sites because the class is repo-specific CSS, not
-   *  part of the shared walker contract. */
-  private hostFor(setting: Setting): HTMLElement {
-    const host = settingBodyHost(setting);
-    host.addClass("sd-settings-host");
-    return host;
-  }
-
   /** The connection draws source, endpoint list and the "Request" section. It empties its container on
    *  every redraw, so it gets a container of its own — never the host shared with other rows. */
   private renderConnection(setting: Setting): void {
-    const host = this.hostFor(setting);
+    const host = settingBodyHost(setting);
     this.plugin.llm.renderSettings(host.createDiv({ cls: "sd-connection" }), { lang: getLang() });
   }
 
   private renderThinkingTest(setting: Setting): void {
-    renderThinkingTestRow(this.hostFor(setting), {
+    renderThinkingTestRow(settingBodyHost(setting), {
       getModel: async () => (await this.plugin.llm.resolve()).model,
       testSuppress: (model) => this.runSuppressTest(model),
     });
