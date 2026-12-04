@@ -1,7 +1,7 @@
 import { Notice, Platform, type App, type TFile } from "obsidian";
 import { domToCanvas } from "modern-screenshot";
 import { encodeCanvas } from "./vendor/kit-obsidian/raster-canvas";
-import { loadDeck } from "./adapter";
+import { loadDeck, type LoadedDeck } from "./adapter";
 import { buildIsolatedDeck } from "./vendor/deck-core/dom/render-dom";
 import { createIsolatedDeckIframe, isolatedDeckHtml } from "./vendor/deck-core/dom/iframe-host";
 import { PRINT_CSS } from "./vendor/deck-core/dom/chrome-css";
@@ -30,6 +30,18 @@ export function withHostFonts(doc: StyleSheetSource, customCss: string): string 
 /** Apply an explicit theme override (the toolbar's ephemeral try-on) onto a loaded deck. */
 function withTheme(deck: SlideDeck, themeOverride?: string): SlideDeck {
   return themeOverride ? { ...deck, directives: { ...deck.directives, theme: themeOverride } } : deck;
+}
+
+/** Die Notiz als Deck mit dem Theme, mit dem gerendert wird (`themeOverride` schlaegt Frontmatter und Vorgabe, auch fuer die Modifier).
+ *  `null` fuer eine fehlende oder keine Markdown-Datei. Beide Exporte und die CLI-Aktion `check` lesen hier. */
+export async function loadThemedDeck(app: App, file: TFile | null, defaults: Partial<DeckDirectives> | undefined, registry: ThemeRegistry, themeOverride?: string): Promise<LoadedDeck | null> {
+  const loaded = await loadDeck(app, file, defaults, { registry, themeKey: themeOverride });
+  return loaded ? { ...loaded, deck: withTheme(loaded.deck, themeOverride) } : null;
+}
+
+/** Folien, CSS und Warnungen eines geladenen Decks, mit Obsidians Schriften vor dem eigenen CSS. */
+export function buildThemedDeck(doc: Document, loaded: Pick<LoadedDeck, "deck" | "resolveEmbed">, registry: ThemeRegistry, customCss: string): ReturnType<typeof buildIsolatedDeck> {
+  return buildIsolatedDeck(doc, loaded.deck, loaded.resolveEmbed, registry, withHostFonts(doc, customCss));
 }
 
 /** Content-Security-Policy der losen Datei des mobilen PDF-Exports. Die Datei liegt im Vault und
@@ -95,12 +107,11 @@ async function writeExportFile(app: App, file: TFile | null, exportFolder: strin
  *  Vorgabewert ist die Plattform, nur der GUI-Smoke (PD1) gibt ihn vor, weil `emulateMobile` `Platform.isDesktopApp` nicht aendert. */
 export async function exportPdf(app: App, doc: Document, win: Window, file: TFile | null, registry: ThemeRegistry, defaults?: Partial<DeckDirectives>, customCss = "", themeOverride?: string, exportFolder = "Slide-Deck-Export", mobile = !Platform.isDesktopApp, printer: typeof printHtmlToPdf = printHtmlToPdf): Promise<void> {
  try {
-  const loaded = await loadDeck(app, file, defaults, { registry, themeKey: themeOverride });
+  const loaded = await loadThemedDeck(app, file, defaults, registry, themeOverride);
   if (!loaded || loaded.deck.slides.length === 0) { new Notice(t("notice.noActiveNote")); return; }
-  const deck = withTheme(loaded.deck, themeOverride);
-  const geo = geometryFor(deck.directives.aspect);
+  const geo = geometryFor(loaded.deck.directives.aspect);
   new Notice(t("notice.exporting"));
-  const { slidesHtml, css } = await buildIsolatedDeck(doc, deck, loaded.resolveEmbed, registry, withHostFonts(doc, customCss));
+  const { slidesHtml, css } = await buildThemedDeck(doc, loaded, registry, customCss);
   if (mobile) { await exportDeckHtmlAndOpen(app, file, slidesHtml, css, geo, exportFolder); return; }
   // Desktop: das Kit-Druckmodul schreibt das PDF ohne Dialog in den Exportordner. `@page { size: <Canvas>px }` aus PRINT_CSS bestimmt die
   // Seite (das Modul druckt mit `preferCSSPageSize`), die Policy-Datei ist dieselbe wie im mobilen Weg. Scheitert der Druck, bleibt der alte Weg.
@@ -123,12 +134,11 @@ export async function exportPdf(app: App, doc: Document, win: Window, file: TFil
 export async function exportImages(app: App, doc: Document, win: Window, file: TFile | null, registry: ThemeRegistry, defaults?: Partial<DeckDirectives>, scale = 2, customCss = "", exportFolder = "Slide-Deck-Export", themeOverride?: string): Promise<void> {
   void win;
  try {
-  const loaded = await loadDeck(app, file, defaults, { registry, themeKey: themeOverride });
+  const loaded = await loadThemedDeck(app, file, defaults, registry, themeOverride);
   if (!loaded || loaded.deck.slides.length === 0) { new Notice(t("notice.noActiveNote")); return; }
-  const deck = withTheme(loaded.deck, themeOverride);
-  const geo = geometryFor(deck.directives.aspect);
+  const geo = geometryFor(loaded.deck.directives.aspect);
   new Notice(t("notice.exporting"));
-  const { slidesHtml, css } = await buildIsolatedDeck(doc, deck, loaded.resolveEmbed, registry, withHostFonts(doc, customCss));
+  const { slidesHtml, css } = await buildThemedDeck(doc, loaded, registry, customCss);
   const adapter = app.vault.adapter;
   const base = file?.basename ?? "deck";
   const root = exportFolder.replace(/\/+$/, "") || "Slide-Deck-Export";

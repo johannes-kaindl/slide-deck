@@ -4,6 +4,8 @@ import { openNote } from "./vendor/kit-obsidian/open-note";
 import { openSidebarView } from "./vendor/kit-obsidian/sidebar-view";
 import { watchFolder } from "./vendor/kit-obsidian/watch-folder";
 import { exportPdf, exportImages } from "./export";
+import { cliState, slideDeckCliActions } from "./cli";
+import { registerCliActions } from "./vendor/kit-obsidian/cli-actions";
 import { SlideDeckHubView, VIEW_TYPE_HUB } from "./hub-view";
 import { t } from "./i18n";
 import { SlideDeckSettings, SlideDeckSettingTab, migrateLegacyThemeKeys, loadSettingsWithReport } from "./settings";
@@ -92,6 +94,9 @@ export default class SlideDeckPlugin extends Plugin {
         return true;
       },
     });
+
+    // The commands at the Obsidian CLI (`slide-deck:status` and the actions of `cli.ts`); nothing on an app without the API.
+    registerCliActions(this, slideDeckCliActions(this), { state: () => cliState(this) });
 
     // Refresh the registry when a .css under the themes folder is added/removed/renamed (only direct files count, as `themeStore` lists them).
     watchFolder(this.app, this, { folder: () => this.settings.themesFolder, extensions: ["css"], recursive: false, events: ["create", "delete", "rename"] },

@@ -75,11 +75,13 @@ describe("jeder Aufruf von buildIsolatedDeck im Plugin geht durch withHostFonts"
     return [...text.matchAll(/\bbuildIsolatedDeck\(([^;]*)\);/g)].map((m) => ({ f, args: m[1] }));
   });
 
-  it("findet die drei Aufrufe (Vorschau, PNG, PDF)", () => {
-    expect(calls.map((c) => c.f.split("/").pop()).sort()).toEqual(["export.ts", "export.ts", "preview-view.ts"]);
+  it("ruft den Kern an genau einer Stelle, in buildThemedDeck, mit den Schriften", () => {
+    expect(calls.map((c) => c.f.split("/").pop())).toEqual(["export.ts"]);
+    expect(calls[0].args).toMatch(/withHostFonts\(/);
   });
 
-  it.each(["export.ts", "preview-view.ts"])("%s", (name) => {
-    for (const c of calls.filter((x) => x.f.endsWith(name))) expect(c.args).toMatch(/withHostFonts\(/);
+  it("Vorschau, PNG, PDF und CLI-Pruefung gehen durch buildThemedDeck", () => {
+    const callers = files.flatMap((f) => [...readFileSync(f, "utf8").matchAll(/(?<!function )\bbuildThemedDeck\(/g)].map(() => f.split("/").pop()));
+    expect(callers.sort()).toEqual(["cli.ts", "export.ts", "export.ts", "preview-view.ts"]);
   });
 });
