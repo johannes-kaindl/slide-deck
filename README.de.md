@@ -163,6 +163,40 @@ Der Block erscheint als Karte mit einem Knopf **Bild erzeugen**. Ein Klick fragt
 
 Ohne installiertes und aktiviertes `local-image-generator` zeigt die Karte einen Leerzustand statt eines Knopfs.
 
+## Kommandozeile
+
+Das Plugin ergänzt Befehle an Obsidians Kommandozeile (sie muss in Obsidians allgemeinen Einstellungen eingeschaltet sein; es gibt sie seit Obsidian 1.12.2, und dieses Plugin braucht ohnehin 1.15.1). Aufruf als `obsidian <befehl>`, gegen die laufende Desktop-App, die Antworten sind englisch. `vault=<name>` steht **vor** dem Befehl: Ein Plugin-Befehl in einem Vault, der nicht der Standard-Vault ist, wird nur so erreicht, ohne antwortet die Kommandozeile `Error: Command … not found`. Ihr Exit-Code ist auch bei Fehlern 0; für Skripte also `format=json` anhängen und am Feld `ok` ablesen, ob der Aufruf gelungen ist (`obsidian-shell run` macht aus einer Fehlerantwort den Exit-Code 20).
+
+| Befehl | Parameter | Was er tut |
+|---|---|---|
+| `slide-deck:status` | | Nennt die Befehle und einige Einstellungen und Schalter (keine Endpunkt-Adresse, kein Schlüssel) |
+| `slide-deck:themes` | | Liest: die Themes, die `theme=` annimmt, eingebaute und die aus dem Themes-Ordner |
+| `slide-deck:check` | `path=` oder `file=`; ohne Angabe die aktive Notiz; `theme=` | Liest: Folienzahl, Theme und Lesbarkeitswarnungen, gebaut und gemessen wie in der Vorschau |
+| `slide-deck:set-theme` | genau eines von `path=`, `file=`; `theme=` (Pflicht); `dry-run` | Schreibt `theme:` in die Frontmatter einer Notiz, wie der Knopf **Setzen** der Vorschau |
+
+`path=` ist der genaue Pfad ab der Vault-Wurzel, `file=` wird wie ein Wikilink aufgelöst (ein Name, der zu mehreren Dateien passt, wird von `set-theme` abgelehnt). `dry-run` schreibt nichts und nennt die Notiz, die der echte Aufruf änderte.
+
+```text
+$ obsidian slide-deck:check path=decks/Garden.md
+decks/Garden.md: 2 slides, theme kami (default), 0 warnings.
+```
+
+```text
+$ obsidian slide-deck:check path=decks/Gaps.md format=json
+{"ok":true,"effect":"none","data":{"note":"decks/Gaps.md","slide_count":2,"theme":"kami","theme_source":"default","warning_counts":{"error":0,"warn":1,"info":0},"warnings":[{"slide":2,"severity":"warn","kind":"missing-embed","message":"Embed not found: nowhere.png","line":7}]}, …}
+
+$ obsidian slide-deck:set-theme path=decks/Garden.md theme=sumi dry-run format=json
+{"ok":true,"effect":"none","dry_run":true,"planned":{"effect":"changed","paths":["decks/Garden.md"]}, …}
+
+$ obsidian slide-deck:set-theme path=decks/Garden.md theme=sumi format=json
+{"ok":true,"effect":"changed","paths":["decks/Garden.md"],"data":{"note":"decks/Garden.md","theme":"sumi","previous_theme":null}, …}
+```
+
+- Ein unbekannter Theme-Name ist hier ein Fehler und fällt nicht still auf `kami` zurück. Ein alter Name wie `dark` steht für seinen Nachfolger (`kogane`), und der wird geschrieben.
+- Ein zweites `set-theme` mit demselben Theme antwortet `unchanged`. Obsidian schreibt beim Setzen den ganzen Frontmatter-Block neu, wie beim Knopf.
+- `set-theme` lehnt eine Notiz ab, deren Frontmatter-Block Obsidian nicht lesen kann; geschrieben wird nichts.
+- Export und Deck-Erzeugung gibt es an der Kommandozeile nicht.
+
 ## Konfiguration
 
 ### Plugin-Einstellungen

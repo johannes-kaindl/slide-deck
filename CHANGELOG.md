@@ -4,10 +4,14 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 ## [Unreleased]
 
+### Added
+
+- Commands at Obsidian's command line interface: `slide-deck:status`, `slide-deck:themes`, `slide-deck:check` (slide count and readability warnings of a note, writes nothing) and `slide-deck:set-theme` (with `dry-run`). See the README section "Command line".
+
 ### Changed
 
 - The spacing of the AI blocks in the settings now comes from the shared building blocks (`SETTING_BODY_HOST_CSS`); the plugin's own rule `.sd-settings-host` is gone. The blocks sit a little tighter, and their dividers are inset like those of the neighbouring rows.
-- obsidian-kit 0.117.0 (code-kit stays at 0.97.0).
+- obsidian-kit 0.117.0 (code-kit stays at 0.97.0). The modules for the command line are pinned one by one: obsidian-kit 0.121.0 (`cli-actions`), code-kit 0.103.0 (`cli-contract`, `is-record`).
 
 ## [0.27.0] — 2026-12-02
 

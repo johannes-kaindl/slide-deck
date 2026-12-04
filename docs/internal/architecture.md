@@ -118,14 +118,18 @@ src/               Obsidian-Adapter-Schicht — importiert obsidian / DOM.
                      Warn-Badges und Source-Jump-Link. Deck wird in einem persistenten
                      isolierten iframe dargestellt; Preview-Zoom wirkt auf das <iframe>-Element;
                      PREVIEW_CHROME_CSS wird in den iframe injiziert.
-  export.ts          exportPdf() — plattformabhängige PDF-Weiche: Desktop druckt den isolierten
-                     iframe via `contentWindow.print()` (sandbox="allow-same-origin allow-modals");
-                     Mobile schreibt `isolatedDeckHtml` (mit `PRINT_CSS`) in den Export-Ordner
+  export.ts          loadThemedDeck()/buildThemedDeck() — der eine Weg von der Notiz zum gebauten Deck
+                     (Vorschau, beide Exporte, CLI-Aktion `check`; einziger Aufruf von buildIsolatedDeck).
+                     exportPdf() — plattformabhängige PDF-Weiche: Desktop schreibt das PDF ohne Dialog über
+                     das Kit-Druckmodul `print-to-pdf`, Rückfall `contentWindow.print()` am isolierten
+                     iframe (sandbox="allow-same-origin allow-modals"); Mobile schreibt `isolatedDeckHtml` (mit `PRINT_CSS`) in den Export-Ordner
                      und übergibt die Datei via `app.openWithDefaultApp` ans OS (Nutzer druckt/
                      teilt von dort als PDF). `window.print()` ist im Mobile-WebView ein No-op.
                      exportImages() — PNG-Capture via `modern-screenshot` (`domToCanvas`) innerhalb
                      eines isolierten iframes; ersetzt html2canvas (Wortabstände wurden zusammen-
                      geklebt). Beide konsumieren buildIsolatedDeck() für ein einheitliches Artefakt.
+  cli.ts             Aktionen am Obsidian-CLI (`slide-deck:status|themes|check|set-theme`) unter dem Vertrag des
+                     Kits (`cli-actions`); dünne Übersetzer auf export.ts, frontmatter-writer.ts, theme-registry.ts.
   dom-safe.ts        Popout-sichere DOM-Helfer (activeDocument, activeWindow).
   i18n.ts            t(key, ...args) · pickLang · setLang/getLang. EN kanonisch, DE übersetzt.
   deck-second-pass.ts  secondPassDeck(markdown, {parseHtml, neutralizeSlide?}) — zweite Schicht fuer ERZEUGTE Decks

@@ -165,6 +165,40 @@ The block renders as a card with a **Generate** button. Clicking it asks the nei
 
 Without `local-image-generator` installed and enabled, the card shows an empty state instead of a button.
 
+## Command line
+
+The plugin adds commands to Obsidian's command line interface (it has to be switched on in Obsidian's general settings; the interface exists since Obsidian 1.12.2, and this plugin needs 1.15.1 anyway). They run as `obsidian <command>`, work against the running desktop app and answer in English. Put `vault=<name>` **in front of** the command to pick a vault: a plugin command for a vault that is not the default one is only reached that way, without it the command line answers `Error: Command … not found`. The exit code of the command line is 0 even for errors, so add `format=json` for scripts and read `ok` in that answer (`obsidian-shell run` turns a failed answer into exit code 20).
+
+| Command | Parameters | What it does |
+|---|---|---|
+| `slide-deck:status` | | Lists the commands and a few settings and switches (no endpoint address, no key) |
+| `slide-deck:themes` | | Reads: the themes `theme=` accepts, built-in and from the themes folder |
+| `slide-deck:check` | `path=` or `file=`; none means the active note; `theme=` | Reads: slide count, theme and readability warnings, built and measured as in the preview |
+| `slide-deck:set-theme` | exactly one of `path=`, `file=`; `theme=` (required); `dry-run` | Writes `theme:` into the frontmatter of one note, as the **Set** button of the preview does |
+
+`path=` is an exact path from the vault root, `file=` is resolved like a wikilink (a name that fits several files is refused for `set-theme`). `dry-run` writes nothing and names the note the real call would change.
+
+```text
+$ obsidian slide-deck:check path=decks/Garden.md
+decks/Garden.md: 2 slides, theme kami (default), 0 warnings.
+```
+
+```text
+$ obsidian slide-deck:check path=decks/Gaps.md format=json
+{"ok":true,"effect":"none","data":{"note":"decks/Gaps.md","slide_count":2,"theme":"kami","theme_source":"default","warning_counts":{"error":0,"warn":1,"info":0},"warnings":[{"slide":2,"severity":"warn","kind":"missing-embed","message":"Embed not found: nowhere.png","line":7}]}, …}
+
+$ obsidian slide-deck:set-theme path=decks/Garden.md theme=sumi dry-run format=json
+{"ok":true,"effect":"none","dry_run":true,"planned":{"effect":"changed","paths":["decks/Garden.md"]}, …}
+
+$ obsidian slide-deck:set-theme path=decks/Garden.md theme=sumi format=json
+{"ok":true,"effect":"changed","paths":["decks/Garden.md"],"data":{"note":"decks/Garden.md","theme":"sumi","previous_theme":null}, …}
+```
+
+- A theme name that does not exist is an error here, not a silent fall back to `kami`. A legacy name such as `dark` stands for its successor (`kogane`), which is what gets written.
+- A second `set-theme` with the same theme answers `unchanged`. Obsidian rewrites the whole frontmatter block when it sets the key, as with the button.
+- `set-theme` refuses a note whose frontmatter block Obsidian cannot read; nothing is written.
+- Export and deck generation are not offered at the command line.
+
 ## Configuration
 
 ### Plugin settings
