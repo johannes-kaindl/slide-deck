@@ -17,7 +17,7 @@ Das Warum und die Herkunft: `docs/internal/decisions.md`.
 
 ## Architecture principles
 
-**Der Code liegt im Kit (seit Welle 42).** Die App steht in `obsidian-kit/src/apps/slide-deck/` (`core/` rein, `obsidian/`, `strings.ts`, `styles.ts`; Tests `tests/apps/slide-deck/`) und ist hier nach `src/vendor/kit-app/slide-deck/` vendort. Eigen sind `src/main.ts` (ruft `mountSlideDeck`), Manifest, `styles.css` (Kopie), Doku, Build, Release, GUI-Smoke und die Tests für Verdrahtung, CSS und Theme-Doku. Jede Fachänderung geht über einen Kit-Branch und neues Vendoring.
+**Der Code liegt im Kit (seit Welle 42):** `obsidian-kit/src/apps/slide-deck/` (Tests `tests/apps/slide-deck/`), vendort nach `src/vendor/kit-app/slide-deck/`. Eigen sind `src/main.ts`, Manifest, `styles.css` (Kopie), Doku, Build, Release, GUI-Smoke und drei Tests. Fachänderungen gehen über Kit-Branch und Vendoring.
 
 **Pure-Core ↔ Obsidian-Adapter-Naht.** Der Kern (`src/vendor/deck-core/pure/**`) ist vollständig obsidian-frei und Node-testbar ohne DOM-Mock; er ist aus `deck-core` vendoriert. `src/vendor/deck-core/dom/` importiert DOM, aber nie Obsidian; nur die Adapter-Schicht (`obsidian/` der App) importiert Obsidian-APIs. Das Modul-Layout: `docs/internal/architecture.md`.
 
@@ -25,7 +25,7 @@ Das Warum und die Herkunft: `docs/internal/decisions.md`.
 
 **Realm-Invariante:** `src/vendor/deck-core/dom/render-dom.ts` darf keine Obsidian-DOM-Augmentierungen verwenden (`createDiv`/`createEl`/`createSpan`/`empty`/`addClass`/`removeClass`/`setText`/`setAttr`); Begründung in `.claude/rules/export-und-iframe.md`.
 
-**Der Folienkern liegt nicht hier.** Modell, Renderer, Themes, Layout und der Deck-Prompt leben in [`deck-core`](https://git.jkaindl.de/jkaindl/deck-core); obsidian-kit vendort ihn, und unter `src/vendor/deck-core/` liegt die Kopie aus demselben Kit-Stand wie die App. **Dort nicht bearbeiten:** Änderungen gehören nach `deck-core`, dann in einen Kit-Tag, dann hier der Pin; die Fallen (annotated Tags, `^{}`) stehen in `.claude/rules/deck-core.md`.
+**Der Folienkern** (Modell, Renderer, Themes, Layout, Deck-Prompt) ist [`deck-core`](https://git.jkaindl.de/jkaindl/deck-core); `src/vendor/deck-core/` kommt über das Kit. **Dort nicht bearbeiten:** Änderung in `deck-core`, Kit-Tag, Pin; Fallen in `.claude/rules/deck-core.md`.
 
 ## Commands
 
@@ -51,7 +51,7 @@ README-Bilder und GUI-Smoke: Aufnahme-Vertrag in `docs/images/README.md`, Checkl
 ## Conventions
 
 - **TS strict + `noImplicitAny`** — keine `any`-Casts für neue Typen.
-- **Tests:** Das Verhalten prüft das Kit (`tests/apps/slide-deck/`); hier stehen `tests/wiring.test.ts`, `tests/kit-css.test.ts` und `tests/theme-layouts.test.ts`. vitest läuft mit `environment: "node"` — **kein DOM, kein happy-dom**. Obsidian-Mock für reine Logik-Tests: `tests/__mocks__/obsidian.ts` re-exportiert das gevendorte Kit-Mock (`tests/vendor/kit/obsidian-mock.ts`), `tests/setup.ts` stellt `window` über `installWindowTimers({ full: true })` bereit. DOM/iframe/Layout-Verhalten wird durch `bundle-smoke.mjs` und den GUI-Smoke (`docs/SMOKE.md`) abgedeckt. Nach jeder Änderung müssen alle vitest-Tests grün bleiben. `npx tsc --noEmit` separat laufen (vitest ≠ tsc).
+- **Tests:** Das Verhalten prüft das Kit. vitest läuft mit `environment: "node"` — **kein DOM, kein happy-dom**. Obsidian-Mock für reine Logik-Tests: `tests/__mocks__/obsidian.ts` re-exportiert das gevendorte Kit-Mock (`tests/vendor/kit/obsidian-mock.ts`), `tests/setup.ts` stellt `window` über `installWindowTimers({ full: true })` bereit. DOM/iframe/Layout-Verhalten wird durch `bundle-smoke.mjs` und den GUI-Smoke (`docs/SMOKE.md`) abgedeckt. Nach jeder Änderung müssen alle vitest-Tests grün bleiben. `npx tsc --noEmit` separat laufen (vitest ≠ tsc).
 - **Core-Purity:** `scripts/check-core-purity.mjs` läuft als erster Schritt von `npm test` — schlägt fehl, wenn `src/vendor/deck-core/**` oder `src/vendor/kit/**` oder das `core/` der App einen `obsidian`-Import enthält.
 - **Keine Inline-`eslint-disable` in `src/`:** `scripts/check-no-inline-disables.mjs` läuft als erster Schritt von `npm run lint`; der Community-Store wertet ein Inline-disable einer `obsidianmd/*`-Regel als **Error**. Sollzustand des Lints ist null Warnungen; die Fallen (Scanner-Pin, file-scoped Overrides): `.claude/rules/lint-store.md`.
 - **Commits:** Conventional Commits, deutsche Beschreibung erlaubt. **Nur berührte Dateien stagen.** Trailer bei substanziellem AI-Beitrag: `Co-Authored-By: Claude Opus 4.8 (1M context) <noreply@anthropic.com>`.
