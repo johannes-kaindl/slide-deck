@@ -12,7 +12,7 @@ import { mergeThemes } from "../src/vendor/deck-core/pure/presets";
 import { builtinThemeEntries } from "../src/vendor/deck-core/pure/deck-css";
 import { buildIsolatedDeck } from "../src/vendor/deck-core/dom/render-dom";
 import { isolatedDeckHtml } from "../src/vendor/deck-core/dom/iframe-host";
-import { VENDOR_CSS } from "../src/vendor-css";
+import { VENDOR_CSS } from "../src/vendor/kit-app/slide-deck/core/vendor-css";
 
 interface Cell { theme: string; slide: number; label?: string }
 interface ShotSpec {

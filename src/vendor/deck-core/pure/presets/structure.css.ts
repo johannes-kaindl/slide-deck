@@ -1,3 +1,5 @@
+// vendored from obsidian-kit@0.129.0, src/vendor/deck-core/pure/presets/structure.css.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from deck-core@0.16.0, src/pure/presets/structure.css.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
 // src/core/presets/structure.css.ts
 /** Shared, theme-independent structural CSS. References only var(--sd-*) tokens.
  *  Holds the fit-critical invariants (fixed box, .sd-content fills the padded area).

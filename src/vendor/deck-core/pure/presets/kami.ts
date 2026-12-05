@@ -1,3 +1,5 @@
+// vendored from obsidian-kit@0.129.0, src/vendor/deck-core/pure/presets/kami.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from deck-core@0.16.0, src/pure/presets/kami.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
 import type { Preset } from "./index";
 export const kamiPreset: Preset = {
   id: "kami", label: "Kami · 紙 — rice paper", baseFontPx: 28,

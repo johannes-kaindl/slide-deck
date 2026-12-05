@@ -1,13 +1,251 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.126.0"
+      "ref": "b957dda7"
     },
     "code-kit": {
-      "ref": "0.105.0"
+      "ref": "0.107.0"
     }
   },
   "targets": [
+    {
+      "dir": "src/vendor/kit-app/slide-deck",
+      "source": "obsidian-kit",
+      "fromDir": "src/apps/slide-deck",
+      "rewrite": [
+        [
+          "../../vendor/deck-core/",
+          "../../deck-core/"
+        ],
+        [
+          "../../vendor/code-kit/pure/",
+          "../../kit/"
+        ],
+        [
+          "../../vendor/code-kit/web/",
+          "../../kit/"
+        ],
+        [
+          "../../pure/",
+          "../../kit/"
+        ],
+        [
+          "../../obsidian/",
+          "../../kit-obsidian/"
+        ]
+      ],
+      "vendorJson": "src/vendor/kit-app"
+    },
+    {
+      "dir": "src/vendor/kit-app/slide-deck/core",
+      "source": "obsidian-kit",
+      "fromDir": "src/apps/slide-deck/core",
+      "rewrite": [
+        [
+          "../../../vendor/deck-core/",
+          "../../../deck-core/"
+        ],
+        [
+          "../../../vendor/code-kit/pure/",
+          "../../../kit/"
+        ],
+        [
+          "../../../vendor/code-kit/web/",
+          "../../../kit/"
+        ],
+        [
+          "../../../pure/",
+          "../../../kit/"
+        ],
+        [
+          "../../../obsidian/",
+          "../../../kit-obsidian/"
+        ]
+      ],
+      "vendorJson": "src/vendor/kit-app"
+    },
+    {
+      "dir": "src/vendor/kit-app/slide-deck/obsidian",
+      "source": "obsidian-kit",
+      "fromDir": "src/apps/slide-deck/obsidian",
+      "rewrite": [
+        [
+          "../../../vendor/deck-core/",
+          "../../../deck-core/"
+        ],
+        [
+          "../../../vendor/code-kit/pure/",
+          "../../../kit/"
+        ],
+        [
+          "../../../vendor/code-kit/web/",
+          "../../../kit/"
+        ],
+        [
+          "../../../pure/",
+          "../../../kit/"
+        ],
+        [
+          "../../../obsidian/",
+          "../../../kit-obsidian/"
+        ]
+      ],
+      "vendorJson": "src/vendor/kit-app"
+    },
+    {
+      "dir": "src/vendor/kit-app/slide-deck/core/image",
+      "source": "obsidian-kit",
+      "fromDir": "src/apps/slide-deck/core/image",
+      "rewrite": [
+        [
+          "../../../../vendor/deck-core/",
+          "../../../../deck-core/"
+        ],
+        [
+          "../../../../vendor/code-kit/pure/",
+          "../../../../kit/"
+        ],
+        [
+          "../../../../vendor/code-kit/web/",
+          "../../../../kit/"
+        ],
+        [
+          "../../../../pure/",
+          "../../../../kit/"
+        ],
+        [
+          "../../../../obsidian/",
+          "../../../../kit-obsidian/"
+        ]
+      ],
+      "vendorJson": "src/vendor/kit-app"
+    },
+    {
+      "dir": "src/vendor/kit-app/slide-deck/core/llm",
+      "source": "obsidian-kit",
+      "fromDir": "src/apps/slide-deck/core/llm",
+      "rewrite": [
+        [
+          "../../../../vendor/deck-core/",
+          "../../../../deck-core/"
+        ],
+        [
+          "../../../../vendor/code-kit/pure/",
+          "../../../../kit/"
+        ],
+        [
+          "../../../../vendor/code-kit/web/",
+          "../../../../kit/"
+        ],
+        [
+          "../../../../pure/",
+          "../../../../kit/"
+        ],
+        [
+          "../../../../obsidian/",
+          "../../../../kit-obsidian/"
+        ]
+      ],
+      "vendorJson": "src/vendor/kit-app"
+    },
+    {
+      "dir": "src/vendor/kit-app/slide-deck/obsidian/image",
+      "source": "obsidian-kit",
+      "fromDir": "src/apps/slide-deck/obsidian/image",
+      "rewrite": [
+        [
+          "../../../../vendor/deck-core/",
+          "../../../../deck-core/"
+        ],
+        [
+          "../../../../vendor/code-kit/pure/",
+          "../../../../kit/"
+        ],
+        [
+          "../../../../vendor/code-kit/web/",
+          "../../../../kit/"
+        ],
+        [
+          "../../../../pure/",
+          "../../../../kit/"
+        ],
+        [
+          "../../../../obsidian/",
+          "../../../../kit-obsidian/"
+        ]
+      ],
+      "vendorJson": "src/vendor/kit-app"
+    },
+    {
+      "dir": "src/vendor/kit-app/slide-deck/obsidian/llm",
+      "source": "obsidian-kit",
+      "fromDir": "src/apps/slide-deck/obsidian/llm",
+      "rewrite": [
+        [
+          "../../../../vendor/deck-core/",
+          "../../../../deck-core/"
+        ],
+        [
+          "../../../../vendor/code-kit/pure/",
+          "../../../../kit/"
+        ],
+        [
+          "../../../../vendor/code-kit/web/",
+          "../../../../kit/"
+        ],
+        [
+          "../../../../pure/",
+          "../../../../kit/"
+        ],
+        [
+          "../../../../obsidian/",
+          "../../../../kit-obsidian/"
+        ]
+      ],
+      "vendorJson": "src/vendor/kit-app"
+    },
+    {
+      "dir": "src/vendor/deck-core/dom",
+      "source": "obsidian-kit",
+      "fromDir": "src/vendor/deck-core/dom",
+      "vendorJson": "src/vendor/deck-core"
+    },
+    {
+      "dir": "src/vendor/deck-core/pure",
+      "source": "obsidian-kit",
+      "fromDir": "src/vendor/deck-core/pure",
+      "vendorJson": "src/vendor/deck-core"
+    },
+    {
+      "dir": "src/vendor/deck-core/pure/constraints",
+      "source": "obsidian-kit",
+      "fromDir": "src/vendor/deck-core/pure/constraints",
+      "vendorJson": "src/vendor/deck-core"
+    },
+    {
+      "dir": "src/vendor/deck-core/pure/layout",
+      "source": "obsidian-kit",
+      "fromDir": "src/vendor/deck-core/pure/layout",
+      "vendorJson": "src/vendor/deck-core"
+    },
+    {
+      "dir": "src/vendor/deck-core/pure/llm",
+      "source": "obsidian-kit",
+      "fromDir": "src/vendor/deck-core/pure/llm",
+      "vendorJson": "src/vendor/deck-core"
+    },
+    {
+      "dir": "src/vendor/deck-core/pure/presets",
+      "source": "obsidian-kit",
+      "fromDir": "src/vendor/deck-core/pure/presets",
+      "vendorJson": "src/vendor/deck-core"
+    },
+    {
+      "dir": "src/vendor/deck-core/pure/render",
+      "source": "obsidian-kit",
+      "fromDir": "src/vendor/deck-core/pure/render",
+      "vendorJson": "src/vendor/deck-core"
+    },
     {
       "dir": "src/vendor/kit",
       "source": "obsidian-kit",
@@ -70,7 +308,8 @@
         "regexp-escape",
         "is-record",
         "debounce",
-        "cli-contract"
+        "cli-contract",
+        "theme-registry"
       ]
     },
     {
@@ -140,7 +379,8 @@
         "resolve-link",
         "watch-folder",
         "raster-canvas",
-        "cli-actions"
+        "cli-actions",
+        "theme-scan"
       ],
       "rewrite": [
         [
@@ -164,17 +404,7 @@
       "modules": [
         "kit-css",
         "obsidian-mock",
-        "window-timers",
-        "linear-probe"
-      ]
-    },
-    {
-      "dir": "tests/vendor/kit",
-      "source": "code-kit",
-      "from": "tests/fixtures",
-      "modules": [
-        "remote-sources.json",
-        "happy-dom-blind.json"
+        "window-timers"
       ]
     }
   ]

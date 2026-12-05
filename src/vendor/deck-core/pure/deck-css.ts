@@ -1,3 +1,5 @@
+// vendored from obsidian-kit@0.129.0, src/vendor/deck-core/pure/deck-css.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from deck-core@0.16.0, src/pure/deck-css.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
 import { PRESETS, presetFor, presetTokensCss, assembleDeckCss, mermaidVarsFor, type ThemeEntry } from "./presets";
 import { parseBaseFontPx, parseThemeMeta } from "./theme-key";
 import { STRUCTURE_CSS } from "./presets/structure.css";

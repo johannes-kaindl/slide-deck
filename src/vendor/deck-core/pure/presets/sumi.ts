@@ -1,3 +1,5 @@
+// vendored from obsidian-kit@0.129.0, src/vendor/deck-core/pure/presets/sumi.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from deck-core@0.16.0, src/pure/presets/sumi.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
 import type { Preset } from "./index";
 export const sumiPreset: Preset = {
   id: "sumi", label: "Sumi · 墨 — ink on void", baseFontPx: 32,

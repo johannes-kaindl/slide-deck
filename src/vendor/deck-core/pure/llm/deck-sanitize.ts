@@ -1,3 +1,5 @@
+// vendored from obsidian-kit@0.129.0, src/vendor/deck-core/pure/llm/deck-sanitize.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from deck-core@0.16.0, src/pure/llm/deck-sanitize.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
 const FENCE_RE = /^\s*(```|~~~)/;
 // General frontmatter key grammar — mirrors slide-model.ts parseFrontmatter (`\s*` allows `theme:dark`).
 const FM_KEY_RE = /^\w+:\s*\S/;

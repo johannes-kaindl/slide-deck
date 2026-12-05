@@ -67,7 +67,7 @@ import { boxOf, capture, setWindowSize } from "../../tools/obsidian-cdp/shot.js"
 // Das Woerterbuch selbst, nicht eine Kopie seiner Form: daraus kommen sowohl die exakten
 // Schluessel als auch die Praefix-Liste fuer B2. Eine im Treiber gepflegte Musterliste waere
 // beim naechsten neuen Namensraum still blind — und genau diese Sorte Blindheit misst B2.
-import { STRINGS_DE, STRINGS_EN } from "../src/i18n";
+import { SLIDE_DECK_STRINGS_DE as STRINGS_DE, SLIDE_DECK_STRINGS_EN as STRINGS_EN } from "../src/vendor/kit-app/slide-deck/strings";
 import { MODES } from "../src/vendor/kit/sampling-profiles";
 import { renderMarkdown } from "../src/vendor/deck-core/pure/render/md2html";
 // Die Texte des Endpunkt-Abschnitts kommen seit dem Verbindungs-Tausch aus dem Kit, nicht mehr aus i18n.ts.

@@ -5,7 +5,7 @@ import { parseDeck } from "../src/vendor/deck-core/pure/slide-model";
 import { mergeThemes, resolveTheme } from "../src/vendor/deck-core/pure/presets";
 import { builtinThemeEntries, deckCss } from "../src/vendor/deck-core/pure/deck-css";
 import { renderDeckToContainer } from "../src/vendor/deck-core/dom/render-dom";
-import { VENDOR_CSS } from "../src/vendor-css";
+import { VENDOR_CSS } from "../src/vendor/kit-app/slide-deck/core/vendor-css";
 
 declare global { interface Window { __DECK_MD__: string; __THEME__: string; __EXTRA_CSS__?: string; __DONE__?: boolean } }
 

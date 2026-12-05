@@ -37,7 +37,7 @@ import { parseDeck } from "../src/vendor/deck-core/pure/slide-model";
 import { deckCss, builtinThemeEntries, userThemeEntry } from "../src/vendor/deck-core/pure/deck-css";
 import { presetFor } from "../src/vendor/deck-core/pure/presets";
 import { layoutFor } from "../src/vendor/deck-core/pure/presets/layouts.css";
-import { VENDOR_CSS } from "../src/vendor-css";
+import { VENDOR_CSS } from "../src/vendor/kit-app/slide-deck/core/vendor-css";
 
 // 1) Directive parsing through the real bundle
 const deck = parseDeck("<!-- layout: two-column -->\n## L\n\n<!-- column -->\n\n## R\n");

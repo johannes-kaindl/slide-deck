@@ -1,3 +1,5 @@
+// vendored from obsidian-kit@0.129.0, src/vendor/deck-core/pure/presets/kurenai.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from deck-core@0.16.0, src/pure/presets/kurenai.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
 import type { Preset } from "./index";
 export const kurenaiPreset: Preset = {
   id: "kurenai", label: "Kurenai · 紅 — danger signal", baseFontPx: 28,

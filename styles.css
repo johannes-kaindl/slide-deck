@@ -150,7 +150,7 @@ button.okit-hub-more.is-hidden { display: none; }
   cursor: pointer;
 }
 
-/* Colour follows the core's severity, never the warning kind — an `info` reports a name
+/* Colour follows the core's severity, never the warning kind — an info reports a name
    the core passed through (a theme's own layout or modifier), which is the documented
    extension path and must not read as a defect. The glyph in the row text carries the
    same distinction without colour (WCAG 1.4.1). */
@@ -170,7 +170,7 @@ button.okit-hub-more.is-hidden { display: none; }
   color: var(--text-error, #e5534b);
 }
 
-/* Scroll container grows to fill the leaf; the inner is scaled to pane width via `zoom`. */
+/* Scroll container grows to fill the leaf; the inner is scaled to pane width via zoom. */
 .sd-deck {
   flex: 1;
   overflow: auto;
@@ -251,7 +251,7 @@ button.okit-hub-more.is-hidden { display: none; }
    Verbatim from obsidian-kit@0.100.0 ENDPOINT_LIST_CSS. The kit ships its rules as an
    exported string rather than a .css file (a CSS import is an assumption about the bundler) and
    leaves it to each consumer to paste them here — same pattern as COLLAPSIBLE_CSS. Re-copy on
-   every re-vendor of endpoint-list.ts; the class prefix is the kit's `okit-`, not our `sd-`. */
+   every re-vendor of endpoint-list.ts; the class prefix is the kit's okit-, not our sd-. */
 /* Pro-Zeile-Status der Endpunkt-Fallback-Liste: Form trägt die Bedeutung, Farbe sekundär (WCAG 1.4.1). */
 .okit-ep-status { display: inline-flex; align-items: center; margin-right: 8px; vertical-align: middle; color: var(--text-muted); }
 .okit-ep-status svg { width: 14px; height: 14px; }
@@ -388,7 +388,7 @@ button.okit-hub-more.is-hidden { display: none; }
 .sd-slot-status.is-ok { color: var(--text-success); }
 .sd-slot-status.is-error { color: var(--text-error); }
 
-/* §8: `is-checking` MUSS sich bewegen — ein stehendes loader-Symbol ist von einem haengenden
+/* §8: is-checking MUSS sich bewegen — ein stehendes loader-Symbol ist von einem haengenden
    Vorgang nicht zu unterscheiden, und genau das ist der einzige Zweck dieses Zustands.
    (Die Statuszeile des Erzeugen-Fensters kommt aus dem Kit und bringt ihre Drehung selbst mit.) */
 @keyframes sd-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }

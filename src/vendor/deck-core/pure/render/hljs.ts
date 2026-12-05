@@ -1,3 +1,5 @@
+// vendored from obsidian-kit@0.129.0, src/vendor/deck-core/pure/render/hljs.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from deck-core@0.16.0, src/pure/render/hljs.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
 // Explicit highlight.js language set.
 //
 // `import hljs from "highlight.js"` pulls in every one of its ~190 grammars —

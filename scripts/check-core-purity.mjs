@@ -35,6 +35,8 @@ const RULES = [
   { dir: "src/vendor/deck-core/dom", bad: EVERYWHERE },
   // vendored kit modules are pure by kit design — pin that, so core may import them
   { dir: "src/vendor/kit", bad: OBSIDIAN_AND_WINDOW },
+  // der reine Teil der vendorten App (obsidian-kit src/apps/slide-deck/core)
+  { dir: "src/vendor/kit-app/slide-deck/core", bad: OBSIDIAN_AND_WINDOW },
 ];
 
 /** Kommentare vor der Prüfung entfernen. Ein vendortes Kit-Modul darf in seiner Doku
