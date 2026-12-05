@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.129.0, src/apps/slide-deck/obsidian/adapter.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.129.1, src/apps/slide-deck/obsidian/adapter.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { resolveLinkTarget } from "../../../kit-obsidian/resolve-link";
 import { type App, TFile } from "obsidian";
 import { parseDeck, type DeckDirectives, type SlideDeck } from "../../../deck-core/pure/slide-model";
