@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.129.1, src/vendor/deck-core/pure/presets/layouts.css.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.130.0, src/vendor/deck-core/pure/presets/layouts.css.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // vendored from deck-core@0.16.0, src/pure/presets/layouts.css.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
 // src/core/presets/layouts.css.ts
 export interface LayoutSpec { id: string; regions: number; }
