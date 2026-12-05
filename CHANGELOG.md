@@ -4,6 +4,8 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 ## [Unreleased]
 
+## [0.28.0] — 2026-12-05
+
 ### Added
 
 - Commands at Obsidian's command line interface: `slide-deck:status`, `slide-deck:themes`, `slide-deck:check` (slide count and readability warnings of a note, writes nothing) and `slide-deck:set-theme` (with `dry-run`). See the README section "Command line".
