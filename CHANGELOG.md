@@ -13,6 +13,10 @@ All notable changes to this project are documented here. Format follows [Keep a 
 - The spacing of the AI blocks in the settings now comes from the shared building blocks (`SETTING_BODY_HOST_CSS`); the plugin's own rule `.sd-settings-host` is gone. The blocks sit a little tighter, and their dividers are inset like those of the neighbouring rows.
 - obsidian-kit 0.126.0 and code-kit 0.105.0. The guard for rendered content is hardened: an element with more than 1,000 attributes is removed together with its subtree, and error answers at the command line follow the contract in every case.
 
+### Fixed
+
+- **Security:** `dompurify` (used by the Mermaid renderer) moves to 3.5.1 and closes two advisories (GHSA-qm7q-q8h9-jg8q, GHSA-hrxw-jjj6-2g2j).
+
 ## [0.27.0] — 2026-12-02
 
 ### Changed
