@@ -42,9 +42,11 @@ The project is test-driven, so new behavior should arrive with tests.
 
 ## Architecture constraint — pure core
 
+The plugin code lives in [obsidian-kit](https://git.jkaindl.de/jkaindl/obsidian-kit) under `src/apps/slide-deck/` and is vendored into `src/vendor/kit-app/slide-deck/`; change it there, never in the copy.
+
 `src/vendor/deck-core/**` (the vendored core, pinned from the [`deck-core`](https://git.jkaindl.de/jkaindl/deck-core) repo) must remain **Obsidian-free** — `pure/` additionally free of any DOM/window access, `dom/` may touch a document but not Obsidian. A purity check script (`scripts/check-core-purity.mjs`) enforces both tiers, plus the vendored `src/vendor/kit/`, as part of `npm test`. See [`AGENTS.md`](AGENTS.md) for the full module layout and the pure-core ↔ adapter seam.
 
-All user-facing strings (UI labels, commands, notices) go through the i18n module (`src/i18n.ts`) with English canonical + German translation; never hard-code UI text — see [`AGENTS.md`](AGENTS.md) § Conventions.
+All user-facing strings (UI labels, commands, notices) go through the app's string module in obsidian-kit (`src/apps/slide-deck/strings.ts`) with English canonical + German translation; never hard-code UI text — see [`AGENTS.md`](AGENTS.md) § Conventions.
 
 ## Where to work
 

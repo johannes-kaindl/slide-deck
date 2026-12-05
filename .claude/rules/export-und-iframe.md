@@ -1,12 +1,14 @@
 ---
 paths:
-  - "src/export.ts"
+  - "src/vendor/kit-app/slide-deck/obsidian/export.ts"
   - "src/vendor/deck-core/dom/**"
-  - "src/preview-view.ts"
-  - "src/dom-safe.ts"
+  - "src/vendor/kit-app/slide-deck/obsidian/preview-view.ts"
+  - "src/vendor/kit-app/slide-deck/obsidian/dom-safe.ts"
 ---
 
 # iframe-Isolation und Export — Gotchas
+
+Die hier genannten Dateien unter `src/vendor/kit-app/slide-deck/` sind vendort: Änderungen und Tests gehören nach obsidian-kit (`src/apps/slide-deck/`, `tests/apps/slide-deck/`), danach neu vendorieren.
 
 Gotchas zum isolierten Deck-iframe, zur Vorschau und zum PDF-/PNG-Export.
 

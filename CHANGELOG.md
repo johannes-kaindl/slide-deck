@@ -4,6 +4,11 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 ## [Unreleased]
 
+### Changed
+
+- The code of the plugin moved into obsidian-kit (`src/apps/slide-deck`) and is vendored from there, including the presentation core `deck-core` 0.16.0; commands, settings, the command line actions and their parameters are unchanged.
+- code-kit 0.107.0: hardened guards for exported and rendered content (CSS rules read like the browser does).
+
 ## [0.28.0] — 2026-12-05
 
 ### Added

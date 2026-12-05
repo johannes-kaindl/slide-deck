@@ -23,3 +23,7 @@ Der Grund für die Trennung ist die Lizenz, nicht die Größe: derselbe Kern sol
 ## GitHub als Verteilweg
 
 Der Ausstieg vom 2026-09-06 (Anlass: 0.10.0 ohne GitHub-Release) ist seit 2026-09-24 aufgehoben: `npm run release` pusht Branch und Tag per Dual-Push (Dach-Standard), der Tag löst `release.yml` aus. `authorUrl` zeigt seit 2026-09-24 wieder auf `https://github.com/johannes-kaindl` (`https://jkaindl.de` galt vom 2026-09-06 bis 2026-09-24).
+
+## Warum der Code im Kit liegt (Welle 42, 2026-12-05)
+
+Entscheidung Johannes: Alles liegt im Kit, auch Fachlogik mit nur einem Verbraucher; das Kit vendort deck-core selbst (statt dass App und Plugin zwei Kopien mit zwei Pins führen). Das Plugin bleibt eigenes Repo mit Manifest, Doku, Release und GUI-Smoke. Die Trennung deck-core / Plugin bleibt aus dem Lizenzgrund oben bestehen.

@@ -4,7 +4,7 @@ Modul-Layout und Datenfluss. Der Kern (`AGENTS.md`) nennt nur die Trennlinie und
 
 ## Pure-Core ↔ Obsidian-Adapter-Naht
 
-Der Kern (`src/vendor/deck-core/pure/**`) ist **vollständig obsidian-frei** und Node-testbar ohne DOM-Mock — vendoriert aus `deck-core` (Grund und Grenze: `.claude/rules/deck-core.md`). `src/vendor/deck-core/dom/` importiert DOM, aber nie Obsidian; nur die Adapter-Schicht in `src/` importiert Obsidian-APIs:
+Der Kern (`src/vendor/deck-core/pure/**`) ist **vollständig obsidian-frei** und Node-testbar ohne DOM-Mock — vendoriert aus `deck-core` (Grund und Grenze: `.claude/rules/deck-core.md`). `src/vendor/deck-core/dom/` importiert DOM, aber nie Obsidian; nur die Adapter-Schicht der App importiert Obsidian-APIs. Eigen sind in diesem Repo nur `src/main.ts` und `src/css-modules.d.ts`; alles andere unter `src/` ist vendort (seit Welle 42, Quelle obsidian-kit):
 
 ```
 src/vendor/deck-core/pure/   Vendorierter Kern — kein obsidian-Import, kein DOM. Vollständig
@@ -75,8 +75,13 @@ src/vendor/deck-core/dom/    Ebenfalls vendoriert aus `deck-core` — importiert
                      Obsidian-Augmentierungen) und zweiphasig (alle Folien bauen → fonts.ready →
                      alle messen). renderMermaidSlots() — Mermaid SVG-Rendering (async, DOM-abhängig).
 
-src/               Obsidian-Adapter-Schicht — importiert obsidian / DOM.
-  main.ts            Plugin-Entry: Commands (open-preview, export-pdf, export-images,
+src/main.ts          Plugin-Entry: ruft nur mountSlideDeck(this).
+
+src/vendor/kit-app/slide-deck/   Die App (obsidian-kit src/apps/slide-deck/). index.ts: mountSlideDeck() und SEAM (Naht am
+                     Plugin-Objekt); strings.ts: Texte; styles.ts: SLIDE_DECK_CSS (styles.css ist die Kopie). Unter core/ (rein,
+                     kein obsidian-Import) liegen generate-deck, deck-second-pass, vendor-css, llm/{request-params,model-info} und
+                     image/{functions,slot-format,slot-card-model}; alle übrigen Namen unten liegen unter obsidian/.
+  app.ts             SlideDeckApp: Commands (open-preview, export-pdf, export-images,
                      insert-image-slot), SettingTab, View-Registration, Sprach-Detektion.
                      runSlot() ist die Bildplatz-Laufzeit (s. image/ unten): liest die
                      Nachbar-API, ruft generate()/save() auf und schreibt über
@@ -131,7 +136,7 @@ src/               Obsidian-Adapter-Schicht — importiert obsidian / DOM.
   cli.ts             Aktionen am Obsidian-CLI (`slide-deck:status|themes|check|set-theme`) unter dem Vertrag des
                      Kits (`cli-actions`); dünne Übersetzer auf export.ts, frontmatter-writer.ts, theme-registry.ts.
   dom-safe.ts        Popout-sichere DOM-Helfer (activeDocument, activeWindow).
-  i18n.ts            t(key, ...args) · pickLang · setLang/getLang. EN kanonisch, DE übersetzt.
+  strings.ts         t(key, ...args) · pickLang · setLang/getLang. EN kanonisch, DE übersetzt.
   deck-second-pass.ts  secondPassDeck(markdown, {parseHtml, neutralizeSlide?}) — zweite Schicht fuer ERZEUGTE Decks
                      (generate-deck.ts, nach der Regex-Schicht): je Folie (Grenzen aus parseDeck) und je REGION
                      wie die Vorschau rendern (renderMarkdown, einzeln geparst in einem inerten Dokument), dann
@@ -149,7 +154,7 @@ src/               Obsidian-Adapter-Schicht — importiert obsidian / DOM.
                      llmSuppressThinking → Stufe, llmTemperature → Überschreibung unter "unknown"). Kein obsidian-Import.
   llm/connection.ts  deckConnectionOptions(): die Optionen für createLlmConnection — Zuordnung der Settings-Felder
                      (llmEndpoints/choice/request) und synchrones persist. Request-Bau, Texte der Abweichungen
-                     und Backend-Erkennung kommen aus dem Kit (tests/connection.test.ts: goldene Requests).
+                     und Backend-Erkennung kommen aus dem Kit (obsidian-kit `tests/apps/slide-deck/connection.test.ts`: goldene Requests).
   ai-settings-ui.ts  Render der KI-Settings-Bausteine (UI-STANDARD §8): renderThinkingTestRow (Knopf +
                      Live-Suppress-Test via echtem Minimal-Call), settings.ts-exklusiv. Die Statuszeile
                      (Form + Farbe + State-Klasse + aria-label, WCAG 1.4.1) ist der Kit-Baustein
@@ -166,7 +171,7 @@ src/               Obsidian-Adapter-Schicht — importiert obsidian / DOM.
                          Notiz (via processFrontMatter), legt den YAML-Block an falls nötig.
 ```
 
-Weitere Module in `src/`, die das Layout oben nicht einzeln führt:
+Weitere Module der App, die das Layout oben nicht einzeln führt:
 
 ```
   hub-view.ts        Sidebar-Hub der beiden Panels Vorschau und Erzeugen (UI-STANDARD §8, Kit-Baustein `buildHubInto`); `VIEW_TYPE_HUB`.

@@ -17,13 +17,15 @@ Das Warum und die Herkunft: `docs/internal/decisions.md`.
 
 ## Architecture principles
 
-**Pure-Core ↔ Obsidian-Adapter-Naht.** Der Kern (`src/vendor/deck-core/pure/**`) ist vollständig obsidian-frei und Node-testbar ohne DOM-Mock; er ist aus `deck-core` vendoriert. `src/vendor/deck-core/dom/` importiert DOM, aber nie Obsidian; nur die Adapter-Schicht in `src/` importiert Obsidian-APIs. Das Modul-Layout: `docs/internal/architecture.md`.
+**Der Code liegt im Kit (seit Welle 42).** Die App steht in `obsidian-kit/src/apps/slide-deck/` (`core/` rein, `obsidian/`, `strings.ts`, `styles.ts`; Tests `tests/apps/slide-deck/`) und ist hier nach `src/vendor/kit-app/slide-deck/` vendort. Eigen sind `src/main.ts` (ruft `mountSlideDeck`), Manifest, `styles.css` (Kopie), Doku, Build, Release, GUI-Smoke und die Tests für Verdrahtung, CSS und Theme-Doku. Jede Fachänderung geht über einen Kit-Branch und neues Vendoring.
 
-**Invariante:** `src/vendor/deck-core/pure/**` darf niemals `obsidian` importieren. Ein purity-Check-Skript (`scripts/check-core-purity.mjs`) erzwingt das als Teil von `npm test`; es walkt auch `src/vendor/deck-core/dom` und `src/vendor/kit` (Regeln je Wurzel: `.claude/rules/deck-core.md`).
+**Pure-Core ↔ Obsidian-Adapter-Naht.** Der Kern (`src/vendor/deck-core/pure/**`) ist vollständig obsidian-frei und Node-testbar ohne DOM-Mock; er ist aus `deck-core` vendoriert. `src/vendor/deck-core/dom/` importiert DOM, aber nie Obsidian; nur die Adapter-Schicht (`obsidian/` der App) importiert Obsidian-APIs. Das Modul-Layout: `docs/internal/architecture.md`.
+
+**Invariante:** `src/vendor/deck-core/pure/**` darf niemals `obsidian` importieren. Ein purity-Check-Skript (`scripts/check-core-purity.mjs`) erzwingt das als Teil von `npm test`; es walkt auch `src/vendor/deck-core/dom`, `src/vendor/kit` und das `core/` der App (Regeln je Wurzel: `.claude/rules/deck-core.md`).
 
 **Realm-Invariante:** `src/vendor/deck-core/dom/render-dom.ts` darf keine Obsidian-DOM-Augmentierungen verwenden (`createDiv`/`createEl`/`createSpan`/`empty`/`addClass`/`removeClass`/`setText`/`setAttr`); Begründung in `.claude/rules/export-und-iframe.md`.
 
-**Der Folienkern liegt nicht mehr hier.** Modell, Renderer, Themes, Layout und der Deck-Prompt leben in [`deck-core`](https://git.jkaindl.de/jkaindl/deck-core) und liegen als gepinnte Kopie unter `src/vendor/deck-core/`. **Dort nicht bearbeiten:** Änderungen gehören nach `deck-core`, danach neu vendorieren und `VENDOR.json` (`version`, `sha`, `vendored`) nachziehen; die Fallen dabei (annotated Tags, `^{}`) stehen in `.claude/rules/deck-core.md`.
+**Der Folienkern liegt nicht hier.** Modell, Renderer, Themes, Layout und der Deck-Prompt leben in [`deck-core`](https://git.jkaindl.de/jkaindl/deck-core); obsidian-kit vendort ihn, und unter `src/vendor/deck-core/` liegt die Kopie aus demselben Kit-Stand wie die App. **Dort nicht bearbeiten:** Änderungen gehören nach `deck-core`, dann in einen Kit-Tag, dann hier der Pin; die Fallen (annotated Tags, `^{}`) stehen in `.claude/rules/deck-core.md`.
 
 ## Commands
 
@@ -49,16 +51,18 @@ README-Bilder und GUI-Smoke: Aufnahme-Vertrag in `docs/images/README.md`, Checkl
 ## Conventions
 
 - **TS strict + `noImplicitAny`** — keine `any`-Casts für neue Typen.
-- **Tests:** vitest läuft mit `environment: "node"` — **kein DOM, kein happy-dom**. Obsidian-Mock für reine Logik-Tests: `tests/__mocks__/obsidian.ts` re-exportiert das gevendorte Kit-Mock (`tests/vendor/kit/obsidian-mock.ts`), `tests/setup.ts` stellt `window` über `installWindowTimers({ full: true })` bereit. DOM/iframe/Layout-Verhalten wird durch `bundle-smoke.mjs` und den GUI-Smoke (`docs/SMOKE.md`) abgedeckt. Nach jeder Änderung müssen alle vitest-Tests grün bleiben. `npx tsc --noEmit` separat laufen (vitest ≠ tsc).
-- **Core-Purity:** `scripts/check-core-purity.mjs` läuft als erster Schritt von `npm test` — schlägt fehl, wenn `src/vendor/deck-core/**` oder `src/vendor/kit/**` einen `obsidian`-Import enthält.
+- **Tests:** Das Verhalten prüft das Kit (`tests/apps/slide-deck/`); hier stehen `tests/wiring.test.ts`, `tests/kit-css.test.ts` und `tests/theme-layouts.test.ts`. vitest läuft mit `environment: "node"` — **kein DOM, kein happy-dom**. Obsidian-Mock für reine Logik-Tests: `tests/__mocks__/obsidian.ts` re-exportiert das gevendorte Kit-Mock (`tests/vendor/kit/obsidian-mock.ts`), `tests/setup.ts` stellt `window` über `installWindowTimers({ full: true })` bereit. DOM/iframe/Layout-Verhalten wird durch `bundle-smoke.mjs` und den GUI-Smoke (`docs/SMOKE.md`) abgedeckt. Nach jeder Änderung müssen alle vitest-Tests grün bleiben. `npx tsc --noEmit` separat laufen (vitest ≠ tsc).
+- **Core-Purity:** `scripts/check-core-purity.mjs` läuft als erster Schritt von `npm test` — schlägt fehl, wenn `src/vendor/deck-core/**` oder `src/vendor/kit/**` oder das `core/` der App einen `obsidian`-Import enthält.
 - **Keine Inline-`eslint-disable` in `src/`:** `scripts/check-no-inline-disables.mjs` läuft als erster Schritt von `npm run lint`; der Community-Store wertet ein Inline-disable einer `obsidianmd/*`-Regel als **Error**. Sollzustand des Lints ist null Warnungen; die Fallen (Scanner-Pin, file-scoped Overrides): `.claude/rules/lint-store.md`.
 - **Commits:** Conventional Commits, deutsche Beschreibung erlaubt. **Nur berührte Dateien stagen.** Trailer bei substanziellem AI-Beitrag: `Co-Authored-By: Claude Opus 4.8 (1M context) <noreply@anthropic.com>`.
-- **i18n:** nutzersichtbare Strings via `t()` aus `i18n.ts` (EN kanonisch, EN/DE nach App-Sprache). Keine Literal-UI-Strings in `main.ts`/`preview-view.ts`.
+- **i18n:** nutzersichtbare Strings via `t()` aus `strings.ts` der App (EN kanonisch, EN/DE nach App-Sprache). Keine Literal-UI-Strings in `app.ts`/`preview-view.ts`.
 - **Workspace-Standards:** PROF-OBS-03 (pure core), PROF-OBS-07 (i18n), CORE-META-01 (README), CORE-AGENT-01 (AGENTS.md).
 
 ## Gotchas
 
 - **Fit-or-warn — Overflow ist beabsichtigt:** Folien werden bei `minFontPx` gewarnt, nicht beschnitten. Das ist kein Bug — der Nutzer soll den Inhalt verdichten.
+- **`styles.css` ist die Kopie von `SLIDE_DECK_CSS`** (`styles.ts` der App); `tests/wiring.test.ts` hält beide gleich. Stil ändert sich im Kit.
+- **Naht am Plugin-Objekt:** `mountSlideDeck` legt die Namen aus `SEAM` (`index.ts` der App) ans Plugin; GUI-Smoke und `shots:obsidian` lesen und rufen sie dort. Ein neuer Name, den ein Treiber braucht, gehört in `SEAM`.
 - **`data.json`** — von Obsidian persistierte Plugin-Config — git-ignored, nie committen.
 - **`main.js`** — Build-Artefakt — git-ignored, nie manuell editieren.
 - **Deploy:** `npm run deploy` setzt `$OBSIDIAN_PLUGIN_DIR` voraus (Pfad zum Plugin-Ordner im Vault). Ohne diese Variable schlägt das Kommando explizit fehl.
@@ -69,9 +73,9 @@ README-Bilder und GUI-Smoke: Aufnahme-Vertrag in `docs/images/README.md`, Checkl
 
 - Bevor du unter `src/vendor/` liest oder änderst, das Kit neu vendorst oder einen deck-core-Tag auflöst: `.claude/rules/deck-core.md`.
 - Bevor du Theme-Registry, Theme-CSS, Warnungen oder `sd-modifiers` anfasst (`src/theme-*.ts`, `src/vendor/deck-core/pure/presets/`, `docs/themes/`): `.claude/rules/themes.md`.
-- Bevor du den Export (`src/export.ts`), die Vorschau (`src/preview-view.ts`) oder `src/vendor/deck-core/dom/` änderst: `.claude/rules/export-und-iframe.md`.
-- Bevor du die LLM-Verbindung, das Erzeugen eines Decks oder die Einstellungen (`src/llm/`, `src/llm-client.ts`, `src/generate-deck*.ts`, `src/settings.ts`) änderst: `.claude/rules/llm-verbindung.md`.
-- Bevor du Bildplätze (`src/image/`, `runSlot()` in `src/main.ts`) änderst: `.claude/rules/bildplaetze.md`.
+- Bevor du den Export (`src/vendor/kit-app/slide-deck/obsidian/export.ts`), die Vorschau (`src/vendor/kit-app/slide-deck/obsidian/preview-view.ts`) oder `src/vendor/deck-core/dom/` änderst: `.claude/rules/export-und-iframe.md`.
+- Bevor du die LLM-Verbindung, das Erzeugen eines Decks oder die Einstellungen (`src/vendor/kit-app/slide-deck/{core,obsidian}/llm/`, `src/vendor/kit-app/slide-deck/obsidian/llm-client.ts`, `src/vendor/kit-app/slide-deck/{core,obsidian}/generate-deck*.ts`, `src/vendor/kit-app/slide-deck/obsidian/settings.ts`) änderst: `.claude/rules/llm-verbindung.md`.
+- Bevor du Bildplätze (`src/vendor/kit-app/slide-deck/{core,obsidian}/image/`, `runSlot()` in `src/vendor/kit-app/slide-deck/obsidian/app.ts`) änderst: `.claude/rules/bildplaetze.md`.
 - Bevor du den GUI-Smoke fährst oder änderst oder README-Bilder aufnimmst: `.claude/rules/gui-smoke.md`, `docs/SMOKE.md`, `docs/images/README.md`, `../.claude/rules/gui-smoke-treiber.md`, `../.claude/rules/obsidian-instanz.md`, `../.claude/rules/cdp-lock.md`, `../.claude/rules/staging-vaults.md`, `../.claude/rules/readme-shots.md`, Skill `readme-shots`.
 - Bevor du Lint-Konfiguration oder `eslint.config.mjs` änderst: `.claude/rules/lint-store.md`.
 - Vor Änderungen an Modulstruktur oder Dateinamen: `docs/internal/architecture.md`.
@@ -91,7 +95,7 @@ Keine.
 
 ## UI-Abweichungen
 
-- **strings-location** — Grund: (UI-STANDARD §10 nennt `src/i18n/strings.ts` als Ablageort) Die Texte dieses Plugins liegen in `src/i18n.ts` (EN kanonisch, EN/DE); ein Umzug würde nur Dateipfade ändern, keinen Text und keine Auflösung von Fachbegriffen. Entscheidung Master Welle 14, 2026-09-30. — gilt-solange: `src/i18n.ts` die einzige Textquelle des Plugins ist
+- **strings-location** — Grund: (UI-STANDARD §10 nennt `src/i18n/strings.ts` als Ablageort) Die Texte liegen seit Welle 42 in der App des Kits (`src/apps/slide-deck/strings.ts`, dem Layout aller Kit-Apps), vendort nach `src/vendor/kit-app/slide-deck/strings.ts`. — gilt-solange: die App im Kit die einzige Textquelle des Plugins ist
 
 ## Dach-Kontext (obsidian-plugins)
 
