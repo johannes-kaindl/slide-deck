@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.135.0, src/apps/slide-deck/styles.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.136.0, src/apps/slide-deck/styles.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Der Stil der App (Welle 42, aus slide-deck `styles.css`; nur die Backticks in den Kommentaren sind entfallen, `tests/kit-css-literal.test.ts`): eigene Regeln (Präfix sd-) und die Kopien der Kit-Konstanten. Das Kit injiziert kein CSS:
 // `styles.css` im Plugin ist die Kopie dieser Konstante. Reines Literal; nicht über den Index exportiert (sonst läge es doppelt in main.js).
 export const SLIDE_DECK_CSS = `/* Preview chrome — minimal host styles for the Obsidian leaf view.
@@ -558,4 +558,12 @@ button.okit-hub-more.is-hidden { display: none; }
 .okit-theme-warnings { flex: 1 1 100%; display: flex; flex-direction: column; gap: var(--size-4-1); margin-top: var(--size-4-1); }
 .okit-theme-warnings:empty { display: none; }
 .okit-theme-warning .okit-status-label { overflow-wrap: anywhere; }
+
+
+/* Vorschau des Dateinamen-Schemas in den Einstellungen (Kit: SETTING_STATUS_CSS, src/obsidian/setting-status.ts) */
+.okit-setting-status-host { flex-wrap: wrap; }
+.okit-setting-status-host > .setting-item-info { flex: 1 1 0; }
+.okit-setting-status { flex: 1 1 100%; display: flex; flex-direction: column; gap: var(--size-4-1); margin-top: var(--size-4-1); }
+.okit-setting-status:empty { display: none; }
+.okit-setting-status .okit-status-label { overflow-wrap: anywhere; }
 `;

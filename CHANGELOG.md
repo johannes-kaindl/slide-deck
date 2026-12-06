@@ -6,6 +6,12 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 ### Changed
 
+- **Settings page:** the settings open as one overview with the sections Slide deck, Image functions, Storage, Appearance and Connection, each with a short value, instead of one long list. The folder row for hiding the themes folder in the file explorer is the shared one used by the other plugins, and your own CSS is now a shared theme row; your stored values are kept.
+- **Your own CSS:** a CSS file that would load something (an `@import` or a `url()` that points outside the slides) is no longer applied in part: it is left out of the export as a whole, and the export reports which file and which line caused it.
+- **Themes folder:** the folder for your own themes is now shared with the other exporters, and the setting is named "Themes folder" instead of "Theme folder" in the German interface ("Themen-Ordner" instead of "Themes-Ordner").
+
+### Changed
+
 - The code of the plugin moved into obsidian-kit (`src/apps/slide-deck`) and is vendored from there, including the presentation core `deck-core` 0.16.0; commands, settings, the command line actions and their parameters are unchanged.
 - code-kit 0.107.0: hardened guards for exported and rendered content (CSS rules read like the browser does).
 
