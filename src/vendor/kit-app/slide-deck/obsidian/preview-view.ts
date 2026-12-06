@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.130.0, src/apps/slide-deck/obsidian/preview-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.135.0, src/apps/slide-deck/obsidian/preview-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { MarkdownView, Notice, Platform, setIcon, type TFile } from "obsidian";
 import { openNote } from "../../../kit-obsidian/open-note";
 import { loadDeck } from "./adapter";
@@ -167,7 +167,7 @@ export class PreviewPanel implements HubPanel<HubTabId> {
     const deck: SlideDeck = { ...this.currentDeck, directives: { ...this.currentDeck.directives, theme: this.effectiveTheme } };
     this.warnEl.empty();
     this.disposeFrame();
-    const { slidesHtml, css, warnings } = await buildThemedDeck(activeDoc(), { deck, resolveEmbed: this.resolveEmbedFn }, this.plugin.themeStore.getMap(), this.plugin.settings.customCss);
+    const { slidesHtml, css, warnings, customCssNotice } = await buildThemedDeck(activeDoc(), { deck, resolveEmbed: this.resolveEmbedFn }, this.plugin.themeStore.getMap(), this.plugin.settings.customCss);
     const bodyHtml = `<div class="sd-deck-inner">${slidesHtml.join("")}</div>`;
     this.previewFrame = await createIsolatedDeckIframe(this.deckHost.ownerDocument, { css, extraCss: PREVIEW_CHROME_CSS, bodyHtml, width: this.geoWidth, mount: this.deckHost });
     this.previewFrame.iframe.addClass("sd-deck-iframe");
@@ -175,6 +175,11 @@ export class PreviewPanel implements HubPanel<HubTabId> {
     this.previewFrame.iframe.style.setProperty("height", `${ch}px`);
     this.fitToWidth();
     this.previewFrame.reveal();
+    // Das eigene CSS fehlt in der Vorschau wie im Export (Wache des Kits): eine Zeile mit Zeile und Ziel, solange es fehlt, nicht ein Hinweis je Neuzeichnen.
+    if (customCssNotice !== null) {
+      const row = this.warnEl.createDiv({ cls: "sd-warn sd-warn-custom-css sd-warn-sev-warn", text: `● ${customCssNotice}` });
+      row.setAttribute("title", t("warn.severity.warn"));
+    }
     for (const w of warnings) {
       // Severity carries a colour, so it needs a second, non-colour channel: the glyphs
       // are three distinct SHAPES (triangle/disc/letter), and the title spells the word.

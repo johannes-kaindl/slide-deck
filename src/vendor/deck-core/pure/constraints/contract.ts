@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.130.0, src/vendor/deck-core/pure/constraints/contract.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.135.0, src/vendor/deck-core/pure/constraints/contract.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // vendored from deck-core@0.16.0, src/pure/constraints/contract.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
 import type { DeckDirectives } from "../slide-model";
 import { geometryFor, type SlideGeometry } from "../geometry";

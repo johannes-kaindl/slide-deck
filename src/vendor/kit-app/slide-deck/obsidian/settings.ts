@@ -1,5 +1,5 @@
-// vendored from obsidian-kit@0.130.0, src/apps/slide-deck/obsidian/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-import { App, Notice, PluginSettingTab, Setting, type SettingDefinitionItem } from "obsidian";
+// vendored from obsidian-kit@0.135.0, src/apps/slide-deck/obsidian/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+import { App, Notice, PluginSettingTab, Setting, type SettingDefinitionItem, type SettingDefinitionRender } from "obsidian";
 import type { SlideDeckApp } from "./app";
 import { t, getLang } from "../strings";
 import { revealFolder, writeThemeCss } from "./theme-source";
@@ -9,12 +9,15 @@ import { deckResultOf } from "./llm-client";
 import { DEFAULT_REQUEST_SETTINGS, type RequestSettings } from "../../../kit/sampling-profiles";
 import { loadRequestSettings } from "../core/llm/request-params";
 import { reasoningHappened } from "../../../kit/reasoning";
-import { githubHelpUrls, helpSettingDefinition } from "../../../kit-obsidian/help-setting";
+import { folderHideSettingDefinition } from "../../../kit-obsidian/folder-hide";
+import { installSettingsOverviewRefresh, settingsOverviewDefinitions, type SettingsArea } from "../../../kit-obsidian/settings-overview";
+import { exportThemeSettingStrings } from "../../../kit-obsidian/theme-export";
+import { resolveThemeSettingStrings, themeSettingDefinitions } from "../../../kit-obsidian/theme-settings";
 import { writeClipboard } from "../../../kit/clipboard";
 import { mergeSettings } from "../../../kit/settings";
 import { fillMissingRowModels, migrateEndpointList, type EndpointConfig } from "../../../kit/endpoint_config";
 import { sanitizeChoice, type EndpointChoice } from "../../../kit/endpoint-source";
-import { settingBodyHost, installUpdateOnShow } from "../../../kit-obsidian/settings_walker";
+import { settingBodyHost, installUpdateOnShow, refreshSettingsTab } from "../../../kit-obsidian/settings_walker";
 import { IMAGE_FUNCTIONS, DEFAULT_SUFFIXES, type ImageFunction } from "../core/image/functions";
 
 export interface SlideDeckSettings {
@@ -87,10 +90,11 @@ export function migrateLegacyThemeKeys(s: SlideDeckSettings): SlideDeckSettings 
   return alias ? { ...s, defaultTheme: alias } : s;
 }
 
-/** Declarative settings tab: the host draws from getSettingDefinitions(). Plain controls bind via key ↔ get/setControlValue; the two pieces
- *  that need bespoke UI (the theme-key chip list, the export dropdown+button) use render. */
+/** Declarative settings tab: the host draws from getSettingDefinitions(), which is the kit overview over the areas of `areas()`. Plain controls bind via key ↔ get/setControlValue; the pieces that need bespoke UI
+ *  (the theme-key chip list, the export dropdown+button, the connection, the suffix rows) use render. The themes folder and the custom CSS are the rows of the kit (`themeSettingDefinitions`). */
 export class SlideDeckSettingTab extends PluginSettingTab {
   private uninstallRefresh: () => void = () => {};
+  private uninstallOverview: () => void = () => {};
   /** Ob der zuletzt gemeldete Endpunkt Claude war: `onSourceResolved` zeichnet nur bei einem Wechsel neu. */
   private lastClaude = false;
 
@@ -99,78 +103,94 @@ export class SlideDeckSettingTab extends PluginSettingTab {
     // The list of rows (theme dropdown and chips, the thinking test row) depends on state outside the tab: the theme folder watcher
     // and the endpoint family. Re-read the definitions whenever the tab is shown again.
     this.uninstallRefresh = installUpdateOnShow(this);
+    this.uninstallOverview = installSettingsOverviewRefresh(this, () => this.areas());
   }
 
-  getSettingDefinitions(): SettingDefinitionItem[] {
+  private get lang(): "en" | "de" { return getLang() === "de" ? "de" : "en"; }
+
+  /** Themes folder and custom CSS: the rows of the kit, the same in every export plugin. The folder shows the shared value of the Settings Assistant when there is one (the own setting stays untouched); the CSS check
+   *  of the kit warns under the field. **The theme row of the kit is left out:** the default theme of a deck is one of the deck-core themes (own dropdown, "Default theme"), not an Obsidian theme, and the kit offers no
+   *  option to omit the row (it is always drawn); its function never runs here, so it cannot touch anything. */
+  private themeRows(): { folder?: SettingDefinitionRender; css?: SettingDefinitionRender } {
+    const s = this.plugin.settings;
+    const kit = exportThemeSettingStrings(this.lang);
+    const rows = themeSettingDefinitions({
+      app: this.app, store: this.plugin.themeSource,
+      theme: { value: () => s.defaultTheme, onChange: () => {} }, // the row is dropped below
+      folder: {
+        value: () => s.themesFolder,
+        // Empty falls back to the default folder, as before (the field stays as typed until the tab is drawn again).
+        onChange: async (value) => { s.themesFolder = value.trim() || DEFAULT_SETTINGS.themesFolder; await this.plugin.saveSettings(); },
+      },
+      customCss: { value: () => s.customCss, onChange: async (value) => { s.customCss = value; await this.plugin.saveSettings(); } },
+      // The kit re-reads its own store after a change of the folder; the decks' themes are re-scanned with it.
+      onThemesChanged: () => { void this.plugin.refreshThemes(); },
+      strings: { ...kit, cssDesc: `${kit.cssDesc ?? ""} ${t("settings.customCss.desc")}`.trim() },
+    });
+    const strings = resolveThemeSettingStrings({ lang: this.lang });
+    const [folder, css] = rows.filter((r) => r.name !== strings.themeName);
+    return { folder, css };
+  }
+
+  /** The areas of the page (kit `settingsOverviewDefinitions`): the deck's own areas first, then Storage, Appearance, Connection. Called fresh on every draw. */
+  private areas(): SettingsArea[] {
     // Auf Claude gibt es kein "aus" (das Kit sendet dort den niedrigsten Aufwand), ein Denktext im Ergebnis ist kein Fehler des
     // Servers: die Frage des Tests ("denkt es trotz aus?") hat dort keinen Gegenstand. Vor der ersten Aufloesung ist die Familie
     // neutral (null): die Zeile steht dann da, und `onSourceResolved` nimmt sie nach der Aufloesung zurueck.
     const claude = this.plugin.llm.source().family === "claude";
     const themes = this.plugin.themeStore.getThemes();
     const themeOptions = Object.fromEntries(themes.map((e) => [e.key, e.label ?? e.key]));
-    // Hilfe-Zeile (UI-STANDARD §8): ERSTES Element, keine Gruppe.
-    const help = helpSettingDefinition({
-      ...githubHelpUrls("slide-deck"),
-      texts: {
-        name: t("settings.help.name"),
-        desc: t("settings.help.desc"),
-        openDocs: t("settings.help.openDocs"),
-        reportIssue: t("settings.help.reportIssue"),
-      },
-    });
+    const { folder, css } = this.themeRows();
     return [
-      help,
-      {
-        type: "group",
-        heading: t("settings.heading"),
-        items: [
-          { name: t("settings.theme.name"), desc: t("settings.theme.desc"),
-            control: { type: "dropdown", key: "defaultTheme", options: themeOptions } },
-          { name: t("settings.availableThemes.name"), desc: t("settings.availableThemes.desc"),
-            render: (setting) => this.renderThemeChips(setting) },
-          { name: t("settings.minFont.name"), desc: t("settings.minFont.desc"),
-            control: { type: "number", key: "minFontPx", min: 1 } },
-          { name: t("settings.imageScale.name"), desc: t("settings.imageScale.desc"),
-            control: { type: "number", key: "imageScale", min: 1, step: "any" } },
-          { name: t("settings.exportFolder.name"), desc: t("settings.exportFolder.desc"),
-            control: { type: "folder", key: "exportFolder", placeholder: DEFAULT_SETTINGS.exportFolder, includeRoot: true } },
-          { name: t("settings.themesFolder.name"), desc: t("settings.themesFolder.desc"),
-            control: { type: "folder", key: "themesFolder", placeholder: DEFAULT_SETTINGS.themesFolder, includeRoot: true } },
-          { name: t("settings.openFolder.name"), desc: t("settings.openFolder.desc"),
-            render: (setting) => {
-              setting.addButton((b) => b.setButtonText(t("settings.openFolder.button"))
-                .onClick(() => revealFolder(this.app, this.plugin.settings.themesFolder)));
-            } },
-          { name: t("settings.exportTheme.name"), desc: t("settings.exportTheme.desc"),
-            render: (setting) => this.renderExportTheme(setting) },
-          { name: t("settings.hideFolder.name"), desc: t("settings.hideFolder.desc"),
-            control: { type: "toggle", key: "hideThemesFolder" } },
-          { name: t("settings.customCss.name"), desc: t("settings.customCss.desc"),
-            control: { type: "textarea", key: "customCss" } },
-        ],
-      },
-      {
-        type: "group",
-        heading: t("deck.settings.heading"),
-        items: [
-          // Quelle, Liste und Anfrage-Abschnitt zeichnet die Kit-Verbindung in einem Zug.
-          { name: "", render: (setting) => this.renderConnection(setting) },
-          { name: t("deck.settings.maxTokens.name"), desc: t("deck.settings.maxTokens.desc"),
-            control: { type: "number", key: "llmMaxTokens", min: 256 } },
-          ...(claude ? [] : [{ name: t("deck.settings.thinkingTest.name"), desc: t("deck.settings.thinkingTest.desc"),
-            render: (setting: Setting) => this.renderThinkingTest(setting) }]),
-        ],
-      },
-      {
-        type: "group",
-        heading: t("settings.imageFunctions.heading"),
+      { kind: "fach", name: t("settings.heading"), desc: t("settings.area.deckDesc"), items: [
+        { name: t("settings.minFont.name"), desc: t("settings.minFont.desc"),
+          control: { type: "number", key: "minFontPx", min: 1, defaultValue: DEFAULT_SETTINGS.minFontPx } },
+        { name: t("settings.imageScale.name"), desc: t("settings.imageScale.desc"),
+          control: { type: "number", key: "imageScale", min: 1, step: "any", defaultValue: DEFAULT_SETTINGS.imageScale } },
+      ] },
+      { kind: "fach", name: t("settings.imageFunctions.heading"), desc: t("settings.area.imageFunctionsDesc"),
         items: IMAGE_FUNCTIONS.map((fn) => ({
           name: t(`image.fn.${fn}.name`),
           desc: t(`image.fn.${fn}.desc`),
           render: (setting: Setting) => this.renderSuffixRow(setting, fn),
-        })),
-      },
+        })) },
+      { kind: "storage", items: [
+        { name: t("settings.exportFolder.name"), desc: t("settings.exportFolder.desc"),
+          control: { type: "folder", key: "exportFolder", placeholder: DEFAULT_SETTINGS.exportFolder, includeRoot: true } },
+        // Vorgabe „ausblenden“ bleibt (Kit-Zeile D6): the folder is managed by the plugin, nobody edits it by hand.
+        folderHideSettingDefinition({
+          key: "hideThemesFolder", defaultValue: DEFAULT_SETTINGS.hideThemesFolder,
+          folder: this.lang === "de" ? "Themen-Ordner" : "themes folder", path: this.plugin.themesFolder, lang: this.lang,
+        }),
+      ] },
+      { kind: "appearance", items: [
+        { name: t("settings.theme.name"), desc: t("settings.theme.desc"),
+          control: { type: "dropdown", key: "defaultTheme", options: themeOptions } },
+        { name: t("settings.availableThemes.name"), desc: t("settings.availableThemes.desc"),
+          render: (setting) => this.renderThemeChips(setting) },
+        ...(folder ? [folder] : []),
+        { name: t("settings.openFolder.name"), desc: t("settings.openFolder.desc"),
+          render: (setting) => {
+            setting.addButton((b) => b.setButtonText(t("settings.openFolder.button"))
+              .onClick(() => revealFolder(this.app, this.plugin.themesFolder)));
+          } },
+        { name: t("settings.exportTheme.name"), desc: t("settings.exportTheme.desc"),
+          render: (setting) => this.renderExportTheme(setting) },
+        ...(css ? [css] : []),
+      ] },
+      { kind: "connection", items: [
+        // Quelle, Liste und Anfrage-Abschnitt zeichnet die Kit-Verbindung in einem Zug.
+        { name: "", render: (setting) => this.renderConnection(setting) },
+        { name: t("deck.settings.maxTokens.name"), desc: t("deck.settings.maxTokens.desc"),
+          control: { type: "number", key: "llmMaxTokens", min: 256, defaultValue: DEFAULT_SETTINGS.llmMaxTokens } },
+        ...(claude ? [] : [{ name: t("deck.settings.thinkingTest.name"), desc: t("deck.settings.thinkingTest.desc"),
+          render: (setting: Setting) => this.renderThinkingTest(setting) }]),
+      ] },
     ];
+  }
+
+  getSettingDefinitions(): SettingDefinitionItem[] {
+    return settingsOverviewDefinitions({ help: { repo: "slide-deck" }, areas: this.areas(), lang: this.lang });
   }
 
   /** The connection draws source, endpoint list and the "Request" section. It empties its container on
@@ -209,7 +229,7 @@ export class SlideDeckSettingTab extends PluginSettingTab {
   }
 
   /** Haengt den Oeffnen-Haken aus (Plugin `onunload`). */
-  dispose(): void { this.uninstallRefresh(); }
+  dispose(): void { this.uninstallOverview(); this.uninstallRefresh(); }
 
   /** Die Verbindung hat aufgeloest (Endpunkt oder Modell geaendert): die Zeile "Thinking test" haengt an der Familie und folgt ihr.
    *  Das Kit zeichnet im offenen Tab nur seinen eigenen Behaelter neu; ohne diesen Haken bliebe die Zeile bis zum naechsten Oeffnen stehen.
@@ -218,7 +238,7 @@ export class SlideDeckSettingTab extends PluginSettingTab {
     const claude = this.plugin.llm.source().family === "claude";
     if (claude === this.lastClaude) return;
     this.lastClaude = claude;
-    this.update();
+    refreshSettingsTab(this);
   }
 
   /** Read the current value for a bound control key. Called on every render. */
@@ -235,9 +255,7 @@ export class SlideDeckSettingTab extends PluginSettingTab {
       case "minFontPx": return s.minFontPx;
       case "imageScale": return s.imageScale;
       case "exportFolder": return s.exportFolder;
-      case "themesFolder": return s.themesFolder;
       case "hideThemesFolder": return s.hideThemesFolder;
-      case "customCss": return s.customCss;
       case "llmMaxTokens": return s.llmMaxTokens;
       default: return undefined;
     }
@@ -251,19 +269,9 @@ export class SlideDeckSettingTab extends PluginSettingTab {
       case "minFontPx": { const n = Number(value); if (Number.isFinite(n) && n > 0) s.minFontPx = n; break; }
       case "imageScale": { const n = Number(value); if (Number.isFinite(n) && n > 0) s.imageScale = n; break; }
       case "exportFolder": s.exportFolder = String(value).trim() || DEFAULT_SETTINGS.exportFolder; break;
-      case "customCss": s.customCss = String(value); break;
       case "llmMaxTokens": { const n = Number(value); if (Number.isFinite(n) && n > 0) s.llmMaxTokens = Math.floor(n); break; }
-      case "themesFolder":
-        s.themesFolder = String(value).trim() || DEFAULT_SETTINGS.themesFolder;
-        await this.plugin.saveSettings();
-        await this.plugin.refreshThemes();
-        this.plugin.applyFolderHide();
-        return;
-      case "hideThemesFolder":
-        s.hideThemesFolder = Boolean(value);
-        await this.plugin.saveSettings();
-        this.plugin.applyFolderHide();
-        return;
+      // `saveSettings` zieht das Ausblenden des Ordners nach.
+      case "hideThemesFolder": s.hideThemesFolder = Boolean(value); break;
       default: return;
     }
     await this.plugin.saveSettings();
@@ -287,10 +295,10 @@ export class SlideDeckSettingTab extends PluginSettingTab {
     setting.addDropdown((c) => { for (const e of themes) c.addOption(e.key, e.label ?? e.key); c.setValue(exportPick).onChange((v) => { exportPick = v; }); });
     setting.addButton((b) => b.setButtonText(t("settings.exportTheme.button")).onClick(async () => {
       const entry = this.plugin.themeStore.resolve(exportPick);
-      const path = await writeThemeCss(this.app, this.plugin.settings.themesFolder, entry.key, entry.themeCss);
+      const path = await writeThemeCss(this.app, this.plugin.themesFolder, entry.key, entry.themeCss);
       new Notice(t("notice.themeExported", path));
       await this.plugin.refreshThemes();
-      this.update(); // a new theme file may have appeared → re-render definitions (dropdown + chips)
+      refreshSettingsTab(this); // a new theme file may have appeared → re-render definitions (dropdown + chips)
     }));
   }
 
@@ -311,7 +319,7 @@ export class SlideDeckSettingTab extends PluginSettingTab {
         else this.plugin.settings.imageSuffixes[fn] = wert;
         void this.plugin.saveSettings();
         const hatEintrag = fn in this.plugin.settings.imageSuffixes;
-        if (hatteEintrag !== hatEintrag) this.update();
+        if (hatteEintrag !== hatEintrag) refreshSettingsTab(this);
       });
     });
     if (aktuell !== "") {
@@ -319,7 +327,7 @@ export class SlideDeckSettingTab extends PluginSettingTab {
         .onClick(() => {
           delete this.plugin.settings.imageSuffixes[fn];
           void this.plugin.saveSettings();
-          this.update();
+          refreshSettingsTab(this);
         }));
     }
   }

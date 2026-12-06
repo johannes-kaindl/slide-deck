@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.130.0, src/apps/slide-deck/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.135.0, src/apps/slide-deck/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // The plugin's actions at the Obsidian CLI (`slide-deck:<name>`), under the contract of the kit (`cli-actions`).
 // Each action translates parameters into the call the surface makes and the result into an answer; the work itself is in
 // `export.ts`, `frontmatter-writer.ts` and `theme-registry.ts`. The answers are English and do not go through the plugin's i18n.
@@ -6,7 +6,7 @@ import { getFrontMatterInfo, type App, type TFile } from "obsidian";
 import { type CliAction, type CliCall } from "../../../kit-obsidian/cli-actions";
 import { CliActionError, cliStateText, type CliOutcome } from "../../../kit/cli-contract";
 import { THEME_ALIASES, type ThemeEntry } from "../../../deck-core/pure/presets";
-import { buildThemedDeck, loadThemedDeck } from "./export";
+import { buildThemedDeck, guardCustomCss, loadThemedDeck } from "./export";
 import { setNoteTheme } from "./frontmatter-writer";
 import type { GenerationHandle } from "../core/generate-deck";
 import { readImageApi } from "./image/image-api";
@@ -17,6 +17,8 @@ import type { ThemeStore } from "./theme-registry";
 export interface CliHost {
   app: App;
   settings: SlideDeckSettings;
+  /** Der Themen-Ordner, der gilt: der gemeinsame Wert des Settings Assistant, sonst die eigene Einstellung. */
+  themesFolder: string;
   themeStore: ThemeStore;
   activeGeneration: GenerationHandle | null;
 }
@@ -31,9 +33,10 @@ export function cliState(host: CliHost): Record<string, unknown> {
     min_font_px: s.minFontPx,
     image_scale: s.imageScale,
     export_folder: cliStateText(s.exportFolder),
-    themes_folder: cliStateText(s.themesFolder),
+    themes_folder: cliStateText(host.themesFolder),
     hide_themes_folder: s.hideThemesFolder,
     custom_css_set: s.customCss.trim() !== "",
+    custom_css_left_out: guardCustomCss(s.customCss, "en").notice !== null,
     themes: themes.length,
     user_themes: themes.filter((e) => e.source === "user").length,
     llm_endpoints: s.llmEndpoints.length,
@@ -91,7 +94,9 @@ async function check(host: CliHost, call: CliCall): Promise<CliOutcome> {
   const theme = host.themeStore.resolve(deck.directives.theme).key;
   const themeSource = override !== undefined ? "parameter" : loaded.frontmatterTheme !== undefined ? "note" : "default";
   // The same build the preview and both exports use, with the same fit measurement; nothing is written.
-  const built = deck.slides.length === 0 ? null : await buildThemedDeck(activeDocument, loaded, registry, host.settings.customCss);
+  const built = deck.slides.length === 0 ? null : await buildThemedDeck(activeDocument, loaded, registry, host.settings.customCss, "en");
+  // The custom CSS goes through the guard of the kit like in every export: with a finding it is left out as a whole, and the check says so.
+  const customCssNotice = built !== null ? built.customCssNotice : guardCustomCss(host.settings.customCss, "en").notice;
   const warnings = (built?.warnings ?? []).map((w) => ({
     slide: w.slideIndex + 1,
     severity: w.severity,
@@ -103,11 +108,12 @@ async function check(host: CliHost, call: CliCall): Promise<CliOutcome> {
   for (const w of warnings) counts[w.severity]++;
   return {
     summary: `${active ? "The active note " : ""}${file.path}: ${plural(deck.slides.length, "slide")}, theme ${theme} (${themeSource}), ${plural(warnings.length, "warning")}.`,
-    details: warnings.map((w) => `slide ${w.slide} [${w.severity}] ${w.kind}: ${w.message}`),
+    details: [...(customCssNotice === null ? [] : [cliStateText(customCssNotice)]), ...warnings.map((w) => `slide ${w.slide} [${w.severity}] ${w.kind}: ${w.message}`)],
     effect: "none",
     data: {
       note: file.path, active_note: active, slide_count: deck.slides.length, theme, theme_source: themeSource,
       aspect: deck.directives.aspect, warning_counts: counts, warnings,
+      custom_css_left_out: customCssNotice !== null, custom_css_problem: customCssNotice === null ? null : cliStateText(customCssNotice),
     },
   };
 }

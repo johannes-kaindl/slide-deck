@@ -1,16 +1,21 @@
-// vendored from obsidian-kit@0.130.0, src/apps/slide-deck/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.135.0, src/apps/slide-deck/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { Notice, normalizePath, type App, type MarkdownPostProcessorContext, type Plugin } from "obsidian";
 import { errorMessage } from "../../../kit/error-message";
 import { initPluginLanguage } from "../../../kit-obsidian/plugin-language";
 import { openNote } from "../../../kit-obsidian/open-note";
 import { openSidebarView } from "../../../kit-obsidian/sidebar-view";
 import { watchFolder } from "../../../kit-obsidian/watch-folder";
+import { watchSharedSetting } from "../../../kit-obsidian/shared-settings";
+import { ThemeSourceStore } from "../../../kit-obsidian/theme-source-store";
+import { builtinThemeEntries } from "../../../deck-core/pure/deck-css";
+import { THEME_ALIASES } from "../../../deck-core/pure/presets";
+import { VENDOR_CSS } from "../core/vendor-css";
 import { exportPdf, exportImages } from "./export";
 import { cliState, slideDeckCliActions } from "./cli";
 import { registerCliActions } from "../../../kit-obsidian/cli-actions";
 import { SlideDeckHubView, VIEW_TYPE_HUB } from "./hub-view";
 import { t } from "../strings";
-import { SlideDeckSettings, SlideDeckSettingTab, migrateLegacyThemeKeys, loadSettingsWithReport } from "./settings";
+import { DEFAULT_SETTINGS, SlideDeckSettings, SlideDeckSettingTab, migrateLegacyThemeKeys, loadSettingsWithReport } from "./settings";
 import { ThemeStore } from "./theme-registry";
 import { createNote } from "../../../kit-obsidian/create-note";
 import { installFolderHide, type FolderHideHandle } from "../../../kit-obsidian/folder-hide";
@@ -37,6 +42,8 @@ export interface DeckGenInput {
 export class SlideDeckApp {
   public settings!: SlideDeckSettings;
   public themeStore!: ThemeStore;
+  /** Die Theme-Quelle des Kits, nur fuer die Zeilen „Themen-Ordner“ und „Eigenes CSS“ der Einstellungen (und den gemeinsamen Ordner); die Themes des Decks haelt weiter `themeStore` (deck-core). */
+  public themeSource!: ThemeSourceStore;
   private folderHide: FolderHideHandle | null = null;
   public activeGeneration: GenerationHandle | null = null;
   /** Die ganze LLM-Anbindung: Endpunkt-Quelle, Modellliste, Anfrage-Parameter, Client, Settings-Abschnitte. */
@@ -46,6 +53,12 @@ export class SlideDeckApp {
   constructor(public readonly plugin: Plugin) {}
 
   get app(): App { return this.plugin.app; }
+
+  /** Der Themen-Ordner, der gilt: der gemeinsame Wert des Settings Assistant, sonst die eigene Einstellung (die Vorgabe `Slide-Deck-Themes` bleibt, wer nie gespeichert hat, behaelt seinen Ordner). */
+  get themesFolder(): string {
+    const info = this.themeSource.folderInfo();
+    return info.shared ? info.value : this.settings.themesFolder;
+  }
 
   registerMarkdownCodeBlockProcessor(...args: Parameters<Plugin["registerMarkdownCodeBlockProcessor"]>): ReturnType<Plugin["registerMarkdownCodeBlockProcessor"]> {
     return this.plugin.registerMarkdownCodeBlockProcessor(...args);
@@ -69,7 +82,13 @@ export class SlideDeckApp {
       onResolved: () => this.settingTab?.onSourceResolved(),
     }));
 
-    this.themeStore = new ThemeStore(this.app, () => this.settings.themesFolder);
+    this.themeSource = new ThemeSourceStore({
+      app: this.app,
+      builtins: builtinThemeEntries(VENDOR_CSS).map((e) => ({ key: e.key, label: e.label ?? e.key })),
+      defaultKey: DEFAULT_SETTINGS.defaultTheme, aliases: THEME_ALIASES, labelPrefix: "sd",
+      folder: () => this.settings.themesFolder, customCss: () => this.settings.customCss,
+    });
+    this.themeStore = new ThemeStore(this.app, () => this.themesFolder);
     await this.themeStore.refresh();
     // After layout-ready, not here: the hide targets the file explorer and adopts into
     // `rootSplit.doc`, neither of which is guaranteed to exist this early in onload.
@@ -109,11 +128,17 @@ export class SlideDeckApp {
     registerCliActions(this.plugin, slideDeckCliActions(this), { state: () => cliState(this) });
 
     // Refresh the registry when a .css under the themes folder is added/removed/renamed (only direct files count, as `themeStore` lists them).
-    watchFolder(this.app, this.plugin, { folder: () => this.settings.themesFolder, extensions: ["css"], recursive: false, events: ["create", "delete", "rename"] },
+    watchFolder(this.app, this.plugin, { folder: () => this.themesFolder, extensions: ["css"], recursive: false, events: ["create", "delete", "rename"] },
       () => { void this.refreshThemes(); });
+    // The shared themes folder (Settings Assistant) can change while Obsidian runs: scan and hide the new one.
+    watchSharedSetting(this.app, this.plugin, "themesFolder", () => { void this.refreshThemes(); this.applyFolderHide(); });
   }
 
-  async saveSettings(): Promise<void> { await this.plugin.saveData(this.settings); }
+  /** Speichert und zieht das Ausblenden des Themen-Ordners nach (Ordner oder Schalter koennen sich geaendert haben); vor `onLayoutReady` gibt es noch keinen Griff, dort richtet `applyFolderHide` ihn ein. */
+  async saveSettings(): Promise<void> {
+    await this.plugin.saveData(this.settings);
+    this.folderHide?.update(this.themesFolder, this.settings.hideThemesFolder);
+  }
 
   /** PDF-Export der aktiven Notiz; `mobile` nur fuer den GUI-Smoke (siehe `exportPdf`). */
   exportPdf(opts: { mobile?: boolean } = {}): Promise<void> {
@@ -218,7 +243,8 @@ export class SlideDeckApp {
    *  The kit handle owns the sheet and swallows errors into `onError` — the hide is cosmetic
    *  and must never break plugin load. */
   applyFolderHide(): void {
-    const { themesFolder, hideThemesFolder } = this.settings;
+    const themesFolder = this.themesFolder;
+    const { hideThemesFolder } = this.settings;
     if (this.folderHide) {
       this.folderHide.update(themesFolder, hideThemesFolder);
       return;

@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.130.0"
+      "ref": "0.135.0"
     },
     "code-kit": {
-      "ref": "0.108.0"
+      "ref": "0.115.0"
     }
   },
   "targets": [
@@ -256,7 +256,10 @@
         "filename-sanitizer-source",
         "folder-hide",
         "override-guard",
-        "link-target"
+        "link-target",
+        "output-target",
+        "shared-settings",
+        "vault-path"
       ],
       "rewrite": [
         [
@@ -309,7 +312,16 @@
         "is-record",
         "debounce",
         "cli-contract",
-        "theme-registry"
+        "theme-registry",
+        "text-clip",
+        "theme-css-check",
+        "css-color",
+        "filename-template",
+        "num",
+        "print-profile",
+        "settings_schema",
+        "theme-roles",
+        "theme-vars"
       ]
     },
     {
@@ -380,7 +392,15 @@
         "watch-folder",
         "raster-canvas",
         "cli-actions",
-        "theme-scan"
+        "theme-scan",
+        "obsidian-themes",
+        "setting-status",
+        "settings-overview",
+        "shared-settings",
+        "theme-export",
+        "theme-probe",
+        "theme-settings",
+        "theme-source-store"
       ],
       "rewrite": [
         [

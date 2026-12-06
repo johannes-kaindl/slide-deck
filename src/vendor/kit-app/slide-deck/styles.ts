@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.130.0, src/apps/slide-deck/styles.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.135.0, src/apps/slide-deck/styles.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Der Stil der App (Welle 42, aus slide-deck `styles.css`; nur die Backticks in den Kommentaren sind entfallen, `tests/kit-css-literal.test.ts`): eigene Regeln (Präfix sd-) und die Kopien der Kit-Konstanten. Das Kit injiziert kein CSS:
 // `styles.css` im Plugin ist die Kopie dieser Konstante. Reines Literal; nicht über den Index exportiert (sonst läge es doppelt in main.js).
 export const SLIDE_DECK_CSS = `/* Preview chrome — minimal host styles for the Obsidian leaf view.
@@ -546,4 +546,16 @@ button.okit-hub-more.is-hidden { display: none; }
 .setting-group .okit-setting-body:not(.setting-item) > :first-child:not(.setting-item) > .setting-item:first-child { padding-top: 0; }
 .setting-group .okit-setting-body:not(.setting-item) > :first-child:not(.setting-item) > .setting-item:first-child::before { content: none; }
 .setting-group .okit-setting-body:not(.setting-item) > :last-child:not(.setting-item) > .setting-item:last-child { padding-bottom: 0; }
+
+/* Kit: settings-overview (SETTINGS_OVERVIEW_CSS, obsidian-kit 0.133.0) — die Warnzeile unter der Schwelle der Einstellungsseite. */
+.okit-overview-warning .okit-status { font-size: var(--font-ui-medium); color: var(--text-normal); }
+/* Kit: theme-settings (THEME_SETTINGS_CSS, obsidian-kit 0.133.0) — die Zeilen „Themen-Ordner“ und „Eigenes CSS“ mit ihren Warnzeilen; der Status-Indikator steht oben. */
+.okit-theme-setting, .okit-theme-css-setting { flex-wrap: wrap; }
+.okit-theme-setting > .setting-item-info { flex: 1 1 0; }
+.okit-theme-setting > .setting-item-control { flex: 0 1 auto; }
+.okit-theme-css-setting > .setting-item-control { flex: 1 1 100%; justify-content: flex-start; }
+.okit-theme-css-textarea { width: 100%; min-height: 8em; font-family: var(--font-monospace); }
+.okit-theme-warnings { flex: 1 1 100%; display: flex; flex-direction: column; gap: var(--size-4-1); margin-top: var(--size-4-1); }
+.okit-theme-warnings:empty { display: none; }
+.okit-theme-warning .okit-status-label { overflow-wrap: anywhere; }
 `;

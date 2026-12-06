@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.130.0, src/apps/slide-deck/obsidian/export.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.135.0, src/apps/slide-deck/obsidian/export.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { Notice, Platform, type App, type TFile } from "obsidian";
 import { domToCanvas } from "modern-screenshot";
 import { encodeCanvas } from "../../../kit-obsidian/raster-canvas";
@@ -8,7 +8,9 @@ import { createIsolatedDeckIframe, isolatedDeckHtml } from "../../../deck-core/d
 import { PRINT_CSS } from "../../../deck-core/dom/chrome-css";
 import { isDesktopPrintAvailable, printHtmlToPdf, PrintToPdfError } from "../../../kit-obsidian/print-to-pdf";
 import { geometryFor } from "../../../deck-core/pure/geometry";
-import { t } from "../strings";
+import { getLang, t } from "../strings";
+import { checkThemeCss } from "../../../kit/theme-css-check";
+import { EXPORT_THEME_STRINGS_DE, EXPORT_THEME_STRINGS_EN, exportThemeProblemText } from "../../../kit-obsidian/theme-export";
 import type { DeckDirectives, SlideDeck } from "../../../deck-core/pure/slide-model";
 import type { ThemeRegistry } from "../../../deck-core/pure/presets";
 import { ensureDir } from "../../../kit/ensure-dir";
@@ -40,9 +42,21 @@ export async function loadThemedDeck(app: App, file: TFile | null, defaults: Par
   return loaded ? { ...loaded, deck: withTheme(loaded.deck, themeOverride) } : null;
 }
 
-/** Folien, CSS und Warnungen eines geladenen Decks, mit Obsidians Schriften vor dem eigenen CSS. */
-export function buildThemedDeck(doc: Document, loaded: Pick<LoadedDeck, "deck" | "resolveEmbed">, registry: ThemeRegistry, customCss: string): ReturnType<typeof buildIsolatedDeck> {
-  return buildIsolatedDeck(doc, loaded.deck, loaded.resolveEmbed, registry, withHostFonts(doc, customCss));
+/** Das eigene CSS nach der Wache des Kits (`checkThemeCss`, dieselbe wie bei epub-exporter und letterhead): Findet sie etwas, das nachladen oder sich verstecken wuerde (`@import`, ein fremdes
+ *  `url(`, eine Zeichenketten-URL, ein verdeckender Escape, zu tiefe Schachtelung), fehlt das CSS als Ganzes (`css: ""`, es wird nicht umgeschrieben: ein Umschreiber ueber fremdes CSS ist nicht dicht)
+ *  und `notice` nennt Zeile und Ziel in den Worten des Kits. Die Einstellung bleibt, wie getippt. Eine Exportdatei soll beim Oeffnen nichts nachladen; die Vorschau zeigt dasselbe wie der Export. */
+export function guardCustomCss(customCss: string, lang: "en" | "de"): { css: string; notice: string | null } {
+  const findings = checkThemeCss(customCss);
+  if (findings.length === 0) return { css: customCss, notice: null };
+  return { css: "", notice: exportThemeProblemText(lang === "de" ? EXPORT_THEME_STRINGS_DE : EXPORT_THEME_STRINGS_EN, { kind: "custom-css", findings }) };
+}
+
+/** Folien, CSS und Warnungen eines geladenen Decks, mit Obsidians Schriften vor dem eigenen CSS. Das eigene CSS geht durch {@link guardCustomCss}: `customCssNotice` ist die Meldung, wenn es fehlt.
+ *  Alle Wege (Vorschau, PNG, PDF, CLI-Pruefung) bauen hier, deshalb steht die Wache hier und nirgends sonst. */
+export async function buildThemedDeck(doc: Document, loaded: Pick<LoadedDeck, "deck" | "resolveEmbed">, registry: ThemeRegistry, customCss: string, lang: "en" | "de" = getLang() === "de" ? "de" : "en"): Promise<Awaited<ReturnType<typeof buildIsolatedDeck>> & { customCssNotice: string | null }> {
+  const guarded = guardCustomCss(customCss, lang);
+  const built = await buildIsolatedDeck(doc, loaded.deck, loaded.resolveEmbed, registry, withHostFonts(doc, guarded.css));
+  return { ...built, customCssNotice: guarded.notice };
 }
 
 /** Content-Security-Policy der losen Datei des mobilen PDF-Exports. Die Datei liegt im Vault und
@@ -112,7 +126,8 @@ export async function exportPdf(app: App, doc: Document, win: Window, file: TFil
   if (!loaded || loaded.deck.slides.length === 0) { new Notice(t("notice.noActiveNote")); return; }
   const geo = geometryFor(loaded.deck.directives.aspect);
   new Notice(t("notice.exporting"));
-  const { slidesHtml, css } = await buildThemedDeck(doc, loaded, registry, customCss);
+  const { slidesHtml, css, customCssNotice } = await buildThemedDeck(doc, loaded, registry, customCss);
+  if (customCssNotice !== null) new Notice(customCssNotice);
   if (mobile) { await exportDeckHtmlAndOpen(app, file, slidesHtml, css, geo, exportFolder); return; }
   // Desktop: das Kit-Druckmodul schreibt das PDF ohne Dialog in den Exportordner. `@page { size: <Canvas>px }` aus PRINT_CSS bestimmt die
   // Seite (das Modul druckt mit `preferCSSPageSize`), die Policy-Datei ist dieselbe wie im mobilen Weg. Scheitert der Druck, bleibt der alte Weg.
@@ -139,7 +154,8 @@ export async function exportImages(app: App, doc: Document, win: Window, file: T
   if (!loaded || loaded.deck.slides.length === 0) { new Notice(t("notice.noActiveNote")); return; }
   const geo = geometryFor(loaded.deck.directives.aspect);
   new Notice(t("notice.exporting"));
-  const { slidesHtml, css } = await buildThemedDeck(doc, loaded, registry, customCss);
+  const { slidesHtml, css, customCssNotice } = await buildThemedDeck(doc, loaded, registry, customCss);
+  if (customCssNotice !== null) new Notice(customCssNotice);
   const adapter = app.vault.adapter;
   const base = file?.basename ?? "deck";
   const root = exportFolder.replace(/\/+$/, "") || "Slide-Deck-Export";
