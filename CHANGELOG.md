@@ -4,6 +4,8 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 ## [Unreleased]
 
+## [0.29.0] — 2026-12-08
+
 ### Changed
 
 - **Settings page:** the settings open as one overview with the sections Slide deck, Image functions, Storage, Appearance and Connection, each with a short value, instead of one long list. The folder row for hiding the themes folder in the file explorer is the shared one used by the other plugins, and your own CSS is now a shared theme row; your stored values are kept.
