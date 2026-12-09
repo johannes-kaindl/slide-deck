@@ -4,6 +4,8 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 ## [Unreleased]
 
+## [0.29.1] — 2026-12-09
+
 ### Fixed
 
 - **Exported slides can no longer smuggle a web address past the export check with a form field.** A slide with a `<form>` whose field is named like a DOM property (for example `<input name="localName">` or `name="attributes"`) hid that property from the check that removes remote addresses and links from the exported page, so a remote image or link inside could stay. The check now reads the properties directly from the element, past such fields, and removes what it finds.
