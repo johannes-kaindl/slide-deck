@@ -4,6 +4,8 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 ## [Unreleased]
 
+## [0.30.0] — 2026-12-10
+
 ### Changed
 
 - **Mobile PDF export** goes through the share sheet (or opens in the default app where there is none) instead of writing the HTML file into your visible export folder; the file is kept in the hidden folder `.slide-deck-export`.
