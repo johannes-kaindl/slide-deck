@@ -40,7 +40,7 @@ Each entry starts with what you see — the wording is the plugin's own English 
 
 **Cause:** an export needs an active note. Beyond that the reason names what went wrong, for example the export folder could not be written.
 
-**Fix:** open the note first; check the **Image export folder** setting and that the vault can write there.
+**Fix:** open the note first; check the **Export folder** setting and that the vault can write there.
 
 ## PDF: nothing is saved
 

@@ -265,7 +265,7 @@ const CX1_NAME = "CX1 Kontextgrenze bei Claude: die Grenze kommt aus /v1/models 
 const TR1_NAME = "TR1 Der Einstellungs-Tab baut bei jedem Oeffnen neu auf (der Haken von installTabRefreshOnOpen bleibt nach hide() stehen): je Oeffnen mindestens ein Aufbau";
 const DT1_NAME = "DT1 Denk-Test: bei einem Claude-Endpunkt steht die Zeile nicht im Tab, auch nicht nach einem Wechsel im geoeffneten Tab (Gegenprobe: ohne Manager steht sie da)";
 
-/** PD1 — der mobile PDF-Export (lose HTML-Datei im Vault). Name hier, weil ihn die Soll-Liste und der Punkt teilen. */
+/** PD1 — der mobile PDF-Export (lose HTML-Datei im versteckten Ordner `.slide-deck-export`). Name hier, weil ihn die Soll-Liste und der Punkt teilen. */
 const PD1_NAME = "PD1 Mobiler PDF-Export: die lose Datei fuehrt kein Skript aus (Gegenprobe: ohne Policy laufen alle vier Muster), Bild, Formel und Diagramm bleiben";
 const PD1_NOTE = "smoke-pd1.md";
 /** PD2 — der Desktop-PDF-Export ueber das Kit-Druckmodul (`printHtmlToPdf`, `<webview>`): Datei ohne Dialog, eine Seite je Folie, Seitengroesse = Canvas. */
@@ -1786,10 +1786,12 @@ const exportSektion: Section = {
     erzeugtePfade.push(PD1_NOTE);
     if (!(await openExisting(cdp, PD1_NOTE, "source"))) throw new Error(`Notiz fehlt im Vault: ${PD1_NOTE}`);
     await setPluginSetting(cdp, PLUGIN_ID, "customCss", "");
-    const pdDatei = `${zielOrdner}/${PD1_NOTE.replace(/\.md$/, "")}.html`;
+    // Die Datei geht ueber `shareExport` in den versteckten Ordner; im sichtbaren Export-Ordner darf keine HTML-Datei entstehen.
+    const pdDatei = `.slide-deck-export/${PD1_NOTE.replace(/\.md$/, "")}.html`;
+    const pdSichtbar = `${zielOrdner}/${PD1_NOTE.replace(/\.md$/, "")}.html`;
     await cdp.evaluate(`
       const adapter = app.vault.adapter;
-      if (await adapter.exists(${JSON.stringify(pdDatei)})) await adapter.remove(${JSON.stringify(pdDatei)});
+      for (const p of [${JSON.stringify(pdDatei)}, ${JSON.stringify(pdSichtbar)}]) if (await adapter.exists(p)) await adapter.remove(p);
       globalThis.__pdGeoeffnet = [];
       app.openWithDefaultApp = async (p) => { globalThis.__pdGeoeffnet.push(p); };
       return true;
@@ -1805,6 +1807,7 @@ const exportSektion: Section = {
         if (!(await adapter.exists(${JSON.stringify(pdDatei)}))) return null;
         const html = await adapter.read(${JSON.stringify(pdDatei)});
         if (html.length < 2000) return null;
+        if (await adapter.exists(${JSON.stringify(pdSichtbar)})) throw new Error("HTML-Datei liegt im sichtbaren Export-Ordner");
         const vorkommen = {
           script: /<script/i.test(html), onerror: /onerror=/i.test(html),
           link: /href="javascript:/i.test(html), iframe: /<iframe/i.test(html),
