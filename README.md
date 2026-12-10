@@ -26,7 +26,7 @@ Turn a Markdown note into a slide deck and export it to PDF or a PNG image serie
 - **Live preview pane** — renders the current note as a slide deck in a side panel, scaled to pane width, with a click-to-source link on overflow warnings.
 - **Fit-or-warn readability** — each slide auto-scales content down to a configurable legibility floor (`minFontPx`); slides that would need smaller text are flagged as overflowing instead of becoming unreadable.
 - **Custom CSS** — an optional CSS snippet in Settings is appended to the deck styles in both preview and exports, for branding or tweaks.
-- **PDF export** — renders all slides at their native resolution; on desktop, writes the PDF file straight into the export folder, no print dialog; on mobile (iOS/iPadOS), writes a self-contained HTML file and opens it via the OS so you can print or share to PDF from there.
+- **PDF export** — renders all slides at their native resolution; on desktop, writes the PDF file straight into the export folder, no print dialog; on mobile (iOS/iPadOS), hands a self-contained HTML file to the share sheet so you can print or share to PDF from there.
 - **PNG image-series export** — captures each slide via `modern-screenshot` and writes numbered PNGs into a configurable export folder (Settings, default `Slide-Deck-Export/`); typographically accurate inter-word spacing.
 - **Mobile support** — runs on iOS/iPadOS (Obsidian Mobile); all desktop-only APIs are platform-guarded.
 - **KaTeX math** — inline and display math (`$…$` / `$$…$$`) rendered by KaTeX.
@@ -72,7 +72,7 @@ Turn a Markdown note into a slide deck and export it to PDF or a PNG image serie
 - **Obsidian ≥ 1.15.1** (`minAppVersion`). API keys live in Obsidian's secret storage.
 - **Desktop + Mobile** (`isDesktopOnly: false`) — runs on desktop (Windows, macOS, Linux) and on mobile (iOS/iPadOS); desktop-only APIs are platform-guarded.
 - **Desktop PDF export** writes `<export-folder>/<note-name>.pdf` directly, one page per slide at the slide size, without the system print dialog. If saving fails, the system print dialog opens instead (choose "Save as PDF").
-- **Mobile PDF export** writes a self-contained HTML file into the export folder and opens it with the OS default app; from there you can print or share to PDF. The file name is `<export-folder>/<note-name>.html`.
+- **Mobile PDF export** hands a self-contained HTML file (`<note-name>.html`) to the share sheet, or opens it with the OS default app where no share sheet is available; from there you can print or share to PDF. The file is kept in the hidden folder `.slide-deck-export/`, not in your export folder.
 - PNG export writes files into a **configurable export folder** (Settings → Slide Deck → Export folder, default `Slide-Deck-Export/`). PDF export on desktop writes into the same folder (`<note-name>.pdf`).
 
 ## Install
@@ -126,7 +126,7 @@ paginate: true
 # Second slide
 ```
 
-4. Export with **Export presentation to PDF** or **Export presentation to image series**. On desktop the PDF is saved into your export folder (no dialog); on mobile a self-contained HTML file is written to your export folder and handed to the OS, where you print or share it as PDF.
+4. Export with **Export presentation to PDF** or **Export presentation to image series**. On desktop the PDF is saved into your export folder (no dialog); on mobile a self-contained HTML file is handed to the share sheet, where you print or share it as PDF.
 
 Per-slide layout is chosen with a layout directive — an HTML comment on its own line:
 
@@ -209,7 +209,7 @@ $ obsidian slide-deck:set-theme path=decks/Garden.md theme=sumi format=json
 | Minimum body font size (px) | `minFontPx` | `24` | Legibility floor — slides that would need smaller text are flagged as overflowing |
 | Image export scale | `imageScale` | `2` | Pixel multiplier for PNG export (`2` = 2×, crisp on HiDPI screens) |
 | Custom CSS | `customCss` | *(empty)* | CSS appended to the deck styles in preview and exports, for branding or tweaks |
-| Image export folder | `exportFolder` | `Slide-Deck-Export` | Vault folder for the PNG image-series export |
+| Export folder | `exportFolder` | `Slide-Deck-Export` | Vault folder for PDF and image exports; images go into a subfolder named after the note |
 | Themes folder | `themesFolder` | `Slide-Deck-Themes` | Vault folder scanned for user `.css` themes |
 | Hide themes folder in file explorer | `hideThemesFolder` | `true` | Hide the themes folder in Obsidian's file explorer |
 | Image functions | `imageSuffixes` | *(built-in defaults)* | One editable prompt suffix per image function (blank restores the default) |
@@ -271,7 +271,7 @@ Note: the `---` in the YAML frontmatter block is the standard YAML delimiter and
 2. **Fixed canvas** — each slide is rendered onto a fixed canvas: 1280×720 px (16:9) or 960×720 px (4:3). The canvas size does not change with window size.
 3. **Theme isolation** — slides render inside a sandboxed iframe with the chosen theme's styles injected directly. The active Obsidian theme does not reach inside the iframe, so the deck looks identical in preview, PDF, and PNG regardless of vault theme.
 4. **Fit-or-warn** — each slide's content is measured in the DOM. If it exceeds the canvas, the content is scaled down uniformly. Scaling stops at `minFontPx` (the legibility floor). If the content would still overflow at that scale, the slide is flagged with a warning in the preview pane rather than scaled further.
-5. **Export** — the same theme-isolated iframe artifact feeds all export paths: the print pipeline (PDF) and per-slide `modern-screenshot` (`domToCanvas`) capture (PNG). On desktop, PDF is rendered by the kit's print module (a hidden `<webview>`, `@page` sized to the slide) and saved as a file, with the system print dialog as fallback; on mobile, a self-contained HTML file is written to the vault and handed to the OS via `openWithDefaultApp`.
+5. **Export** — the same theme-isolated iframe artifact feeds all export paths: the print pipeline (PDF) and per-slide `modern-screenshot` (`domToCanvas`) capture (PNG). On desktop, PDF is rendered by the kit's print module (a hidden `<webview>`, `@page` sized to the slide) and saved as a file, with the system print dialog as fallback; on mobile, a self-contained HTML file is written to a hidden vault folder and handed to the share sheet, with `openWithDefaultApp` as fallback.
 
 ## Network use (local AI)
 

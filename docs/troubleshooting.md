@@ -44,11 +44,11 @@ Each entry starts with what you see — the wording is the plugin's own English 
 
 ## PDF: nothing is saved
 
-> Print failed. Opened {file} — use your browser's Print → Save as PDF (or Share).
+> Saving the PDF failed ({reason}); opening the print dialog instead. Print failed. The export could not be shared.
 
-**Cause:** on desktop the PDF export opens the **system print dialog** — the plugin does not write a PDF file itself. If the dialog is dismissed or the system refuses, "Print failed." appears. On mobile the export writes a self-contained HTML file and opens it with the default app (the second message).
+**Cause:** on desktop the PDF is written into your export folder without a dialog. If that fails, the system print dialog opens instead, and "Print failed." appears if the dialog is dismissed or the system refuses. On mobile the export hands a self-contained HTML file to the share sheet ("The export could not be shared." if writing or sharing it fails).
 
-**Fix:** in the dialog, choose "Save as PDF" as the printer and pick a location. On mobile print or share the opened file to PDF. For files without a dialog use **Export presentation to image series**.
+**Fix:** check that the vault can write to the **Export folder**; in the print dialog, choose "Save as PDF". On mobile print or share the file to PDF from the share sheet. For files without a PDF step use **Export presentation to image series**.
 
 ## The theme is not applied
 

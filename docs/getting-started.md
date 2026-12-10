@@ -54,7 +54,7 @@ In the preview toolbar, open the **Theme** dropdown and pick another one, for ex
 ## 5. Export
 
 - **Images:** press **Images** in the toolbar, or run **Export presentation to image series**. A notice says "Exported N slides", and one PNG per slide lands in `Slide-Deck-Export/<note name>/` (folder configurable under **Settings → Slide Deck**).
-- **PDF:** press **PDF**, or run **Export presentation to PDF**. On desktop this opens the system print dialog — choose "Save as PDF" as the printer. On mobile a self-contained HTML file is written to the export folder and opened with your default app; print or share it to PDF from there.
+- **PDF:** press **PDF**, or run **Export presentation to PDF**. On desktop the PDF is saved into the export folder without a dialog; if saving fails, the system print dialog opens instead — choose "Save as PDF". On mobile a self-contained HTML file is handed to the share sheet; print or share it to PDF from there.
 
 ## 6. Optional: let a local model draft the deck
 

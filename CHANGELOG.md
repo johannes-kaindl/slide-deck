@@ -4,6 +4,16 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 ## [Unreleased]
 
+### Changed
+
+- **Mobile PDF export** goes through the share sheet (or opens in the default app where there is none) instead of writing the HTML file into your visible export folder; the file is kept in the hidden folder `.slide-deck-export`.
+- The setting "Image export folder" is renamed to **Export folder**, since it takes the PDF as well. Your stored value is kept.
+
+### Fixed
+
+- **The desktop PDF is set in Inter like the preview.** Before, it fell back to the system font.
+- **Theme files that load external resources are now left out.** A CSS file in your themes folder with an `@import` or a `url()` that points outside the slides is applied without its CSS, and the preview, the export and `slide-deck:check` say which file and line caused it.
+
 ## [0.29.1] — 2026-12-09
 
 ### Fixed

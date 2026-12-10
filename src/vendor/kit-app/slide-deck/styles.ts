@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.136.0, src/apps/slide-deck/styles.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.144.0, src/apps/slide-deck/styles.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Der Stil der App (Welle 42, aus slide-deck `styles.css`; nur die Backticks in den Kommentaren sind entfallen, `tests/kit-css-literal.test.ts`): eigene Regeln (Präfix sd-) und die Kopien der Kit-Konstanten. Das Kit injiziert kein CSS:
 // `styles.css` im Plugin ist die Kopie dieser Konstante. Reines Literal; nicht über den Index exportiert (sonst läge es doppelt in main.js).
 export const SLIDE_DECK_CSS = `/* Preview chrome — minimal host styles for the Obsidian leaf view.
@@ -319,8 +319,8 @@ button.okit-hub-more.is-hidden { display: none; }
   min-width: 8em;
 }
 .okit-ep-row > .setting-item-control input[type="password"] {
-  flex-basis: 6em;
-  min-width: 5em;
+  flex-basis: 10em;
+  min-width: 10em;
 }
 /* Modell-Platz, Aktionsknöpfe (nach oben, Papierkorb) und Hinweis-Icons sitzen in einem Block
    (okit-ep-tail, darin okit-ep-actions): die Felder dürfen umbrechen, der Block bleibt zusammen
@@ -328,8 +328,9 @@ button.okit-hub-more.is-hidden { display: none; }
    Adresse und Modell-ID sind die Hauptinformation der Zeile: eine abgeschnittene Adresse oder ID
    liest sich wie ein anderer Port oder ein anderes Modell. Deshalb behält die Adresse 12em und
    der Modell-Platz mindestens 12em (Basis 14em, reicht für eine typische ID wie
-   qwen/qwen3.8-27b); zuerst gibt das Schlüsselfeld nach (Basis 6em, leer zeigt es nur einen
-   Platzhalter). Eine längere ID endet mit einer Ellipse, die Auswahlliste zeigt sie voll. */
+   qwen/qwen3.8-27b); das Schlüsselfeld bekommt mindestens 10em (rund 130 px bei 13 px Schrift): sein
+   Platzhalter „API key (optional)" misst 107 px und lief bei 5em bis 6em abgeschnitten aus dem Feld
+   (gemessen Welle 36 und 42); wird die Zeile zu schmal, bricht eher das Feld um, als dass es zuschneidet. Eine längere ID endet mit einer Ellipse, die Auswahlliste zeigt sie voll. */
 .okit-ep-row > .setting-item-control > .okit-ep-tail {
   display: flex;
   align-items: center;
@@ -421,6 +422,8 @@ button.okit-hub-more.is-hidden { display: none; }
 .okit-stream--host-scroll .okit-stream-body { flex: 0 0 auto; min-height: auto; overflow-y: visible; }
 .okit-stream-block > :first-child { margin-top: 0; }
 .okit-stream-block > :last-child { margin-bottom: 0; }
+/* Abstand zwischen zwei Absatzblöcken (Aufgabe aus kuro-gamification, Welle 26: ohne ihn klebten die Absätze einer Antwort aneinander, weil jedem Block der erste und letzte Rand genommen wird). */
+.okit-stream-block + .okit-stream-block { margin-top: var(--size-4-3); }
 /* Ein gekappter Link (der Wächter hat das href entfernt, Klasse und Pfeil-Icon blieben) sieht nicht mehr nach Link aus: Textfarbe, kein Unterstrich, kein Zeiger, kein Icon. Beide Selektoren
    tragen :not([href]), ein Link mit href ändert sich nicht (gemessen in Welle 28, Pilot link-schutz P13: berechnete Werte mit und ohne die Regel, ohne !important). */
 .okit-stream-body a:not([href]) { color: inherit; text-decoration: none; cursor: inherit; }

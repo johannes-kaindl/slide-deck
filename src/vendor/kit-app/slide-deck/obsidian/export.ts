@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.136.0, src/apps/slide-deck/obsidian/export.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.144.0, src/apps/slide-deck/obsidian/export.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { Notice, Platform, type App, type TFile } from "obsidian";
 import { domToCanvas } from "modern-screenshot";
 import { encodeCanvas } from "../../../kit-obsidian/raster-canvas";
@@ -10,6 +10,11 @@ import { isDesktopPrintAvailable, printHtmlToPdf, PrintToPdfError } from "../../
 import { geometryFor } from "../../../deck-core/pure/geometry";
 import { getLang, t } from "../strings";
 import { checkThemeCss } from "../../../kit/theme-css-check";
+import { readCssUrls } from "../../../kit/css-rules";
+import { bytesToBase64 } from "../../../kit/data-url";
+import { CSP_LOOSE_FILE } from "../../../kit/csp";
+import { shareExport, SHARE_EXPORT_STRINGS_DE, SHARE_EXPORT_STRINGS_EN } from "../../../kit-obsidian/share-export";
+import { themeFileNotice } from "./theme-registry";
 import { EXPORT_THEME_STRINGS_DE, EXPORT_THEME_STRINGS_EN, exportThemeProblemText } from "../../../kit-obsidian/theme-export";
 import type { DeckDirectives, SlideDeck } from "../../../deck-core/pure/slide-model";
 import type { ThemeRegistry } from "../../../deck-core/pure/presets";
@@ -23,11 +28,39 @@ export const HOST_FONT_FAMILIES: readonly string[] = ["Inter"];
 /** Das eigene CSS des Nutzers mit Obsidians `@font-face`-Regeln fuer `HOST_FONT_FAMILIES` davor, fuer Vorschau, Messung und Export.
  *  Ohne sie faellt der Inter-Stack im isolierten Deck auf `system-ui`, und modern-screenshot setzt `system-ui` im foreignObject-Bild
  *  breiter als die Vorschau (Obsidian 1.15.1: 590,8 gegen 666,5 px); mit ihnen rendern Vorschau, Fit-Messung und PNG dieselbe Inter.
- *  Im PDF (Druckmodul und mobile HTML-Datei) sperrt die Policy (`font-src data:`) die `app:`-URL, dort bleibt es beim Rueckfall auf die
- *  Systemschrift; sie laeuft schmaler als Inter, die Fit-Messung bleibt also auf der sicheren Seite. */
+ *  Die Policy der Exportdatei (`font-src data:`) sperrt die `app:`-URL: das Druckmodul am Desktop bekommt die Schrift deshalb eingebettet
+ *  ({@link embedAppFonts}). Die mobile HTML-Datei bleibt beim Rueckfall auf die Systemschrift; sie laeuft schmaler als Inter, die
+ *  Fit-Messung bleibt also auf der sicheren Seite. */
 export function withHostFonts(doc: StyleSheetSource, customCss: string): string {
   const { css } = collectFontFaces(doc, HOST_FONT_FAMILIES);
   return css === "" ? customCss : `${css}\n${customCss}`;
+}
+
+/** Ersetzt jedes `url("app://….woff2")` im CSS durch eine `data:`-URL mit den Bytes der Datei, damit die gedruckte Datei Obsidians Schrift
+ *  traegt, ohne die Policy zu oeffnen. Nur Schriftdateien unter `app:`; was sich nicht lesen laesst, bleibt stehen (dann die Systemschrift). */
+export async function embedAppFonts(css: string, load: (url: string) => Promise<Uint8Array> = loadBytes): Promise<string> {
+  const calls = readCssUrls(css).calls.filter((c) => c.closed && /^app:[^?#]*\.woff2(?:[?#].*)?$/i.test(c.value));
+  const loaded = new Map<string, string | null>();
+  for (const { value } of calls) {
+    if (loaded.has(value)) continue;
+    try { loaded.set(value, `data:font/woff2;base64,${bytesToBase64(await load(value))}`); } catch { loaded.set(value, null); }
+  }
+  let out = "";
+  let at = 0;
+  for (const call of calls) {
+    const data = loaded.get(call.value);
+    if (!data) continue;
+    out += `${css.slice(at, call.start)}url("${data}")`;
+    at = call.end;
+  }
+  return out + css.slice(at);
+}
+
+/** Liest eine `app:`-URL aus Obsidians eigenem Paket. `requestUrl` kennt das Schema nicht, deshalb `fetch` des Fensters; es verlaesst den Rechner nicht. */
+async function loadBytes(url: string): Promise<Uint8Array> {
+  const response = await window.fetch(url);
+  if (!response.ok) throw new Error(String(response.status));
+  return new Uint8Array(await response.arrayBuffer());
 }
 
 /** Apply an explicit theme override (the toolbar's ephemeral try-on) onto a loaded deck. */
@@ -53,39 +86,29 @@ export function guardCustomCss(customCss: string, lang: "en" | "de"): { css: str
 
 /** Folien, CSS und Warnungen eines geladenen Decks, mit Obsidians Schriften vor dem eigenen CSS. Das eigene CSS geht durch {@link guardCustomCss}: `customCssNotice` ist die Meldung, wenn es fehlt.
  *  Alle Wege (Vorschau, PNG, PDF, CLI-Pruefung) bauen hier, deshalb steht die Wache hier und nirgends sonst. */
-export async function buildThemedDeck(doc: Document, loaded: Pick<LoadedDeck, "deck" | "resolveEmbed">, registry: ThemeRegistry, customCss: string, lang: "en" | "de" = getLang() === "de" ? "de" : "en"): Promise<Awaited<ReturnType<typeof buildIsolatedDeck>> & { customCssNotice: string | null }> {
+export async function buildThemedDeck(doc: Document, loaded: Pick<LoadedDeck, "deck" | "resolveEmbed">, registry: ThemeRegistry, customCss: string, lang: "en" | "de" = getLang() === "de" ? "de" : "en"): Promise<Awaited<ReturnType<typeof buildIsolatedDeck>> & { customCssNotice: string | null; themeCssNotice: string | null }> {
   const guarded = guardCustomCss(customCss, lang);
   const built = await buildIsolatedDeck(doc, loaded.deck, loaded.resolveEmbed, registry, withHostFonts(doc, guarded.css));
-  return { ...built, customCssNotice: guarded.notice };
+  return { ...built, customCssNotice: guarded.notice, themeCssNotice: themeFileNotice(registry, loaded.deck.directives.theme, lang) };
 }
 
-/** Content-Security-Policy der losen Datei des mobilen PDF-Exports. Die Datei liegt im Vault und
- *  wird vom Betriebssystem geoeffnet, ohne den `sandbox`-Rahmen des Desktop-Pfads; Skripte aus der
- *  Notiz (`html: true` im Markdown-Weg, kein Sanitizer) liefen dort. `default-src 'none'` sperrt
- *  Skripte, Rahmen und Verbindungen; Stile, `data:`-Bilder und -Schriften bleiben (Deck-CSS, KaTeX,
- *  Mermaid-SVG). Fernbilder ueber https bleiben erlaubt: ein Bild fuehrt nichts aus, und die Vorschau
- *  laedt sie im eigenen Deck bewusst (Smoke V11). */
-export const MOBILE_EXPORT_CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src data: blob: https:; font-src data:; base-uri 'none'; form-action 'none'";
-
-/** Die lose Datei des mobilen PDF-Exports: der Assembler des Kerns, der die Policy
- *  (`MOBILE_EXPORT_CSP`) selbst hinter das charset-meta setzt. */
+/** Die Exportdatei (mobil und die Vorlage des Desktop-Drucks): der Assembler des Kerns, der die Policy der losen Datei
+ *  (`CSP_LOOSE_FILE` aus code-kit) selbst hinter das charset-meta setzt. Die Datei wird vom Betriebssystem geoeffnet, ohne den
+ *  `sandbox`-Rahmen des Desktop-Pfads, und Skripte aus der Notiz (`html: true` im Markdown-Weg, kein Sanitizer) liefen dort:
+ *  `default-src 'none'` sperrt Skripte, Rahmen und Verbindungen; Stile, `data:`-Bilder und -Schriften und https-Bilder bleiben. */
 export function mobileDeckHtml(opts: { css: string; bodyHtml: string; extraCss?: string }): string {
-  return isolatedDeckHtml({ ...opts, contentSecurityPolicy: MOBILE_EXPORT_CSP });
+  return isolatedDeckHtml({ ...opts, contentSecurityPolicy: CSP_LOOSE_FILE });
 }
 
-/** Mobile PDF path (letterhead pattern): window.print() is a no-op in the Obsidian
- *  mobile WebView, so write the self-contained deck HTML into the vault and hand it
- *  to the OS via openWithDefaultApp — the user prints/shares it to PDF from there. */
-async function exportDeckHtmlAndOpen(app: App, file: TFile | null, slidesHtml: string[], css: string, geo: { width: number; height: number }, exportFolder: string): Promise<void> {
-  const adapter = app.vault.adapter;
-  const base = file?.basename ?? "deck";
-  const root = exportFolder.replace(/\/+$/, "") || "Slide-Deck-Export";
-  await ensureDir(adapter, root);
-  const path = `${root}/${base}.html`;
-  await adapter.write(path, mobileDeckHtml({ css, bodyHtml: slidesHtml.join(""), extraCss: PRINT_CSS(geo.width, geo.height) }));
-  const open = (app as unknown as { openWithDefaultApp?: (p: string) => Promise<void> }).openWithDefaultApp;
-  if (typeof open === "function") { try { await open.call(app, path); } catch { /* fall through to the path notice */ } }
-  new Notice(t("notice.pdfOpened", path));
+/** Versteckter Ordner der mobilen Exportdatei; `shareExport` leert ihn vor jedem Lauf. */
+export const SHARE_DIR = ".slide-deck-export";
+
+/** Mobile PDF path: window.print() is a no-op in the Obsidian mobile WebView, so hand the self-contained deck HTML to the share sheet
+ *  (or the default app) from a hidden folder — the user prints/shares it to PDF from there. Nothing lands in the visible export folder. */
+async function shareDeckHtml(app: App, file: TFile | null, slidesHtml: string[], css: string, geo: { width: number; height: number }): Promise<void> {
+  const html = mobileDeckHtml({ css, bodyHtml: slidesHtml.join(""), extraCss: PRINT_CSS(geo.width, geo.height) });
+  const strings = getLang() === "de" ? SHARE_EXPORT_STRINGS_DE : SHARE_EXPORT_STRINGS_EN;
+  await shareExport(app, new TextEncoder().encode(html), { dir: SHARE_DIR, fileName: `${file?.basename ?? "deck"}.html`, mime: "text/html", strings: { ...strings, done: t("notice.printHint") } });
 }
 
 /** Rueckfall des Desktop-Exports: den isolierten iframe ueber den Druckdialog des Systems drucken.
@@ -126,14 +149,15 @@ export async function exportPdf(app: App, doc: Document, win: Window, file: TFil
   if (!loaded || loaded.deck.slides.length === 0) { new Notice(t("notice.noActiveNote")); return; }
   const geo = geometryFor(loaded.deck.directives.aspect);
   new Notice(t("notice.exporting"));
-  const { slidesHtml, css, customCssNotice } = await buildThemedDeck(doc, loaded, registry, customCss);
+  const { slidesHtml, css, customCssNotice, themeCssNotice } = await buildThemedDeck(doc, loaded, registry, customCss);
   if (customCssNotice !== null) new Notice(customCssNotice);
-  if (mobile) { await exportDeckHtmlAndOpen(app, file, slidesHtml, css, geo, exportFolder); return; }
+  if (themeCssNotice !== null) new Notice(themeCssNotice);
+  if (mobile) { await shareDeckHtml(app, file, slidesHtml, css, geo); return; }
   // Desktop: das Kit-Druckmodul schreibt das PDF ohne Dialog in den Exportordner. `@page { size: <Canvas>px }` aus PRINT_CSS bestimmt die
   // Seite (das Modul druckt mit `preferCSSPageSize`), die Policy-Datei ist dieselbe wie im mobilen Weg. Scheitert der Druck, bleibt der alte Weg.
   if (isDesktopPrintAvailable()) {
     try {
-      const html = mobileDeckHtml({ css, bodyHtml: slidesHtml.join(""), extraCss: PRINT_CSS(geo.width, geo.height) });
+      const html = mobileDeckHtml({ css: await embedAppFonts(css), bodyHtml: slidesHtml.join(""), extraCss: PRINT_CSS(geo.width, geo.height) });
       const bytes = await printer(doc, html, { pageSize: "A4", printBackground: true });
       const path = await writeExportFile(app, file, exportFolder, "pdf", bytes);
       new Notice(t("notice.pdfSaved", path));
@@ -147,15 +171,15 @@ export async function exportPdf(app: App, doc: Document, win: Window, file: TFil
  } catch (e) { new Notice(t("notice.exportFailed", String(e))); }
 }
 
-export async function exportImages(app: App, doc: Document, win: Window, file: TFile | null, registry: ThemeRegistry, defaults?: Partial<DeckDirectives>, scale = 2, customCss = "", exportFolder = "Slide-Deck-Export", themeOverride?: string): Promise<void> {
-  void win;
+export async function exportImages(app: App, doc: Document, file: TFile | null, registry: ThemeRegistry, defaults?: Partial<DeckDirectives>, scale = 2, customCss = "", exportFolder = "Slide-Deck-Export", themeOverride?: string): Promise<void> {
  try {
   const loaded = await loadThemedDeck(app, file, defaults, registry, themeOverride);
   if (!loaded || loaded.deck.slides.length === 0) { new Notice(t("notice.noActiveNote")); return; }
   const geo = geometryFor(loaded.deck.directives.aspect);
   new Notice(t("notice.exporting"));
-  const { slidesHtml, css, customCssNotice } = await buildThemedDeck(doc, loaded, registry, customCss);
+  const { slidesHtml, css, customCssNotice, themeCssNotice } = await buildThemedDeck(doc, loaded, registry, customCss);
   if (customCssNotice !== null) new Notice(customCssNotice);
+  if (themeCssNotice !== null) new Notice(themeCssNotice);
   const adapter = app.vault.adapter;
   const base = file?.basename ?? "deck";
   const root = exportFolder.replace(/\/+$/, "") || "Slide-Deck-Export";

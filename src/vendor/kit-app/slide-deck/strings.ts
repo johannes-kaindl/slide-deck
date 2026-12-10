@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.136.0, src/apps/slide-deck/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.144.0, src/apps/slide-deck/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Sprachwahl und Platzhalter kommen aus der code-kit-Engine (PROF-OBS-07); die Texte sind plugin-eigen.
 import { defineStrings, getLang, pickLang, setLang, t as kitT, type Lang } from "../../kit/i18n";
 export { getLang, pickLang, setLang, type Lang };
@@ -30,15 +30,16 @@ const EN: Dict = {
   "settings.minFont.desc": "Legibility floor; slides that need smaller text are flagged",
   "settings.imageScale.name": "Image export scale",
   "settings.imageScale.desc": "Pixel multiplier for PNG export (2 = crisp)",
-  "settings.exportFolder.name": "Image export folder",
-  "settings.exportFolder.desc": "Vault folder for PNG export; a subfolder named after the note is created inside it",
+  "settings.exportFolder.name": "Export folder",
+  "settings.exportFolder.desc": "Vault folder for PDF and image exports; images go into a subfolder named after the note",
   "preview.error": "Render error: {0}",
   "preview.hint": "Open a Markdown note, then click Refresh.",
   "notice.exportFailed": "Export failed: {0}",
   "notice.printFailed": "Print failed.",
   "notice.pdfSaved": "Saved {0}",
   "notice.printModuleFailed": "Saving the PDF failed ({0}); opening the print dialog instead.",
-  "notice.pdfOpened": "Opened {0} — use your browser's Print → Save as PDF (or Share).",
+  "notice.printHint": "Open the file and use Print → Save as PDF.",
+  "notice.themeCssLeftOut": "The CSS of the theme file “{0}” was left out. {1}",
   "toolbar.theme": "Theme",
   "toolbar.setTheme": "Set",
   "toolbar.export": "Export",
@@ -181,15 +182,16 @@ const DE: Dict = {
   "settings.minFont.desc": "Lesbarkeits-Boden; Folien mit kleinerem Text werden markiert",
   "settings.imageScale.name": "Bild-Export-Skalierung",
   "settings.imageScale.desc": "Pixel-Multiplikator für PNG-Export (2 = scharf)",
-  "settings.exportFolder.name": "Bild-Export-Ordner",
-  "settings.exportFolder.desc": "Vault-Ordner für den PNG-Export; darin wird ein Unterordner mit dem Notiznamen angelegt",
+  "settings.exportFolder.name": "Export-Ordner",
+  "settings.exportFolder.desc": "Vault-Ordner für PDF- und Bild-Export; Bilder liegen darin in einem Unterordner mit dem Notiznamen",
   "preview.error": "Render-Fehler: {0}",
   "preview.hint": "Öffne eine Markdown-Notiz und klicke auf Aktualisieren.",
   "notice.exportFailed": "Export fehlgeschlagen: {0}",
   "notice.printFailed": "Druck fehlgeschlagen.",
   "notice.pdfSaved": "{0} gespeichert",
   "notice.printModuleFailed": "PDF speichern fehlgeschlagen ({0}); öffne stattdessen den Druckdialog.",
-  "notice.pdfOpened": "{0} geöffnet — im Browser über Drucken → Als PDF sichern (oder Teilen).",
+  "notice.printHint": "Die Datei öffnen und über Drucken → Als PDF sichern.",
+  "notice.themeCssLeftOut": "Das CSS der Theme-Datei „{0}“ fehlt. {1}",
   "toolbar.theme": "Theme",
   "toolbar.setTheme": "Setzen",
   "toolbar.export": "Export",
@@ -312,3 +314,9 @@ export const SLIDE_DECK_STRINGS_DE: Dict = DE;
 // Läuft beim ersten Import dieses Moduls und damit vor jedem `t`; die Sprache setzt `SlideDeckApp.load` (Aufruf im `onload`).
 defineStrings(STRINGS);
 export function t(key: string, ...args: (string | number)[]): string { return kitT(key, ...args); }
+/** Wie `t`, aber in einer festen Sprache: CLI-Antworten bleiben englisch, unabhaengig von der Oberflaeche. */
+export function tIn(lang: Lang, key: string, ...args: (string | number)[]): string {
+  const before = getLang();
+  setLang(lang);
+  try { return kitT(key, ...args); } finally { setLang(before); }
+}

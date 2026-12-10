@@ -1,9 +1,9 @@
-// vendored from obsidian-kit@0.136.0, src/apps/slide-deck/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.144.0, src/apps/slide-deck/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // The plugin's actions at the Obsidian CLI (`slide-deck:<name>`), under the contract of the kit (`cli-actions`).
 // Each action translates parameters into the call the surface makes and the result into an answer; the work itself is in
 // `export.ts`, `frontmatter-writer.ts` and `theme-registry.ts`. The answers are English and do not go through the plugin's i18n.
 import { getFrontMatterInfo, type App, type TFile } from "obsidian";
-import { type CliAction, type CliCall } from "../../../kit-obsidian/cli-actions";
+import { cliMarkdownFile, cliTargetNote, type CliAction, type CliCall } from "../../../kit-obsidian/cli-actions";
 import { CliActionError, cliStateText, type CliOutcome } from "../../../kit/cli-contract";
 import { THEME_ALIASES, type ThemeEntry } from "../../../deck-core/pure/presets";
 import { buildThemedDeck, guardCustomCss, loadThemedDeck } from "./export";
@@ -49,11 +49,6 @@ export function cliState(host: CliHost): Record<string, unknown> {
 
 const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? "" : "s"}`;
 
-function markdownFile(file: TFile): TFile {
-  if (file.extension === "md") return file;
-  throw new CliActionError("usage", `${file.path} is not a Markdown note`, "Give a note (.md).");
-}
-
 /** The theme a caller named, by its key or by a legacy alias. The renderer would silently fall back to kami; the CLI does not. */
 function knownTheme(store: ThemeStore, key: string): ThemeEntry {
   const map = store.getMap();
@@ -76,7 +71,7 @@ function listThemes(host: CliHost): CliOutcome {
 
 /** The note the preview would show: the one named, or the active one. */
 function checkTarget(host: CliHost, call: CliCall): { file: TFile; active: boolean } {
-  if (call.target?.kind === "file") return { file: markdownFile(call.target.file), active: false };
+  if (call.target?.kind === "file") return { file: cliMarkdownFile(call.target.file), active: false };
   const file = host.app.workspace.getActiveFile();
   if (!file || file.extension !== "md") throw new CliActionError("refused", "no note is active", "Name one with path= or file=.");
   return { file, active: true };
@@ -97,6 +92,7 @@ async function check(host: CliHost, call: CliCall): Promise<CliOutcome> {
   const built = deck.slides.length === 0 ? null : await buildThemedDeck(activeDocument, loaded, registry, host.settings.customCss, "en");
   // The custom CSS goes through the guard of the kit like in every export: with a finding it is left out as a whole, and the check says so.
   const customCssNotice = built !== null ? built.customCssNotice : guardCustomCss(host.settings.customCss, "en").notice;
+  const themeCssNotice = built?.themeCssNotice ?? null;
   const warnings = (built?.warnings ?? []).map((w) => ({
     slide: w.slideIndex + 1,
     severity: w.severity,
@@ -108,11 +104,12 @@ async function check(host: CliHost, call: CliCall): Promise<CliOutcome> {
   for (const w of warnings) counts[w.severity]++;
   return {
     summary: `${active ? "The active note " : ""}${file.path}: ${plural(deck.slides.length, "slide")}, theme ${theme} (${themeSource}), ${plural(warnings.length, "warning")}.`,
-    details: [...(customCssNotice === null ? [] : [cliStateText(customCssNotice)]), ...warnings.map((w) => `slide ${w.slide} [${w.severity}] ${w.kind}: ${w.message}`)],
+    details: [...[customCssNotice, themeCssNotice].flatMap((n) => (n === null ? [] : [cliStateText(n)])), ...warnings.map((w) => `slide ${w.slide} [${w.severity}] ${w.kind}: ${w.message}`)],
     effect: "none",
     data: {
       note: file.path, active_note: active, slide_count: deck.slides.length, theme, theme_source: themeSource,
       aspect: deck.directives.aspect, warning_counts: counts, warnings,
+      theme_css_problem: themeCssNotice === null ? null : cliStateText(themeCssNotice),
       custom_css_left_out: customCssNotice !== null, custom_css_problem: customCssNotice === null ? null : cliStateText(customCssNotice),
     },
   };
@@ -122,8 +119,7 @@ interface ThemeChange { file: TFile; key: string; previous: string | null; chang
 
 /** What setting the theme would do to the note: reads only. The dry run and the real run share it. */
 async function planThemeChange(host: CliHost, call: CliCall): Promise<ThemeChange> {
-  if (call.target?.kind !== "file") throw new CliActionError("usage", "this action needs one note", "Give path= or file=.");
-  const file = markdownFile(call.target.file);
+  const file = cliTargetNote(call);
   const key = knownTheme(host.themeStore, call.values.theme ?? "").key;
   const frontmatter = host.app.metadataCache.getFileCache(file)?.frontmatter;
   if (!frontmatter) {
