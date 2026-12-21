@@ -58,12 +58,12 @@ import {
   requireVisible,
   setPluginSetting,
   schliesseEinstellungen,
-} from "../../../tools/obsidian-cdp/cdp.js";
-import { messeFolge, zeichneFolge } from "../../../tools/obsidian-cdp/folge.js";
-import { gegenprobeErreichbarkeit, gegenprobeFokus, messeDenkblockKopierbar, messeErreichbarkeit, messeFokusErhalt, mitHoehe, zeichneDenkblock, type DenkblockUrteile, type PflichtBilanz, type PflichtTeilurteil } from "../../../tools/obsidian-cdp/pflichtpunkte.js";
-import { createBilanz, parseArgs, runDriver, type Bilanz } from "../../../tools/obsidian-cdp/bilanz.js";
-import { startLlmStub, type LlmStub, type StubAnfrage, type ZusatzAntwort, type ModellEintrag } from "../../../tools/obsidian-cdp/llm-stub.js";
-import { boxOf, capture, setWindowSize } from "../../../tools/obsidian-cdp/shot.js";
+} from "../../tools/obsidian-cdp/cdp.js";
+import { messeFolge, zeichneFolge } from "../../tools/obsidian-cdp/folge.js";
+import { gegenprobeErreichbarkeit, gegenprobeFokus, messeDenkblockKopierbar, messeErreichbarkeit, messeFokusErhalt, mitHoehe, zeichneDenkblock, type DenkblockUrteile, type PflichtBilanz, type PflichtTeilurteil } from "../../tools/obsidian-cdp/pflichtpunkte.js";
+import { createBilanz, parseArgs, runDriver, type Bilanz } from "../../tools/obsidian-cdp/bilanz.js";
+import { startLlmStub, type LlmStub, type StubAnfrage, type ZusatzAntwort, type ModellEintrag } from "../../tools/obsidian-cdp/llm-stub.js";
+import { boxOf, capture, setWindowSize } from "../../tools/obsidian-cdp/shot.js";
 // Das Woerterbuch selbst, nicht eine Kopie seiner Form: daraus kommen sowohl die exakten
 // Schluessel als auch die Praefix-Liste fuer B2. Eine im Treiber gepflegte Musterliste waere
 // beim naechsten neuen Namensraum still blind — und genau diese Sorte Blindheit misst B2.
@@ -2339,7 +2339,7 @@ async function gemmaMessen(cdp: Cdp): Promise<{ mid: string; denken: string; end
     const denken = await cdp.evaluate<string>(`return document.querySelector(".sd-gen-view .okit-stream-reasoning > pre")?.textContent ?? "";`);
     const shotDir = process.env.SMOKE_SHOT_DIR;
     if (shotDir) {
-      const { boxOf, capture } = await import("../../../tools/obsidian-cdp/shot.js");
+      const { boxOf, capture } = await import("../../tools/obsidian-cdp/shot.js");
       const box = await boxOf(cdp, ".sd-gen-view .sd-gen-stream", 12);
       if (box) { mkdirSync(shotDir, { recursive: true }); writeFileSync(join(shotDir, "g10-gemma-denkblock.png"), await capture(cdp, box, 2)); }
     }
