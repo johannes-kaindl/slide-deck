@@ -2,7 +2,7 @@
 
 Orientierung für KI-Agenten (Claude Code, Codex, …) und Mitwirkende an diesem Repository.
 
-> **Workspace-Standards (maintainer-lokal):** Die verbindliche Leitkonvention steht in `_docs/CONVENTIONS.md` im Multi-Projekt-Workspace des Maintainers, `../../workspace/_docs` relativ zu diesem Repo — nicht Teil dieses Repos, ignorieren falls im Klon nicht vorhanden. Modell comply-or-explain.
+> **Workspace-Standards (maintainer-lokal):** Die verbindliche Leitkonvention steht in `_docs/CONVENTIONS.md` im Multi-Projekt-Workspace des Maintainers, `../../../workspace/_docs` relativ zu diesem Repo — nicht Teil dieses Repos, ignorieren falls im Klon nicht vorhanden. Modell comply-or-explain.
 
 **Profil:** `ts-node` · `obsidian-plugin`.
 
@@ -76,12 +76,12 @@ README-Bilder und GUI-Smoke: Aufnahme-Vertrag in `docs/images/README.md`, Checkl
 - Bevor du den Export (`src/vendor/kit-app/slide-deck/obsidian/export.ts`), die Vorschau (`src/vendor/kit-app/slide-deck/obsidian/preview-view.ts`) oder `src/vendor/deck-core/dom/` änderst: `.claude/rules/export-und-iframe.md`.
 - Bevor du die LLM-Verbindung, das Erzeugen eines Decks oder die Einstellungen (`src/vendor/kit-app/slide-deck/{core,obsidian}/llm/`, `src/vendor/kit-app/slide-deck/obsidian/llm-client.ts`, `src/vendor/kit-app/slide-deck/{core,obsidian}/generate-deck*.ts`, `src/vendor/kit-app/slide-deck/obsidian/settings.ts`) änderst: `.claude/rules/llm-verbindung.md`.
 - Bevor du Bildplätze (`src/vendor/kit-app/slide-deck/{core,obsidian}/image/`, `runSlot()` in `src/vendor/kit-app/slide-deck/obsidian/app.ts`) änderst: `.claude/rules/bildplaetze.md`.
-- Bevor du den GUI-Smoke fährst oder änderst oder README-Bilder aufnimmst: `.claude/rules/gui-smoke.md`, `docs/SMOKE.md`, `docs/images/README.md`, `../.claude/rules/gui-smoke-treiber.md`, `../.claude/rules/obsidian-instanz.md`, `../.claude/rules/cdp-lock.md`, `../.claude/rules/staging-vaults.md`, `../.claude/rules/readme-shots.md`, Skill `readme-shots`.
+- Bevor du den GUI-Smoke fährst oder änderst oder README-Bilder aufnimmst: `.claude/rules/gui-smoke.md`, `docs/SMOKE.md`, `docs/images/README.md`, `../../.claude/rules/gui-smoke-treiber.md`, `../../.claude/rules/obsidian-instanz.md`, `../../.claude/rules/cdp-lock.md`, `../../.claude/rules/staging-vaults.md`, `../../.claude/rules/readme-shots.md`, Skill `readme-shots`.
 - Bevor du Lint-Konfiguration oder `eslint.config.mjs` änderst: `.claude/rules/lint-store.md`.
 - Vor Änderungen an Modulstruktur oder Dateinamen: `docs/internal/architecture.md`.
 - Bevor du eine Entscheidung „bewusst so“ übernimmst: `docs/internal/decisions.md`.
-- Bevor du `styles.css` oder UI änderst: `../.claude/rules/store-css.md`, `../.claude/rules/ui-bausteine.md`, `../UI-STANDARD.md`.
-- Vor einem Release oder einer Store-Einreichung: `../.claude/rules/release-und-store.md`, Skills `plugin-release-setup` und `store-rescan`.
+- Bevor du `styles.css` oder UI änderst: `../../.claude/rules/store-css.md`, `../../.claude/rules/ui-bausteine.md`, `../../UI-STANDARD.md`.
+- Vor einem Release oder einer Store-Einreichung: `../../.claude/rules/release-und-store.md`, Skills `plugin-release-setup` und `store-rescan`.
 
 ## Memory
 
@@ -101,6 +101,6 @@ Keine.
 
 Dieses Repo liegt unter dem Koordinations-Dach `obsidian-plugins/` (dem Elternverzeichnis dieses Repos).
 
-**Vor dem Lösen eines Problems:** `../AGENTS.md` (Kit-first-Regel) und `../REGISTRY.md` (Lösungs-Registry) prüfen — viele Probleme sind in Nachbar-Plugins oder im `obsidian-kit` bereits gelöst.
+**Vor dem Lösen eines Problems:** `../../AGENTS.md` (Kit-first-Regel) und `../../REGISTRY.md` (Lösungs-Registry) prüfen — viele Probleme sind in Nachbar-Plugins oder im `obsidian-kit` bereits gelöst.
 
-**Vor jeder UI-Arbeit** (Views, Modals, Settings-Tabs, CSS): `../UI-STANDARD.md` ist verbindlich (Obsidian-nativ first, ein Frontend pro Plugin, nur Theme-CSS-Variablen).
+**Vor jeder UI-Arbeit** (Views, Modals, Settings-Tabs, CSS): `../../UI-STANDARD.md` ist verbindlich (Obsidian-nativ first, ein Frontend pro Plugin, nur Theme-CSS-Variablen).
