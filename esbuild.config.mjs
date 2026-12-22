@@ -3,6 +3,7 @@ import esbuild from "esbuild";
 import { readFile } from "node:fs/promises";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { createRequire } from "node:module";
 
 const prod = process.argv.includes("--production");
 
@@ -28,6 +29,16 @@ const inlineKatexFonts = {
   },
 };
 
+// mermaid imports katex as ESM (dist/katex.mjs), markdown-it-katex requires it as
+// CommonJS (dist/katex.js): without this the bundle ships KaTeX twice.
+const singleKatex = {
+  name: "single-katex",
+  setup(build) {
+    const path = createRequire(import.meta.url).resolve("katex");
+    build.onResolve({ filter: /^katex$/ }, () => ({ path }));
+  },
+};
+
 const ctx = await esbuild.context({
   entryPoints: ["src/main.ts"],
   bundle: true,
@@ -39,7 +50,7 @@ const ctx = await esbuild.context({
   treeShaking: true,
   outfile: "main.js",
   loader: { ".css": "text" },
-  plugins: [inlineKatexFonts],
+  plugins: [inlineKatexFonts, singleKatex],
 });
 
 if (prod) {
