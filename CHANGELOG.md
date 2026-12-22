@@ -4,6 +4,8 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 ## [Unreleased]
 
+## [0.31.3] — 2026-12-22
+
 ### Fixed
 
 - **Insert image slot** stays in the command palette while a side panel has focus; the generator shows the elapsed time as mm:ss.
