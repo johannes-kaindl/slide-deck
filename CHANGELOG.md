@@ -4,6 +4,8 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 ## [Unreleased]
 
+## [0.31.4] — 2026-12-22
+
 ### Changed
 
 - README: hero and preview screenshots updated.
