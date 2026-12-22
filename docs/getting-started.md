@@ -54,11 +54,11 @@ In the preview toolbar, open the **Theme** dropdown and pick another one, for ex
 ## 5. Export
 
 - **Images:** press **Images** in the toolbar, or run **Export presentation to image series**. A notice says "Exported N slides", and one PNG per slide lands in `Slide-Deck-Export/<note name>/` (folder configurable under **Settings → Slide Deck**).
-- **PDF:** press **PDF**, or run **Export presentation to PDF**. On desktop the PDF is saved into the export folder without a dialog; if saving fails, the system print dialog opens instead — choose "Save as PDF". On mobile a self-contained HTML file is handed to the share sheet; print or share it to PDF from there.
+- **PDF:** press **PDF**, or run **Export presentation to PDF**. On desktop the PDF is saved into the export folder without a dialog; if saving fails, the system print dialog opens instead — choose "Save as PDF". On iPhone and iPad the plugin builds the PDF itself (one page per slide) and hands it to the share sheet.
 
 ## 6. Optional: let a local model draft the deck
 
-Click the wand icon in the ribbon, or run **Generate presentation from note**. Pick the model in the **Model** row (the dropdown lists what the endpoint offers, **Automatic** takes its default; the choice also holds in the settings), set the target slide count if you like, and press **Generate**. This needs an OpenAI-compatible server such as [LM Studio](https://lmstudio.ai) (default `http://localhost:1234`) with CORS enabled; the [local LLM setup guide](https://jkaindl.de/uplink/llm-setup/) covers server and model. With the LLM Endpoint Manager installed, Claude (Anthropic) works as an endpoint too; then the note content goes to Anthropic. Note contents are sent to the endpoint only when you press **Generate**.
+Click the wand icon in the ribbon, or run **Open presentation generator**, to open the generator panel. (**Generate presentation from current note** starts a run right away.) Pick the model in the **Model** row (the dropdown lists what the endpoint offers, **Automatic** takes its default; the choice also holds in the settings), set the target slide count if you like, and press **Generate**. This needs an OpenAI-compatible server such as [LM Studio](https://lmstudio.ai) (default `http://localhost:1234`) with CORS enabled; the [local LLM setup guide](https://jkaindl.de/uplink/llm-setup/) covers server and model. With the LLM Endpoint Manager installed, Claude (Anthropic) works as an endpoint too; then the note content goes to Anthropic. Note contents are sent to the endpoint only when you press **Generate**.
 
 ## Where to go next
 

@@ -11,7 +11,7 @@ aspect: "16:9"
 - Split slides with a line containing only `---`
 - Inline math renders with KaTeX: $E = mc^2$
 - Fit-or-warn scales text down, never below the legibility floor
-- Nine themes, nine layouts, export to PDF or PNG
+- Nine themes, twelve layouts, export to PDF or PNG
 
 <!-- column -->
 
