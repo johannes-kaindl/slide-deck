@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.159.2"
+      "ref": "0.161.1"
     },
     "code-kit": {
-      "ref": "0.129.2"
+      "ref": "0.131.1"
     }
   },
   "targets": [
@@ -88,6 +88,10 @@
         [
           "../../../obsidian/",
           "../../../kit-obsidian/"
+        ],
+        [
+          "../../../kit/note-edit",
+          "../../../pure/note-edit"
         ]
       ],
       "vendorJson": "src/vendor/kit-app"
@@ -271,7 +275,8 @@
         "tasknotes-source",
         "pseudonymize-mode",
         "tasknotes-provider",
-        "tool-provider"
+        "tool-provider",
+        "endpoint-origin"
       ],
       "rewrite": [
         [
@@ -348,7 +353,20 @@
         "list-summary",
         "string-list",
         "validate-input",
-        "loopback"
+        "loopback",
+        "clip-context",
+        "code-spans",
+        "critic-markup",
+        "critic-review",
+        "elapsed",
+        "fence-body",
+        "machine-read",
+        "race-abort",
+        "replace-span",
+        "text-anchor",
+        "text-window",
+        "word-diff",
+        "fences"
       ]
     },
     {
@@ -439,7 +457,11 @@
         "expose-seam",
         "desktop-require",
         "host-fonts",
-        "print-frame"
+        "print-frame",
+        "activatable",
+        "external-settings",
+        "main-markdown-view",
+        "insert-at-cursor"
       ],
       "rewrite": [
         [
@@ -481,6 +503,22 @@
         [
           "../../vendor/code-kit/pure/",
           "../"
+        ]
+      ]
+    },
+    {
+      "dir": "src/vendor/pure",
+      "source": "obsidian-kit",
+      "from": "src/pure",
+      "modules": [
+        "block-writer",
+        "note-edit"
+      ],
+      "vendorJson": "src/vendor/kit",
+      "rewrite": [
+        [
+          "../vendor/code-kit/pure/",
+          "../kit/"
         ]
       ]
     }

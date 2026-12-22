@@ -4,6 +4,18 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 ## [Unreleased]
 
+### Fixed
+
+- **Insert image slot** stays in the command palette while a side panel has focus; the generator shows the elapsed time as mm:ss.
+
+### Documentation
+
+- Mobile export is a PDF.
+
+### Changed
+
+- The plugin is built with obsidian-kit 0.161.1 and code-kit 0.131.1.
+
 ## [0.31.2] — 2026-12-17
 
 ### Security

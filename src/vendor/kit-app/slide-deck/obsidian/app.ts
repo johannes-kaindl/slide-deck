@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.159.2, src/apps/slide-deck/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.161.1, src/apps/slide-deck/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { Notice, normalizePath, type App, type MarkdownPostProcessorContext, type Plugin } from "obsidian";
 import { errorMessage } from "../../../kit/error-message";
 import { initPluginLanguage } from "../../../kit-obsidian/plugin-language";
@@ -18,6 +18,7 @@ import { t } from "../strings";
 import { DEFAULT_SETTINGS, SlideDeckSettings, SlideDeckSettingTab, migrateLegacyThemeKeys, loadSettingsWithReport } from "./settings";
 import { ThemeStore } from "./theme-registry";
 import { createNote } from "../../../kit-obsidian/create-note";
+import { sameNoteText, swappedText } from "../../../pure/note-edit";
 import { installFolderHide, type FolderHideHandle } from "../../../kit-obsidian/folder-hide";
 import { runGenerateDeck, type GenState, type GenerateResult, type GenerationHandle } from "../core/generate-deck";
 import { deckClient } from "./llm-client";
@@ -29,9 +30,12 @@ import { registerSlotCard } from "./image/slot-card";
 import type { CardState } from "../core/image/slot-card-model";
 import { readImageGenerationApi } from "../../../kit-obsidian/capability-apis";
 import { ensureImageGenerationReady } from "../../../kit/image-generation-api";
-import { parseSlot, filledMarkdown, replaceSlot, findSlotOnce, fenceSlot } from "../core/image/slot-format";
+import { parseSlot, filledMarkdown, fenceSlot } from "../core/image/slot-format";
 import { buildRequest } from "../core/image/functions";
-import { insertImageSlot } from "./image/insert-slot";
+import { insertImageSlotCommand } from "./image/insert-slot";
+import { occursOnce, replaceOnce } from "../../../kit/replace-span";
+import { noteName } from "../../../kit/rel-path";
+import { vaultDirname } from "../../../kit/vault-path";
 
 export interface DeckGenInput {
   sourceBody: string; slideTarget: number | "auto"; hint: string;
@@ -63,6 +67,19 @@ export class SlideDeckApp {
 
   registerMarkdownCodeBlockProcessor(...args: Parameters<Plugin["registerMarkdownCodeBlockProcessor"]>): ReturnType<Plugin["registerMarkdownCodeBlockProcessor"]> {
     return this.plugin.registerMarkdownCodeBlockProcessor(...args);
+  }
+
+  /** data.json kam von außen (Sync): derselbe Prüfweg wie beim Start, ohne zu speichern. */
+  reloadSettings(data: Record<string, unknown>): void {
+    const loaded = loadSettingsWithReport(data);
+    const next = migrateLegacyThemeKeys(loaded.settings);
+    if (typeof next.themesFolder !== "string") throw new TypeError("themesFolder must be text");
+    this.settings = next;
+    if (loaded.dropped.length > 0) console.warn("slide-deck: request settings dropped", loaded.dropped);
+    this.llm.invalidate();
+    this.folderHide?.update(this.themesFolder, this.settings.hideThemesFolder);
+    void this.refreshThemes();
+    this.settingTab?.update();
   }
 
   async load(): Promise<void> {
@@ -112,7 +129,7 @@ export class SlideDeckApp {
     });
     this.plugin.addCommand({
       id: "insert-image-slot", name: t("cmd.insertImageSlot"),
-      editorCallback: (editor) => void insertImageSlot(this.app, editor),
+      checkCallback: insertImageSlotCommand(this.app),
     });
     this.plugin.addCommand({ id: "generate-deck", name: t("cmd.generateDeck"), callback: () => void this.activateGenerateView() });
     this.plugin.addCommand({
@@ -166,7 +183,7 @@ export class SlideDeckApp {
         return;
       }
       const vorInhalt = await this.app.vault.read(vorDatei);
-      if (!findSlotOnce(vorInhalt, voll)) {
+      if (!occursOnce(vorInhalt, voll)) {
         onState({ kind: "error", message: t("image.slot.notFound") });
         return;
       }
@@ -210,7 +227,7 @@ export class SlideDeckApp {
       const ersatz = filledMarkdown(block.funktion, block.prompt, saved.imagePath);
       let getroffen = false;
       await this.app.vault.process(datei, (inhalt) => {
-        const neu = replaceSlot(inhalt, voll, ersatz);
+        const neu = replaceOnce(inhalt, voll, ersatz);
         if (neu === null) return inhalt;
         getroffen = true;
         return neu;
@@ -300,17 +317,25 @@ export class SlideDeckApp {
     await this.refreshActivePreview();
   }
 
-  /** Write the deck note, returning the path actually written. Replace overwrites in place; a copy
-   *  (or an occupied create target) goes through the kit's `createNote`: folder created on demand, name
+  /** Write the deck note, returning the path actually written. Replace overwrites in place, but only while the note still is what it was when
+   *  the run started (`before`): a run takes minutes, and an edit made meanwhile (or a note that appeared since) stays, the deck then goes into a copy.
+   *  A copy (or an occupied create target) goes through the kit's `createNote`: folder created on demand, name
    *  through the filename policy, a fresh " N" suffix when taken. */
-  private async writeDeckNote(path: string, markdown: string, replace: boolean): Promise<string> {
+  private async writeDeckNote(path: string, markdown: string, before: string | null): Promise<{ path: string; keptEdits: boolean }> {
     const p = normalizePath(path);
     const existing = this.app.vault.getFileByPath(p);
-    if (existing && replace) { await this.app.vault.modify(existing, markdown); return p; }
-    const cut = p.lastIndexOf("/");
-    const res = await createNote(this.app, { folder: cut < 0 ? "" : p.slice(0, cut), name: p.slice(cut + 1).replace(/\.md$/i, ""), content: markdown, caller: this.plugin.manifest.id });
+    if (existing && before !== null) {
+      let replaced = false;
+      await this.app.vault.process(existing, (current) => {
+        // `vault.read` (before) delivers no BOM, `process` does: compare and write in the kit's note form, which keeps BOM and line endings.
+        replaced = sameNoteText(current, before);
+        return replaced ? swappedText(current, markdown) : current;
+      });
+      if (replaced) return { path: p, keptEdits: false };
+    }
+    const res = await createNote(this.app, { folder: vaultDirname(p), name: noteName(p), content: markdown, caller: this.plugin.manifest.id });
     if (!res.ok) throw new Error(res.message);
-    return res.path;
+    return { path: res.path, keptEdits: existing !== null };
   }
 
   /** The messages a generation sends: system prompt (contract and rules) and the source note. The sidebar view measures the context against exactly these. */
@@ -330,10 +355,14 @@ export class SlideDeckApp {
     const client = deckClient(this.llm, input.model);
 
     const done: Promise<GenerateResult> = (async () => {
+      // What "replace" may overwrite: the note as it stands now, before the model runs.
+      const target = input.replace ? this.app.vault.getFileByPath(normalizePath(input.targetPath)) : null;
+      const before = target ? await this.app.vault.read(target) : null;
       const result = await runGenerateDeck({ client, messages, themeKey: input.themeKey, sourceLink: input.sourceLink, model: input.model, signal: controller.signal, onState: notify, parseHtml: (html) => new DOMParser().parseFromString(html, "text/html") });
       if (result.status === "ok" && result.markdown != null) {
         try {
-          const writtenPath = await this.writeDeckNote(input.targetPath, result.markdown, input.replace);
+          const { path: writtenPath, keptEdits } = await this.writeDeckNote(input.targetPath, result.markdown, before);
+          if (keptEdits && input.replace) new Notice(t("deck.notice.keptEdits", writtenPath), 10000);
           await this.openDeckNote(writtenPath);
           if (result.usedFallback) new Notice(t("deck.error.cors"));
           if (result.sanitizedSlides?.length) new Notice(t("deck.notice.sanitized", result.sanitizedSlides.join(", ")));

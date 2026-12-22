@@ -1,11 +1,11 @@
-// vendored from obsidian-kit@0.159.2, src/apps/slide-deck/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.161.1, src/apps/slide-deck/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Sprachwahl und Platzhalter kommen aus der code-kit-Engine (PROF-OBS-07); die Texte sind plugin-eigen.
 import { defineStrings, getLang, pickLang, setLang, t as kitT, type Lang } from "../../kit/i18n";
 export { getLang, pickLang, setLang, type Lang };
 type Dict = Record<string, string>;
 
 const EN: Dict = {
-  "hub.title": "Slide deck",
+  "hub.title": "Presentation preview",
   "hub.tab.preview": "Preview",
   "hub.tab.generate": "Generate",
   "cmd.openPreview": "Open presentation preview",
@@ -79,7 +79,7 @@ const EN: Dict = {
   "deck.modal.reasoning": "Reasoning",
   "deck.modal.generating": "Generating…",
   "deck.modal.attempt": "Attempt {0}…",
-  "deck.modal.elapsed": "{0}s elapsed",
+  "deck.modal.elapsed": "{0} elapsed",
   "deck.modal.existsLabel": "A deck note already exists:",
   "deck.modal.existsReplace": "Replace (hand edits will be lost)",
   "deck.modal.existsCopy": "New copy",
@@ -94,6 +94,7 @@ const EN: Dict = {
   "deck.thinking.level.medium": "medium",
   "deck.thinking.level.high": "high",
   "deck.notice.done": "Deck generated: {0}",
+  "deck.notice.keptEdits": "The deck note was changed while the deck was generated. It was left as it is; the new deck is in {0}.",
   "deck.notice.incomplete": "Deck written but may be incomplete — token limit reached.",
   "deck.notice.finishedBg": "Deck generation finished in the background: {0}",
   "deck.error.envelope": "Server error: {0}. Load the model or raise its context length, then retry.",
@@ -156,7 +157,7 @@ const EN: Dict = {
   "image.slot.notFound": "This image slot could not be found uniquely in the note — check that it wasn't edited, renamed, or duplicated, then try again.",
 };
 const DE: Dict = {
-  "hub.title": "Slide deck",
+  "hub.title": "Präsentations-Vorschau",
   "hub.tab.preview": "Vorschau",
   "hub.tab.generate": "Erzeugen",
   "cmd.openPreview": "Präsentations-Vorschau öffnen",
@@ -230,7 +231,7 @@ const DE: Dict = {
   "deck.modal.reasoning": "Denkprozess",
   "deck.modal.generating": "Erzeuge…",
   "deck.modal.attempt": "{0}. Versuch…",
-  "deck.modal.elapsed": "{0}s vergangen",
+  "deck.modal.elapsed": "{0} vergangen",
   "deck.modal.existsLabel": "Es existiert bereits eine Deck-Notiz:",
   "deck.modal.existsReplace": "Ersetzen (Handedits gehen verloren)",
   "deck.modal.existsCopy": "Neue Kopie",
@@ -245,6 +246,7 @@ const DE: Dict = {
   "deck.thinking.level.medium": "mittel",
   "deck.thinking.level.high": "hoch",
   "deck.notice.done": "Deck erzeugt: {0}",
+  "deck.notice.keptEdits": "Die Deck-Notiz wurde während der Erzeugung geändert. Sie bleibt, wie sie ist; das neue Deck steht in {0}.",
   "deck.notice.incomplete": "Deck geschrieben, evtl. unvollständig — Token-Limit erreicht.",
   "deck.notice.finishedBg": "Deck-Erzeugung im Hintergrund fertig: {0}",
   "deck.error.envelope": "Server-Fehler: {0}. Modell laden oder Kontextlänge erhöhen, dann erneut versuchen.",

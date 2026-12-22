@@ -1,4 +1,4 @@
-// vendored from code-kit@0.129.2, src/ts/web/collect-css.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.131.1, src/ts/web/collect-css.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Collect the CSS of a live document into one string that a separate document can carry.
  *
  *  Origin: written for `obsidian-paperize` (desktop PDF export, plan 2026-11-08, Task 1): the
@@ -21,8 +21,12 @@
  *      images  `./`, `/` (exactly one) or `app:`  + `svg`, `png`, `jpg`, `jpeg`, `gif`, `webp`, `avif`.
  *    Never a candidate: `//host/…` (a scheme-relative url names a foreign authority; before Welle 34 a font url of that shape was taken),
  *    `http:`, `https:`, `file:`, `data:`, `blob:`, `../`. **Why fonts do not take `./`:** in Obsidian 1.15.1 the CSSOM writes the seven host
- *    fonts as `./public/…` (1 449 064 bytes, about 1.93 MB as Base64 in every print document), so they are not inlined, and whether a print
- *    run needs them is not measured; the only host image is the link arrow `./public/external-link.svg` (315 bytes) and its right-to-left
+ *    fonts as `./public/…` (1 449 064 bytes, about 1.93 MB as Base64 in every print document), so they are not inlined. A print run on
+ *    macOS does not need them: they stand at the end of the font stacks (`--font-text`, `--font-monospace`), behind the system fonts, and in
+ *    the reading view of the default theme every checked node (heading, text, bold, italic, inline code, code block, table) was drawn
+ *    with `.SF NS` or Menlo only, never with a web font (Obsidian 1.15.1, `CSS.getPlatformFontsForNode`, 2026-12-22; no PDF was printed).
+ *    Where none of the system fonts of the stack is installed (possible on Linux), the app would draw with the host font and a print
+ *    without it would not; that is not measured; the only host image is the link arrow `./public/external-link.svg` (315 bytes) and its right-to-left
  *    twin (278 bytes). The caller supplies `inlineUrl` (a fetch plus base64 in its world) and gets the url exactly as the CSS writes it, so a
  *    `./public/…` is resolved against the caller's document base (`app://obsidian.md/index.html`; a relative `fetch` there answers 200).
  *    Size and MIME type are the caller's: `null` means "not possible" (also "too large"). `null`, a missing resolver, a throw, a rejected

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.159.2, src/apps/slide-deck/obsidian/generate-deck-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.161.1, src/apps/slide-deck/obsidian/generate-deck-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { Notice, TFile } from "obsidian";
 import type { SlideDeckApp } from "./app";
 import type { DeckGenInput } from "./app";
@@ -13,6 +13,7 @@ import { contextOverflow, estimateTokens } from "../../../kit/model-context";
 import { MODE } from "../core/llm/request-params";
 import type { GenState, GenerationHandle } from "../core/generate-deck";
 import { getLang, t } from "../strings";
+import { formatElapsed } from "../../../kit/elapsed";
 import { endpointStatusText } from "../../../kit-obsidian/endpoint-status-text";
 import { buildModelBar, type ModelBar } from "../../../kit-obsidian/model-bar";
 import { thinkingOffTexts } from "../../../kit-obsidian/thinking-control";
@@ -21,6 +22,7 @@ import { buildStatus, paintStatus, type StatusParts } from "../../../kit-obsidia
 import { buildStreamArea, type StreamArea } from "../../../kit-obsidian/stream-area";
 import type { HubPanel } from "../../../kit-obsidian/hub";
 import type { HubTabId } from "./hub-view";
+import { machineReadText } from "../../../kit/machine-read";
 
 /** A note "looks like a deck" if it has frontmatter with a theme: line and a body --- separator. */
 function looksLikeDeck(md: string): boolean {
@@ -283,7 +285,7 @@ export class GeneratePanel implements HubPanel<HubTabId> {
     if (this.currentSource !== file) return; // switched away while reading
     if (this.deckHintEl && looksLikeDeck(raw)) this.deckHintEl.setText(t("deck.modal.sourceIsDeck"));
     if (!this.endpoint || !this.warnEl) return;
-    const body = stripNoteFrontmatter(raw);
+    const body = stripNoteFrontmatter(machineReadText(raw));
     // Claude beantwortet die Grenze ueber die Models-API (`max_input_tokens`, `x-api-key`): der Aufrufer kennt den Transport des aufgeloesten Eintrags
     // (`source().transport`, seit Kit 0.73.0), die Kit-Huelle raet ihn nicht. Das `backend` ist nur ein Hinweis des Managers und kann bei einem
     // Eintrag abweichen.
@@ -313,7 +315,8 @@ export class GeneratePanel implements HubPanel<HubTabId> {
     try {
       const source = this.currentSource;
       const raw = await this.plugin.app.vault.read(source);
-      const body = stripNoteFrontmatter(raw);
+      // The model reads the note with open change marks rejected: a proposal nobody accepted yet must not shape the slides.
+      const body = stripNoteFrontmatter(machineReadText(raw));
       const slideTarget: number | "auto" = this.countSel.value === "auto" ? "auto" : Number(this.countSel.value);
       let targetPath = `${this.targetBase(source)}.md`;
       if (!this.replace) targetPath = firstFreeName(targetPath, "file", (p) => this.existsAt(p));
@@ -367,7 +370,7 @@ export class GeneratePanel implements HubPanel<HubTabId> {
     };
     render(handle.snapshot());
     this.unsubscribe = handle.subscribe(render);
-    this.timer = window.setInterval(() => { elapsedEl.setText(t("deck.modal.elapsed", Math.round((Date.now() - this.startedAt) / 1000))); }, 500);
+    this.timer = window.setInterval(() => { elapsedEl.setText(t("deck.modal.elapsed", formatElapsed(Date.now() - this.startedAt))); }, 500);
 
     void handle.done.then(
       (r) => {

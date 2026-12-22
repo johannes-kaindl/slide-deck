@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.159.2, src/apps/slide-deck/obsidian/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.161.1, src/apps/slide-deck/obsidian/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { App, Notice, PluginSettingTab, Setting, type SettingDefinitionItem, type SettingDefinitionRender } from "obsidian";
 import type { SlideDeckApp } from "./app";
 import { t, getLang } from "../strings";
@@ -20,6 +20,7 @@ import { fillMissingRowModels, migrateEndpointList, type EndpointConfig } from "
 import { sanitizeChoice, type EndpointChoice } from "../../../kit/endpoint-source";
 import { settingBodyHost, installUpdateOnShow, refreshSettingsTab } from "../../../kit-obsidian/settings_walker";
 import { IMAGE_FUNCTIONS, DEFAULT_SUFFIXES, type ImageFunction } from "../core/image/functions";
+import { makeActivatable } from "../../../kit-obsidian/activatable";
 
 export interface SlideDeckSettings {
   defaultTheme: string;
@@ -285,7 +286,7 @@ export class SlideDeckSettingTab extends PluginSettingTab {
       const tag = e.source === "user" ? t("settings.userTag") : t("settings.builtinTag");
       const label = /\s/.test(e.key) ? `"${e.key}"` : e.key;
       const chip = chips.createSpan({ cls: "sd-theme-chip", text: `${label} (${tag})` });
-      chip.addEventListener("click", () => void writeClipboard(e.key));
+      makeActivatable(chip, () => void writeClipboard(e.key));
     }
   }
 

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.159.2, src/apps/slide-deck/core/image/slot-format.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.161.1, src/apps/slide-deck/core/image/slot-format.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { isImageFunction, type ImageFunction } from "./functions";
 
 export interface SlotBlock { funktion: ImageFunction | null; prompt: string }
@@ -44,24 +44,4 @@ export function parseSlot(body: string): SlotBlock {
 export function filledMarkdown(funktion: ImageFunction | null, prompt: string, imagePath: string): string {
   const eineZeile = prompt.replace(/\s*\n\s*/g, " ").trim().replace(/-->/g, "--&gt;");
   return `<!-- image: ${funktion ?? "none"} | ${eineZeile} -->\n![[${imagePath}]]`;
-}
-
-/** Ob `block` in `source` GENAU EINMAL vorkommt — fehlend und mehrdeutig sind gleich schlimm.
- *  Grundlage von `replaceSlot` (nach dem Lauf) UND der Vorpruefung vor `generate()` (W2): drei
- *  der Faelle, in denen das Zurueckschreiben scheitert (andere Fence-Form, Mehrfachvorkommen,
- *  Einrueckung), sind schon beim Klick sichtbar — sie muessen keine Minute GPU-Zeit kosten,
- *  um entdeckt zu werden. */
-export function findSlotOnce(source: string, block: string): boolean {
-  const first = source.indexOf(block);
-  if (first === -1) return false;
-  return source.indexOf(block, first + block.length) === -1;
-}
-
-/** Ersetzen ueber TEXTIDENTITAET, nicht ueber Zeilennummern: der Lauf dauert Minuten, und in
- *  der Zeit kann sich die Notiz geaendert haben. Mehrdeutig ist so schlimm wie fehlend —
- *  ein Bild an der falschen Stelle ist schlimmer als eines, das der Nutzer selbst einsetzt. */
-export function replaceSlot(source: string, block: string, replacement: string): string | null {
-  if (!findSlotOnce(source, block)) return null;
-  const first = source.indexOf(block);
-  return source.slice(0, first) + replacement + source.slice(first + block.length);
 }

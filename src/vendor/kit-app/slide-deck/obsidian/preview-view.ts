@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.159.2, src/apps/slide-deck/obsidian/preview-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.161.1, src/apps/slide-deck/obsidian/preview-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { MarkdownView, Notice, Platform, setIcon, type TFile } from "obsidian";
 import { openNote } from "../../../kit-obsidian/open-note";
 import { loadDeck } from "./adapter";
@@ -13,6 +13,7 @@ import type { SlideDeck } from "../../../deck-core/pure/slide-model";
 import type { SlideDeckApp } from "./app";
 import type { HubPanel } from "../../../kit-obsidian/hub";
 import type { HubTabId } from "./hub-view";
+import { makeActivatable } from "../../../kit-obsidian/activatable";
 
 /** Vorschau-Panel im Hub (UI-STANDARD §8, `buildHubInto`). Mount-once: `mount()` baut die
  *  Toolbar + den Deck-Container genau einmal; `refresh()` (aufgerufen bei jedem `onShow` UND
@@ -194,7 +195,7 @@ export class PreviewPanel implements HubPanel<HubTabId> {
         text: `${mark} #${w.slideIndex + 1} — ${w.message}`,
       });
       row.setAttribute("title", t(`warn.severity.${w.severity}`));
-      if (w.sourceLine !== undefined) row.addEventListener("click", () => this.jumpTo(w.sourceLine!));
+      if (w.sourceLine !== undefined) makeActivatable(row, () => this.jumpTo(w.sourceLine!));
     }
     this.syncThemeControls();
   }

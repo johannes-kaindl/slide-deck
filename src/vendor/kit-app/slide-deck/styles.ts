@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.159.2, src/apps/slide-deck/styles.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.161.1, src/apps/slide-deck/styles.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Der Stil der App (Welle 42, aus slide-deck `styles.css`; nur die Backticks in den Kommentaren sind entfallen, `tests/kit-css-literal.test.ts`): eigene Regeln (Präfix sd-) und die Kopien der Kit-Konstanten. Das Kit injiziert kein CSS:
 // `styles.css` im Plugin ist die Kopie dieser Konstante. Reines Literal; nicht über den Index exportiert (sonst läge es doppelt in main.js).
 export const SLIDE_DECK_CSS = `/* Preview chrome — minimal host styles for the Obsidian leaf view.
@@ -221,6 +221,7 @@ button.okit-hub-more.is-hidden { display: none; }
   background: var(--background-modifier-border); cursor: pointer;
 }
 .sd-theme-chip:hover { background: var(--background-modifier-hover); }
+.sd-warn:focus-visible, .sd-theme-chip:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: -2px; }
 
 /* Generate-presentation modal */
 .sd-gen-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0; }
