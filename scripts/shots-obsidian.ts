@@ -28,7 +28,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { Cdp, attachTo, closeExtraLeaves, openExisting, pollUntil, schliesseEinstellungen } from "../../../tools/obsidian-cdp/cdp.js";
+import { Cdp, attachTo, bereiteInstanzVor, closeExtraLeaves, openExisting, pollUntil, schliesseEinstellungen } from "../../../tools/obsidian-cdp/cdp.js";
 import { boxAround, boxOf, capture, setWindowSize, withMetrics, writeShot } from "../../../tools/obsidian-cdp/shot.js";
 import { buildVault, stagingVaultDir } from "../../../tools/obsidian-cdp/vault.js";
 
@@ -90,9 +90,12 @@ async function openPreview(cdp: Cdp, note: string): Promise<void> {
     const rechts = app.workspace.rightSplit;
     if (rechts) {
       if (rechts.collapsed) rechts.expand();
+      // Seit 1.15.1 schreibt das Ausklappen am Ende die alte Breite zurueck (gemessen 2026-12-22): erst danach setzen.
+      await new Promise((r) => setTimeout(r, 800));
       // Breit genug, dass die Folie mehr als eine Briefmarke ist; die Vorschau skaliert
       // das Deck auf die Blattbreite.
       if (typeof rechts.setSize === "function") rechts.setSize(640);
+      rechts.containerEl.style.width = "640px";
     }
     await new Promise((r) => setTimeout(r, 900));
   `);
@@ -248,6 +251,10 @@ if (!existsSync(vaultDir)) throw new Error(`Aufnahme-Vault fehlt: ${vaultDir}\nE
 
 if (!Number.isInteger(PORT) || PORT <= 0) throw new Error("--port <port> ist Pflicht (Zweitinstanz, siehe Kopf dieser Datei); kein Standardport.");
 const cdp = await Cdp.attach(PORT, VAULT_NAME);
+// Frisches Profil: Vertrauensdialog, Restricted Mode, Plugin laden, Aufnahmesprache (sonst zeigt jedes Bild den Dialog und das Plugin fehlt).
+const vor = await bereiteInstanzVor(cdp, { pluginIds: [PLUGIN_ID], nurVault: VAULT_NAME, sprache: "en" });
+console.log(`Instanz: ${vor.hinweis}`);
+if (vor.sprachePasst === false) throw new Error(`Oberfläche nicht Englisch: ${vor.hinweis}`);
 // Anders als gui-smoke.ts schreibt dieses Rezept nie in `settings`/`saveSettings` und stubt
 // keinen fremden Plugin-Slot — es oeffnet Panes und macht Screenshots gegen die dedizierte
 // Aufnahme-Vault. Ein fehlender Handler ist deshalb fuer sich kein Befund (Dach-Task „Kein
