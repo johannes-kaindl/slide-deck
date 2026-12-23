@@ -186,12 +186,15 @@ async function spalte(cdp: Cdp, bis: number): Promise<Rect> {
   const f = (await folien(cdp))[bis - 1];
   if (!f) throw new Error(`Folie ${bis} fehlt`);
   const unten = f.y + f.height + 16;
+  // Die Deckflaeche endet ueber dem Fensterrand und rollt: was darunter liegt, ist im Bild abgeschnitten.
+  const sicht = await cdp.evaluate<number>(`${VORSCHAU} return blatt.view.containerEl.querySelector(".sd-deck").getBoundingClientRect().bottom;`);
+  if (f.y + f.height > sicht + 1) throw new Error(`Folie ${bis} ist unten abgeschnitten, ${Math.ceil(f.y + f.height - sicht)} px fehlen`);
   if (unten > box.y + box.height + 1) throw new Error(`Folie ${bis} ragt unten aus dem Fenster`);
   return { ...box, height: unten - box.y };
 }
 
 async function ergebnis(cdp: Cdp, mobil: boolean): Promise<Rect> {
-  await zeige(cdp, "Garden plan.md", { mobil, anzahl: 3, folie: 360, editor: 400, hoehe: 860 });
+  await zeige(cdp, "Garden plan.md", { mobil, anzahl: 3, folie: 340, editor: 400, hoehe: 860 });
   if (mobil) return TELEFON;
   // Von der Notiz bis zum rechten Rand der Vorschau, damit clipwerk beides waehlen kann.
   const rechts = await spalte(cdp, 2);
