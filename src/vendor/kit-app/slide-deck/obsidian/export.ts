@@ -1,9 +1,10 @@
-// vendored from obsidian-kit@0.161.1, src/apps/slide-deck/obsidian/export.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.162.3, src/apps/slide-deck/obsidian/export.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { Notice, Platform, type App, type TFile } from "obsidian";
 import { domToCanvas } from "modern-screenshot";
 import { PdfWriter } from "../../../kit/pdf/writer";
 import { encodeCanvas } from "../../../kit-obsidian/raster-canvas";
 import { loadDeck, type LoadedDeck } from "./adapter";
+import { noteText } from "./note-text";
 import { buildIsolatedDeck } from "../../../deck-core/dom/render-dom";
 import { createIsolatedDeckIframe, isolatedDeckHtml } from "../../../deck-core/dom/iframe-host";
 import { PRINT_CSS } from "../../../deck-core/dom/chrome-css";
@@ -29,9 +30,11 @@ function withTheme(deck: SlideDeck, themeOverride?: string): SlideDeck {
 }
 
 /** Die Notiz als Deck mit dem Theme, mit dem gerendert wird (`themeOverride` schlaegt Frontmatter und Vorgabe, auch fuer die Modifier).
- *  `null` fuer eine fehlende oder keine Markdown-Datei. Beide Exporte und die CLI-Aktion `check` lesen hier; nur die Exporte mit `plaintext` (Klartext des Pseudonymizers, siehe `loadDeck`). */
+ *  `null` fuer eine fehlende oder keine Markdown-Datei. Beide Exporte und die CLI-Aktion `check` lesen hier; nur die Exporte mit `plaintext`:
+ *  Klartext des Pseudonymizers (siehe `loadDeck`) und der Text, wie er im Editor steht. Was die Vorschau zeigt, wird exportiert, auch wenn Obsidian es noch nicht gespeichert hat. */
 export async function loadThemedDeck(app: App, file: TFile | null, defaults: Partial<DeckDirectives> | undefined, registry: ThemeRegistry, themeOverride?: string, plaintext = false): Promise<LoadedDeck | null> {
-  const loaded = await loadDeck(app, file, defaults, { registry, themeKey: themeOverride, plaintext });
+  const text = plaintext && file ? await noteText(app, file) : undefined;
+  const loaded = await loadDeck(app, file, defaults, { registry, themeKey: themeOverride, plaintext, text });
   return loaded ? { ...loaded, deck: withTheme(loaded.deck, themeOverride) } : null;
 }
 

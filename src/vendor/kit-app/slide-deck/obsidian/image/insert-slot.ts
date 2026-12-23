@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.1, src/apps/slide-deck/obsidian/image/insert-slot.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.162.3, src/apps/slide-deck/obsidian/image/insert-slot.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { MarkdownView, Notice, type App, type Editor, type TFile } from "obsidian";
 import { fenceRefusal, insertAtCursor, INSERT_STRINGS_DE, INSERT_STRINGS_EN } from "../../../../kit-obsidian/insert-at-cursor";
 import { mainMarkdownView } from "../../../../kit-obsidian/main-markdown-view";

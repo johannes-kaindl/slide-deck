@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.1, src/apps/slide-deck/obsidian/image/slot-card.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.162.3, src/apps/slide-deck/obsidian/image/slot-card.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { setIcon } from "obsidian";
 import type { SlideDeckApp } from "../app";
 import { t } from "../../strings";

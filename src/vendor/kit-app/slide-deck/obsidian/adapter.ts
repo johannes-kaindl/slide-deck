@@ -1,9 +1,9 @@
-// vendored from obsidian-kit@0.161.1, src/apps/slide-deck/obsidian/adapter.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.162.3, src/apps/slide-deck/obsidian/adapter.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { resolveLinkTarget } from "../../../kit-obsidian/resolve-link";
 import { restoreFor } from "../../../kit-obsidian/pseudonymizer-call";
 import { readPseudonymizerApi } from "../../../kit-obsidian/capability-apis";
 import { getLang } from "../strings";
-import { type App, TFile } from "obsidian";
+import { getFrontMatterInfo, parseYaml, type App, TFile } from "obsidian";
 import { parseDeck, type DeckDirectives, type SlideDeck } from "../../../deck-core/pure/slide-model";
 import { resolveTheme, type ThemeRegistry } from "../../../deck-core/pure/presets";
 import { binaryToDataUrl, mimeForExtension } from "../../../kit/data-url";
@@ -46,23 +46,29 @@ function shownSource(app: App, source: string): { source: string; notice?: strin
   return outcome.kind === "release" ? { source: outcome.text } : { source, notice: outcome.message };
 }
 
+/** Das eigene `theme:` der Notiz. Mit `text` aus dessen Frontmatter: der metadataCache zieht erst nach dem Speichern nach. Halb getipptes YAML heißt „keins“. */
+function noteTheme(app: App, file: TFile, text?: string): string | undefined {
+  let theme: unknown;
+  if (text === undefined) theme = app.metadataCache.getFileCache(file)?.frontmatter?.theme;
+  else try { theme = (parseYaml(getFrontMatterInfo(text).frontmatter) as { theme?: unknown } | null)?.theme; } catch { /* halb getippt */ }
+  return typeof theme === "string" ? theme : undefined;
+}
+
 /** Load a specific Markdown file as a deck. Returns null for a missing or non-Markdown file. */
 export async function loadDeck(
   app: App, file: TFile | null, defaults?: Partial<DeckDirectives>,
-  /** `plaintext`: Platzhalter des Pseudonymizers zurücksetzen (nur Anzeige und Export; die CLI gibt nichts davon hinaus). */
-  opts?: { registry?: ThemeRegistry; themeKey?: string; plaintext?: boolean },
+  /** `plaintext`: Platzhalter des Pseudonymizers zurücksetzen (nur Anzeige und Export; die CLI gibt nichts davon hinaus).
+   *  `text`: der Text der Notiz, wenn der Aufrufer ihn schon hat (siehe `noteText`); ohne ihn gilt die Platte. */
+  opts?: { registry?: ThemeRegistry; themeKey?: string; plaintext?: boolean; text?: string },
 ): Promise<LoadedDeck | null> {
   if (!file || file.extension !== "md") return null; // only Markdown notes become decks (skip PDFs etc.)
-  const read = await app.vault.read(file);
+  const read = opts?.text ?? await app.vault.read(file);
   const { source, notice } = opts?.plaintext ? shownSource(app, read) : { source: read, notice: undefined };
-  // Which theme's modifiers count has to be known BEFORE parsing — and it is: Obsidian has
-  // already parsed the frontmatter, so `theme:` is readable without touching the deck. An
-  // explicit `themeKey` (preview dropdown, export override) outranks it, because that is the
-  // theme the slides will actually be rendered with.
-  const fmThemeEarly = app.metadataCache.getFileCache(file)?.frontmatter?.theme as unknown;
-  const themeKey = opts?.themeKey
-    ?? (typeof fmThemeEarly === "string" ? fmThemeEarly : undefined)
-    ?? defaults?.theme;
+  // Which theme's modifiers count has to be known BEFORE parsing — and it is: `theme:` is
+  // readable without touching the deck. An explicit `themeKey` (preview dropdown, export
+  // override) outranks it, because that is the theme the slides will actually be rendered with.
+  const frontmatterTheme = noteTheme(app, file, opts?.text);
+  const themeKey = opts?.themeKey ?? frontmatterTheme ?? defaults?.theme;
   const knownModifiers = opts?.registry ? knownModifiersFor(opts.registry, themeKey) : undefined;
   const deck = parseDeck(source, defaults, knownModifiers ? { knownModifiers } : undefined);
   // Embeds vorab zu Data-URLs (synchroner resolveEmbed-Vertrag fürs Core)
@@ -77,8 +83,6 @@ export async function loadDeck(
       try { cache.set(ref, binaryToDataUrl(await app.vault.readBinary(hit.file), hit.file.extension)); } catch { /* missing -> warning later */ }
     }
   }
-  const fmTheme = app.metadataCache.getFileCache(file)?.frontmatter?.theme as unknown;
-  const frontmatterTheme = typeof fmTheme === "string" ? fmTheme : undefined;
   return { deck, resolveEmbed: (ref) => cache.get(ref) ?? null, frontmatterTheme, ...(notice === undefined ? {} : { placeholderNotice: notice }) };
 }
 

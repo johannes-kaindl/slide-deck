@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.1, src/apps/slide-deck/obsidian/hub-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.162.3, src/apps/slide-deck/obsidian/hub-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { ItemView, WorkspaceLeaf } from "obsidian";
 import { buildHubInto, type HubController, type HubPanel } from "../../../kit-obsidian/hub";
 import { PreviewPanel } from "./preview-view";
@@ -32,6 +32,9 @@ export class SlideDeckHubView extends ItemView {
     this.registerEvent(this.app.workspace.on("active-leaf-change", () => {
       this.hub?.notifyFileOpen(this.app.workspace.getActiveFile()?.path ?? null);
     }));
+    // Die Vorschau folgt der Notiz: `quick-preview` kommt aus dem Editor (auch aus den Eigenschaften), bevor Obsidian speichert, `modify` von der Platte (Sync, andere Plugins).
+    this.registerEvent(this.app.workspace.on("quick-preview", (file) => { this.previewPanel.noteChanged(file.path); }));
+    this.registerEvent(this.app.vault.on("modify", (file) => { this.previewPanel.noteChanged(file.path); }));
   }
 
   setTab(id: HubTabId): void { this.hub?.setTab(id); }

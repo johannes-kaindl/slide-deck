@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.1, src/apps/slide-deck/obsidian/preview-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.162.3, src/apps/slide-deck/obsidian/preview-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { MarkdownView, Notice, Platform, setIcon, type TFile } from "obsidian";
 import { openNote } from "../../../kit-obsidian/open-note";
 import { loadDeck } from "./adapter";
@@ -7,18 +7,23 @@ import { PREVIEW_CHROME_CSS } from "../../../deck-core/dom/chrome-css";
 import { exportPdf, exportImages, buildThemedDeck } from "./export";
 import { setNoteTheme } from "./frontmatter-writer";
 import { activeDoc, activeWin } from "./dom-safe";
+import { noteText } from "./note-text";
+import { createLiveTrigger, type LiveTrigger } from "../core/live-trigger";
 import { geometryFor } from "../../../deck-core/pure/geometry";
 import { t } from "../strings";
-import type { SlideDeck } from "../../../deck-core/pure/slide-model";
 import type { SlideDeckApp } from "./app";
 import type { HubPanel } from "../../../kit-obsidian/hub";
 import type { HubTabId } from "./hub-view";
 import { makeActivatable } from "../../../kit-obsidian/activatable";
 
 /** Vorschau-Panel im Hub (UI-STANDARD §8, `buildHubInto`). Mount-once: `mount()` baut die
- *  Toolbar + den Deck-Container genau einmal; `refresh()` (aufgerufen bei jedem `onShow` UND
- *  extern von `main.refreshThemes`/`refreshActivePreview`) tauscht nur den iframe-Inhalt aus —
- *  Rueckbau der ehemaligen `SlideDeckView` (ItemView), jetzt ohne eigenes `contentEl`. */
+ *  Toolbar + den Deck-Container genau einmal; danach tauscht nur `draw()` den iframe aus —
+ *  Rueckbau der ehemaligen `SlideDeckView` (ItemView), jetzt ohne eigenes `contentEl`.
+ *
+ *  Drei Anlässe zeichnen: `refresh()` (jedes `onShow`, der Knopf, extern `main.refreshThemes`/`refreshActivePreview`) nimmt die aktive Notiz und zeichnet immer;
+ *  `noteChanged()` folgt der gezeigten Notiz beim Tippen, entprellt (`core/live-trigger`) und nur, solange die Fläche sichtbar ist; der Theme-Wechsel in der Liste.
+ *  Läufe überlappen: der neueste gewinnt, ältere brechen nach ihrem nächsten Warten ab. Eine Reihe wäre falsch, weil ein Rahmen, dessen Blatt aus dem DOM fällt, nie `load` meldet
+ *  und alles nach ihm festhielte. Das alte Deck bleibt stehen, bis das neue fertig daneben liegt. */
 export class PreviewPanel implements HubPanel<HubTabId> {
   readonly id: HubTabId = "preview";
   get label(): string { return t("hub.tab.preview"); }
@@ -36,10 +41,16 @@ export class PreviewPanel implements HubPanel<HubTabId> {
   private previewFrame?: IsolatedIframe;
   private resizeObs?: ResizeObserver;
   private currentFile: TFile | null = null;
-  private currentDeck: SlideDeck | null = null;
+  /** Was die Fläche zeigt; `null`, wenn die nächste Änderung in jedem Fall neu zeichnen soll (Neu laden, Fehler, im Verborgenen gezeichnet). */
+  private shown: { file: TFile; text: string; tryOn?: string } | null = null;
+  private frameFile: TFile | null = null; // wessen Deck im Rahmen steht: nur dafür gilt die Scrollstelle weiter
+  private live?: LiveTrigger;
+  private missed = false; // im Verborgenen geändert: beim Wiederzeigen nachholen
+  private run = 0;
+  private newest: Promise<void> = Promise.resolve();
+  private themeOptions = "";
   private persistedTheme?: string;   // the note's own frontmatter theme (undefined = none)
   private ephemeralTheme?: string;   // live try-on; never written to disk
-  private resolveEmbedFn: (r: string) => string | null = () => null;
   private geoWidth = 1280;
 
   constructor(private plugin: SlideDeckApp) {}
@@ -52,13 +63,29 @@ export class PreviewPanel implements HubPanel<HubTabId> {
     this.deckEl = this.root.createDiv({ cls: "sd-deck" });
     this.messageEl = this.deckEl.createDiv({ cls: "sd-message" });
     this.deckHost = this.deckEl.createDiv({ cls: "sd-deck-host" });
-    this.resizeObs = new ResizeObserver(() => this.fitToWidth());
+    // Das Fenster des Blatts, bei jedem Stellen neu gefragt: ein Blatt kann in ein Pop-out ziehen, und die Zeitgeber eines geschlossenen Fensters laufen nicht.
+    this.live = createLiveTrigger(() => { if (this.deckEl.isShown()) void this.draw(); else this.missed = true; }, {
+      setTimeout: (fn, ms) => { const { win } = this.deckEl; return { win, id: win.setTimeout(fn, ms) }; },
+      clearTimeout: ({ win, id }) => { win.clearTimeout(id); },
+    });
+    this.resizeObs = new ResizeObserver(() => {
+      this.fitToWidth();
+      // Eine zugeklappte Seitenleiste oder ein geschlossenes Drawer-Blatt kommt ohne `onShow` zurück, aber mit neuer Größe. Entprellt, damit das Aufziehen nicht ruckelt.
+      if (this.missed && this.deckEl.isShown()) { this.missed = false; this.live?.schedule(); }
+    });
     this.resizeObs.observe(this.deckEl);
   }
 
   onShow(): void { void this.refresh(); }
 
+  /** Eine Notiz hat sich geändert, im Editor oder auf der Platte. Nur die gezeigte zählt. */
+  noteChanged(path: string): void {
+    if (this.currentFile?.path === path) this.live?.schedule();
+  }
+
   destroy(): void {
+    this.run++; // ein laufendes Zeichnen räumt seinen Rahmen selbst weg
+    this.live?.dispose();
     this.resizeObs?.disconnect();
     this.disposeFrame();
     this.warnEl?.empty();
@@ -87,7 +114,7 @@ export class PreviewPanel implements HubPanel<HubTabId> {
     const themeRow = bar.createDiv({ cls: "sd-tb-row sd-tb-theme-row" });
     themeRow.createSpan({ cls: "sd-tb-label", text: t("toolbar.theme") });
     this.themeSelect = themeRow.createEl("select", { cls: "sd-toolbar-theme" });
-    this.themeSelect.addEventListener("change", () => { this.ephemeralTheme = this.themeSelect.value; void this.rerenderTheme(); });
+    this.themeSelect.addEventListener("change", () => { this.ephemeralTheme = this.themeSelect.value; void this.draw(); });
     const refreshBtn = themeRow.createEl("button", { cls: "sd-toolbar-btn sd-tb-iconbtn" });
     setIcon(refreshBtn.createSpan({ cls: "sd-toolbar-icon" }), "refresh-cw");
     refreshBtn.setAttribute("aria-label", t("toolbar.refresh"));
@@ -116,66 +143,119 @@ export class PreviewPanel implements HubPanel<HubTabId> {
 
   /** Rebuild the theme dropdown options from the registry and select the effective theme. */
   private syncThemeControls(): void {
-    this.themeSelect.empty();
-    for (const e of this.plugin.themeStore.getThemes()) this.themeSelect.createEl("option", { value: e.key, text: e.label ?? e.key });
+    const themes = this.plugin.themeStore.getThemes().map((e) => ({ value: e.key, text: e.label ?? e.key }));
+    // Nur bei neuer Liste: beim Tippen zeichnet die Vorschau alle paar Sekunden, ein offenes Menü verlöre sonst seine Einträge.
+    const options = JSON.stringify(themes);
+    if (options !== this.themeOptions) {
+      this.themeSelect.empty();
+      for (const o of themes) this.themeSelect.createEl("option", o);
+      this.themeOptions = options;
+    }
     this.themeSelect.value = this.effectiveTheme;
     this.sourceLabel.setText(this.dirty ? `● ${t("source.unsaved")}` : `ⓘ ${this.persistedTheme ? t("source.frontmatter") : t("source.default")}`);
     this.sourceLabel.toggleClass("sd-source-dirty", this.dirty);
     this.setBtn.toggle(this.dirty && !!this.currentFile);
   }
 
+  /** Nimmt die aktive Notiz, verwirft ein probiertes Theme und zeichnet in jedem Fall neu. */
   async refresh(): Promise<void> {
-    try {
-      const active = this.plugin.app.workspace.getActiveFile();
-      this.currentFile = active && active.extension === "md" ? active : null;
-      this.fileLabel.setText(this.currentFile ? this.currentFile.basename : "");
-      this.ephemeralTheme = undefined; // a fresh load drops any try-on
-      // Ohne themeKey: `ephemeralTheme` ist eine Zeile darueber zurueckgesetzt, es gilt also
-      // Frontmatter bzw. Default. Ein spaeterer Dropdown-Wechsel rendert nur neu (`rerenderTheme`)
-      // und parst nicht erneut — die Modifier-Meldungen bleiben die des geladenen Themes.
-      const loaded = await loadDeck(this.plugin.app, this.currentFile, { theme: this.plugin.settings.defaultTheme, minFontPx: this.plugin.settings.minFontPx }, { registry: this.plugin.themeStore.getMap(), plaintext: true });
-      this.warnEl.empty();
-      this.messageEl.empty();
-      this.messageEl.removeClass("sd-error");
-      this.disposeFrame();
-      if (!loaded) { this.currentDeck = null; this.persistedTheme = undefined; this.syncThemeControls(); this.messageEl.setText(t("preview.hint")); return; }
-      if (loaded.deck.slides.length === 0) { this.currentDeck = null; this.persistedTheme = loaded.frontmatterTheme; this.syncThemeControls(); this.messageEl.setText(t("preview.empty")); return; }
-      this.currentDeck = loaded.deck;
-      this.persistedTheme = loaded.frontmatterTheme;
-      this.resolveEmbedFn = loaded.resolveEmbed;
-      this.geoWidth = geometryFor(loaded.deck.directives.aspect).width;
-      await this.renderCurrent();
-    } catch (e) {
-      this.currentDeck = null;
-      this.resolveEmbedFn = () => null;
-      this.syncThemeControls();
-      this.disposeFrame();
-      this.messageEl.empty();
-      this.messageEl.addClass("sd-error");
-      this.messageEl.setText(t("preview.error", String(e)));
+    const active = this.plugin.app.workspace.getActiveFile();
+    this.currentFile = active && active.extension === "md" ? active : null;
+    this.fileLabel.setText(this.currentFile ? this.currentFile.basename : "");
+    this.ephemeralTheme = undefined; // a fresh load drops any try-on
+    this.shown = null;
+    await this.draw();
+  }
+
+  /** Zeichnet die gezeigte Notiz, wie sie gerade dasteht. Wer darauf wartet, wartet auf die neueste Zeichnung, auch wenn die eigene überholt wurde. */
+  private async draw(): Promise<void> {
+    let last = this.newest = this.drawOnce(++this.run);
+    for (;;) {
+      await last;
+      if (last === this.newest) return;
+      last = this.newest;
     }
   }
 
-  /** Re-render only because the theme try-on changed — reuse the loaded deck. */
-  private async rerenderTheme(): Promise<void> {
-    if (!this.currentDeck) { this.syncThemeControls(); return; }
-    await this.renderCurrent();
+  private async drawOnce(run: number): Promise<void> {
+    const { app, settings, themeStore } = this.plugin;
+    const { currentFile: file, ephemeralTheme: tryOn } = this;
+    const doc = this.deckHost.ownerDocument;
+    const clock = this.deckEl.win.performance;
+    const overtaken = (): boolean => run !== this.run;
+    let next: IsolatedIframe | undefined;
+    try {
+      const text = file ? await noteText(app, file) : "";
+      const { shown } = this;
+      if (overtaken() || (shown?.file === file && shown?.text === text && shown?.tryOn === tryOn)) return;
+      const started = clock.now();
+      // Ein probiertes Theme bestimmt auch, welche Modifier das Deck kennt: es ist das, mit dem gezeichnet wird.
+      const loaded = await loadDeck(app, file, { theme: settings.defaultTheme, minFontPx: settings.minFontPx }, { registry: themeStore.getMap(), themeKey: tryOn, plaintext: true, text });
+      if (overtaken()) return;
+      this.persistedTheme = loaded?.frontmatterTheme;
+      if (!loaded || loaded.deck.slides.length === 0) { this.showMessage(t(loaded ? "preview.empty" : "preview.hint")); this.settle(file, text, tryOn); return; }
+      const { deck, resolveEmbed } = loaded;
+      const built = await buildThemedDeck(doc, { deck: { ...deck, directives: { ...deck.directives, theme: this.effectiveTheme } }, resolveEmbed }, themeStore.getMap(), settings.customCss);
+      this.removeMermaidLeftovers();
+      if (overtaken()) return;
+      const bodyHtml = `<div class="sd-deck-inner">${built.slidesHtml.join("")}</div>`;
+      const width = geometryFor(deck.directives.aspect).width;
+      next = await createIsolatedDeckIframe(doc, { css: built.css, extraCss: PREVIEW_CHROME_CSS, bodyHtml, width, mount: this.deckHost });
+      if (overtaken()) return;
+
+      // Ab hier ohne Warten: der neue Rahmen liegt fertig neben dem alten, der Tausch steht in einem Bild.
+      const { scrollTop, scrollLeft } = this.deckEl;
+      next.iframe.addClass("sd-deck-iframe");
+      next.iframe.style.setProperty("height", `${next.contentDoc.documentElement.scrollHeight}px`);
+      next.reveal();
+      this.disposeFrame();
+      this.previewFrame = next;
+      next = undefined;
+      this.geoWidth = width;
+      this.showMessage("");
+      this.showWarnings(built);
+      this.fitToWidth();
+      const kept = this.frameFile === file;
+      this.deckEl.scrollTop = kept ? scrollTop : 0;
+      this.deckEl.scrollLeft = kept ? scrollLeft : 0;
+      this.frameFile = file;
+      this.settle(file, text, tryOn);
+      this.live?.cost(clock.now() - started);
+    } catch (e) {
+      if (overtaken()) return;
+      this.showMessage(t("preview.error", String(e)), true);
+      this.shown = null;
+      this.syncThemeControls();
+    } finally { next?.dispose(); }
   }
 
-  /** Render currentDeck with the effective theme into a fresh iframe + sync toolbar state. */
-  private async renderCurrent(): Promise<void> {
-    if (!this.currentDeck) return;
-    const deck: SlideDeck = { ...this.currentDeck, directives: { ...this.currentDeck.directives, theme: this.effectiveTheme } };
-    this.warnEl.empty();
+  /** Die Zeichnung steht. In einer versteckten Fläche hat der Rahmen keine Höhe: dann gilt sie nicht und wird beim Wiederzeigen wiederholt. */
+  private settle(file: TFile | null, text: string, tryOn: string | undefined): void {
+    this.missed = !this.deckEl.isShown();
+    this.shown = file && !this.missed ? { file, text, tryOn } : null;
+    this.syncThemeControls();
+  }
+
+  /** Ein Satz statt des Decks (Hinweis, leere Notiz, Fehler); leer nimmt den alten weg und lässt das Deck stehen. */
+  private showMessage(text: string, error = false): void {
+    this.messageEl.empty();
+    this.messageEl.toggleClass("sd-error", error);
+    if (!text) return;
     this.disposeFrame();
-    const { slidesHtml, css, warnings, customCssNotice, themeCssNotice } = await buildThemedDeck(activeDoc(), { deck, resolveEmbed: this.resolveEmbedFn }, this.plugin.themeStore.getMap(), this.plugin.settings.customCss);
-    const bodyHtml = `<div class="sd-deck-inner">${slidesHtml.join("")}</div>`;
-    this.previewFrame = await createIsolatedDeckIframe(this.deckHost.ownerDocument, { css, extraCss: PREVIEW_CHROME_CSS, bodyHtml, width: this.geoWidth, mount: this.deckHost });
-    this.previewFrame.iframe.addClass("sd-deck-iframe");
-    const ch = this.previewFrame.contentDoc.documentElement.scrollHeight;
-    this.previewFrame.iframe.style.setProperty("height", `${ch}px`);
-    this.fitToWidth();
-    this.previewFrame.reveal();
+    this.warnEl.empty();
+    this.messageEl.setText(text);
+  }
+
+  /** Mermaid legt je Diagramm, das es nicht zeichnen kann, sein Fehlerbild in den `body` des Hauptfensters und lässt es dort liegen. Beim Mitlaufen ist ein halb getipptes
+   *  Diagramm der Normalfall, und es würden immer mehr. Nur Fehlerbilder: ein Export daneben kann gerade zeichnen. */
+  private removeMermaidLeftovers(): void {
+    for (const el of Array.from(this.plugin.app.workspace.rootSplit.doc.querySelectorAll("body > div[id^='dsd-mm-']"))) {
+      if (el.querySelector("svg[aria-roledescription='error']")) el.remove();
+    }
+  }
+
+  private showWarnings({ warnings, customCssNotice, themeCssNotice }: Awaited<ReturnType<typeof buildThemedDeck>>): void {
+    this.warnEl.empty();
     // Das eigene CSS fehlt in der Vorschau wie im Export (Wache des Kits): eine Zeile mit Zeile und Ziel, solange es fehlt, nicht ein Hinweis je Neuzeichnen.
     if (customCssNotice !== null) {
       const row = this.warnEl.createDiv({ cls: "sd-warn sd-warn-custom-css sd-warn-sev-warn", text: `● ${customCssNotice}` });
@@ -197,7 +277,6 @@ export class PreviewPanel implements HubPanel<HubTabId> {
       row.setAttribute("title", t(`warn.severity.${w.severity}`));
       if (w.sourceLine !== undefined) makeActivatable(row, () => this.jumpTo(w.sourceLine!));
     }
-    this.syncThemeControls();
   }
 
   /** Write the effective theme into the note's frontmatter (explicit commit). */

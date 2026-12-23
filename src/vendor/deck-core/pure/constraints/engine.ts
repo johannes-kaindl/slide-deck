@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.1, src/vendor/deck-core/pure/constraints/engine.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.162.3, src/vendor/deck-core/pure/constraints/engine.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // vendored from deck-core@0.16.1, src/pure/constraints/engine.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
 // src/core/constraints/engine.ts
 import type { FitResult } from "../layout/fit";

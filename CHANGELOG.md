@@ -4,6 +4,24 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 ## [Unreleased]
 
+### Added
+
+- **The preview updates as you edit.** It redraws shortly after you stop typing, and every two seconds while you keep typing, without a click on **Refresh**. Your place in the preview stays, and so does a theme you are only trying out. Changes that arrive by sync or from another plugin show up as well. Large decks with many diagrams wait a little longer, so that typing stays smooth.
+
+### Changed
+
+- PDF and image export contain what you just typed, even if Obsidian has not saved the note yet.
+- When you try out a theme, the warnings use that theme's own modifiers.
+- **Generate** tab: when the endpoint you chose is switched off, deleted or without its key and no other one is available, the model row says so instead of showing "Automatic".
+
+### Fixed
+
+- Unfinished Mermaid diagrams no longer leave error images behind in Obsidian's window.
+
+### Documentation
+
+- How it works: on mobile the PDF is built by the plugin, one page per slide (the section still described an HTML file).
+
 ## [0.31.4] — 2026-12-22
 
 ### Changed
