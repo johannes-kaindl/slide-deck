@@ -4,6 +4,8 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 ## [Unreleased]
 
+## [0.32.0] — 2026-12-23
+
 ### Added
 
 - **The preview updates as you edit.** It redraws shortly after you stop typing, and every two seconds while you keep typing, without a click on **Refresh**. Your place in the preview stays, and so does a theme you are only trying out. Changes that arrive by sync or from another plugin show up as well. Large decks with many diagrams wait a little longer, so that typing stays smooth.
