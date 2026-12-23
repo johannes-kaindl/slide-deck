@@ -14,6 +14,10 @@ Die ersten beiden (Fit-or-warn, feste Geometrie) stehen im Kern.
 
 - **Accessible Callouts:** Bedeutung wird redundant kodiert (Rahmenfarbe + geometrische Form + Label-Wort), nicht nur per Farbe (erfüllt WCAG 1.4.1).
 
+- **Callout-Farben im Preset `kogane`:** Info und Tipp sind nur subtil warm (`#8faa7e`, `#aeb072`). Wärmere Varianten harmonierten besser mit dem goldenen Grundton, ließen aber Info, Tipp und Warnung ineinander verschwimmen; die Trennung der Bedeutungen geht vor.
+
+- **Ausgewählte Sprachen statt des ganzen highlight.js:** Der Vollimport bringt rund 190 Grammatiken mit, die sich nicht wegschütteln lassen (Registrierung per Seiteneffekt), und hob `main.js` über die Größe, bis zu der Obsidian Sync Dateien überträgt. Der Kern registriert deshalb zwanzig Sprachen; eine nicht gelistete Sprache erscheint als unkolorierter Code ohne Fehler. Die Liste steht in `pure/render/hljs.ts`.
+
 - **Phase 2 (LLM) ist umgesetzt:** das Panel „Erzeugen“ und der Befehl `generate-deck` verwandeln eine Notiz mit einem konfigurierbaren LLM-Endpunkt in ein Deck; die Folien selbst entstehen weiterhin lokal.
 
 ## Warum der Folienkern ein eigenes Repo ist
