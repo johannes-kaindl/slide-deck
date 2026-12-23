@@ -209,23 +209,23 @@ async function nachher(cdp: Cdp, mobil: boolean): Promise<Rect> {
 
 /** Ein Theme in der Liste probieren: die Folien wechseln, „unsaved“ und „Set“ erscheinen. Die Liste selbst ist ein Systemmenue und wird nicht gezeigt. */
 async function bedienung(cdp: Cdp, mobil: boolean): Promise<Rect> {
-  await zeige(cdp, "Garden plan.md", { mobil, anzahl: 3, folie: 300, editor: 400, hoehe: 860 });
+  await zeige(cdp, "Garden plan.md", { mobil, anzahl: 3, folie: 260, editor: 400, hoehe: 860 });
   await cdp.evaluate(`
     ${VORSCHAU}
     const liste = blatt.view.containerEl.querySelector("select.sd-toolbar-theme");
-    liste.value = "sumi";
+    liste.value = "crimson-dark";
     liste.dispatchEvent(new Event("change"));
     return true;
   `);
-  // Schwarz ist der Folienhintergrund von sumi: erst dann steht das neue Deck.
+  // #0f0808 ist der Folienhintergrund von crimson-dark: erst dann steht das neue Deck.
   const da = await pollUntil<boolean>(cdp, `
     ${VORSCHAU}
     const set = blatt.view.containerEl.querySelector(".sd-toolbar-set");
     const folie = deck && deck.querySelector(".sd-slide");
     return !!folie && !!blatt.view.containerEl.querySelector(".sd-source-dirty") && set.getBoundingClientRect().width > 1
-      && deck.defaultView.getComputedStyle(folie).backgroundColor === "rgb(0, 0, 0)";
+      && deck.defaultView.getComputedStyle(folie).backgroundColor === "rgb(15, 8, 8)";
   `, 15_000, 250);
-  if (!da) throw new Error("bedienung: sumi, „unsaved“ und „Set“ stehen nicht in der Vorschau");
+  if (!da) throw new Error("bedienung: crimson-dark, „unsaved“ und „Set“ stehen nicht in der Vorschau");
   // Ein Systemmenue schneidet seinen Text stumm ab; der Name des Themes muss ganz im Feld stehen.
   const fehlt = await cdp.evaluate<number>(`
     ${VORSCHAU}

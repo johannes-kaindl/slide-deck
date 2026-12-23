@@ -106,7 +106,7 @@ State: default theme in dark, slides in their built-in themes, no ribbon, no sta
 | `tippen-zu-folie/` | Sequence: the lines of **Spring plan** beside its slide, `- Plant beans` is typed, the slide shows the third point without a click. The run fails unless the preview follows by itself and the file holds the line. |
 | `ergebnis` | **Garden plan** and its slides in the preview. |
 | `vorher`, `nachher` | **Harvest** as Markdown and as a slide. |
-| `bedienung` | Theme `sumi` tried in the preview: dark slides, “unsaved” and **Set**. The theme list is a system menu and is not pictured. |
+| `bedienung` | Theme `crimson-dark` tried in the preview: dark slides, “unsaved” and **Set**. The theme list is a system menu and is not pictured. |
 | `kachel-titel`, `kachel-zahl`, `kachel-zitat`, `kachel-abschnitt` | One slide each: title (`kami`), one big number (`kogane`), quote (`sumi`), section (`kairo`). |
 | `<name>-mobil` | The same on the phone, whole screen; no `kachel-abschnitt-mobil`. |
 
