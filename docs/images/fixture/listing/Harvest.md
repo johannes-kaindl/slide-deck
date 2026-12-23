@@ -6,4 +6,3 @@ aspect: 4:3
 
 - Dig potatoes
 - Store apples
-- Dry the beans
