@@ -269,6 +269,17 @@ const DT1_NAME = "DT1 Denk-Test: bei einem Claude-Endpunkt steht die Zeile nicht
 const PD1_NAME = "PD1 Mobiler PDF-Export: ein Raster-PDF mit einer Seite je Folie im versteckten Ordner, keine HTML-Datei, kein Skript aus der Notiz laeuft";
 const PD1_NOTE = "smoke-pd1.md";
 /** PS1 — Platzhalter des Pseudonymizers in Vorschau (ein Fake der API v1 im Plugin-Register; das Plugin selbst ist nicht installiert). */
+const A9_NAME = "A9 Tippen in der offenen Notiz: die Folie zeigt es von selbst, ohne Refresh, der Fokus bleibt im Editor und kein Bild ist leer";
+const A10_NAME = "A10 Die Scrollstelle der Vorschau bleibt beim Mitlaufen stehen";
+const A11_NAME = "A11 Zugeklappte Seitenleiste: eine Aenderung von aussen zeichnet nichts und erscheint beim Aufklappen";
+const LIVE_NOTE = "smoke-mitlaufen.md";
+const LIVE_WORT = "mitlaufend";
+/** Jede dritte Folie traegt ein Diagramm: ein reines Textdeck zeichnet in einem Bild, und eine leere Flaeche zwischen altem und neuem Deck fiele nicht auf (Gegenprobe 2026-12-23). */
+const LIVE_MD = ["---", "theme: kami", "---", "", Array.from({ length: 12 }, (_, i) =>
+  `# Folie ${i + 1}\n\n` + (i % 3 === 1 ? `\`\`\`mermaid\nflowchart LR\n  A[Start ${i}] --> B{Ok?}\n  B --> C[Ende]\n\`\`\`` : "- Punkt eins\n- Punkt zwei")).join("\n\n---\n\n"), ""].join("\n");
+/** Frist fuer A9: Pause (400 ms, bei teurem Zeichnen das Doppelte seiner Dauer) plus Zeichnen, mit Luft fuer Mermaids ersten Aufruf und eine ausgelastete Maschine. */
+const LIVE_FRIST_MS = 2000;
+
 const PS1_NAME = "PS1 Pseudonymizer: die Vorschau zeigt Klartext bei \"Klartext zeigen\", Platzhalter sonst; die Notiz bleibt unveraendert";
 const PS1_NOTE = "smoke-ps1.md";
 /** BE1 — der Auswahl-Dialog von „Bildplatz einfuegen“ (`pickItem` des Kits). */
@@ -325,6 +336,7 @@ const ABSCHNITT_PUNKTE: Record<string, readonly string[]> = {
     "A6 Overflow-Folie traegt den roten Streifen, Warnzeile den Schwere-Namen als title",
     "A7 Theme-Dropdown wirkt sofort und laesst die Notiz in Ruhe",
     "A8 Eigener Layoutname: Hinweiszeile (info), aber kein Streifen an der Folie",
+    A9_NAME, A10_NAME, A11_NAME,
   ],
   mermaid: [
     "M1 Ordner-Theme faerbt das Diagramm ueber seine Tokens",
@@ -820,8 +832,113 @@ const vorschau: Section = {
         : `Folie ${REGRESSION_CUSTOM_LAYOUT + 1}: ${ohneStreifen ? "kein Streifen" : "GESTREIFT"} (${eigen.klassen})` +
           ` · info-Zeile ${infoZeile ? `"${infoZeile.text.slice(0, 70)}" title="${infoZeile.title}"` : "FEHLT"}`,
     );
+
+    await vorschauLaeuftMit(cdp);
   },
 };
+
+interface Mitlauf {
+  ms: number | null; gespeichert: boolean | null; titel: string; fokus: boolean; eingaben: number;
+  bilder: number; leereBilder: number; wechsel: number; top0: number; top: number; spruenge: number; ueberhang: number;
+}
+
+/** A9 bis A11: die Vorschau folgt der Notiz. Getippt wird echt (`Input.insertText`), gemessen in der Seite selbst: ein Zaehler je Bild sieht, ob die Flaeche zwischendurch leer ist oder springt, und
+ *  die Zeit laeuft ab dem letzten `editor-change`, nicht ab der Antwort des CDP. `view.refresh()` faellt nur beim Oeffnen, danach nie: was sich danach aendert, kam von selbst. */
+async function vorschauLaeuftMit(cdp: Cdp): Promise<void> {
+  const neu = await cdp.evaluate<boolean>(`
+    const da = app.vault.getAbstractFileByPath(${JSON.stringify(LIVE_NOTE)});
+    if (da) await app.vault.modify(da, ${JSON.stringify(LIVE_MD)}); else await app.vault.create(${JSON.stringify(LIVE_NOTE)}, ${JSON.stringify(LIVE_MD)});
+    await new Promise((r) => setTimeout(r, 600));
+    return !da;
+  `);
+  if (neu) erzeugtePfade.push(LIVE_NOTE);
+  await openPreview(cdp, LIVE_NOTE);
+
+  await cdp.evaluate(`
+    ${DECK_DOC}
+    const flaeche = leaf.view.containerEl.querySelector(".sd-deck");
+    flaeche.scrollTop = Math.round((flaeche.scrollHeight - flaeche.clientHeight) / 2);
+    const editor = app.workspace.activeEditor.editor;
+    const zeile = editor.getValue().split("\\n").indexOf("# Folie 3");
+    editor.setCursor({ line: zeile, ch: "# Folie 3".length });
+    editor.focus();
+    const m = window.__sdMitlauf = { an: true, letzte: 0, da: 0, eingaben: 0, gespeichert: null, bilder: 0, leereBilder: 0, wechsel: 0, top0: flaeche.scrollTop, spruenge: 0, rahmen: frame };
+    m.ref = app.workspace.on("editor-change", () => { m.eingaben++; m.letzte = performance.now(); });
+    const jeBild = () => {
+      if (!m.an) return;
+      const rahmen = [...flaeche.querySelectorAll("iframe.sd-deck-iframe:not(.sd-iso-frame-offscreen)")];
+      const folie = rahmen.length === 1 && rahmen[0].contentDocument && rahmen[0].contentDocument.querySelectorAll(".sd-slide")[2];
+      m.bilder++;
+      if (!folie || rahmen[0].getBoundingClientRect().height < 10) m.leereBilder++;
+      if (rahmen[0] && rahmen[0] !== m.rahmen) { m.rahmen = rahmen[0]; m.wechsel++; }
+      if (Math.abs(flaeche.scrollTop - m.top0) > 1) m.spruenge++;
+      if (!m.da && folie && folie.textContent.includes("Folie 3" + ${JSON.stringify(LIVE_WORT)})) {
+        m.da = performance.now();
+        app.vault.adapter.read(${JSON.stringify(LIVE_NOTE)}).then((t) => { m.gespeichert = t.includes(${JSON.stringify(LIVE_WORT)}); });
+      }
+      requestAnimationFrame(jeBild);
+    };
+    requestAnimationFrame(jeBild);
+    return true;
+  `);
+  for (const z of LIVE_WORT) {
+    await cdp.send("Input.insertText", { text: z });
+    await new Promise((r) => setTimeout(r, 60));
+  }
+  await pollUntil<boolean>(cdp, `return window.__sdMitlauf.da > 0;`, 10_000, 250);
+  const lauf = await cdp.evaluate<Mitlauf>(`
+    await new Promise((r) => setTimeout(r, 300));
+    ${DECK_DOC}
+    const flaeche = leaf.view.containerEl.querySelector(".sd-deck");
+    const m = window.__sdMitlauf;
+    m.an = false;
+    app.workspace.offref(m.ref);
+    delete window.__sdMitlauf;
+    const folie = deck ? deck.querySelectorAll(".sd-slide")[2] : null;
+    const kopf = folie && folie.querySelector("h1");
+    return {
+      ms: m.da ? Math.round(m.da - m.letzte) : null, gespeichert: m.gespeichert, titel: kopf ? kopf.textContent.trim() : "", fokus: app.workspace.activeEditor.editor.hasFocus(), eingaben: m.eingaben,
+      bilder: m.bilder, leereBilder: m.leereBilder, wechsel: m.wechsel, top0: m.top0, top: flaeche.scrollTop, spruenge: m.spruenge, ueberhang: flaeche.scrollHeight - flaeche.clientHeight,
+    };
+  `);
+  record(
+    A9_NAME,
+    lauf.ms !== null && lauf.ms <= LIVE_FRIST_MS && lauf.titel === `Folie 3${LIVE_WORT}` && lauf.fokus && lauf.bilder > 0 && lauf.leereBilder === 0,
+    `${lauf.eingaben} Eingaben · ${lauf.ms === null ? "die Folie zeigt sie nicht" : `Folie zeigt sie ${lauf.ms} ms nach der letzten (Frist ${LIVE_FRIST_MS})`} · Titel "${lauf.titel}"` +
+      ` · Fokus im Editor: ${lauf.fokus} · ${lauf.wechsel} Rahmenwechsel · leere Bilder ${lauf.leereBilder} von ${lauf.bilder} · auf der Platte schon da: ${lauf.gespeichert}` +
+      (lauf.ms === null ? ` · ${await diagnose(cdp)}` : ""),
+  );
+  // Ohne Ueberhang oder ohne Rahmenwechsel gaebe es nichts zu halten: beides gehoert zum Punkt.
+  record(
+    A10_NAME,
+    lauf.top0 > 50 && lauf.ueberhang > 50 && lauf.wechsel > 0 && lauf.spruenge === 0 && Math.abs(lauf.top - lauf.top0) <= 1,
+    `scrollTop ${lauf.top0} → ${lauf.top} (Ueberhang ${lauf.ueberhang} px) · abweichende Bilder ${lauf.spruenge} von ${lauf.bilder} · ${lauf.wechsel} Rahmenwechsel`,
+  );
+
+  // A11: zugeklappt gibt es kein onShow beim Wiederzeigen. Gewartet wird laenger als Pause und Obergrenze zusammen, damit "nichts gezeichnet" eine Aussage ist.
+  const zu = await cdp.evaluate<{ verborgen: boolean; gezeichnet: boolean; ms: number | null; fehler?: string }>(`
+    ${DECK_DOC}
+    if (!frame) return { verborgen: false, gezeichnet: false, ms: null, fehler: "kein Deck-iframe" };
+    const flaeche = leaf.view.containerEl.querySelector(".sd-deck");
+    const zeigt = () => { const f = flaeche.querySelector("iframe.sd-deck-iframe"); return Boolean(f && f.contentDocument && f.contentDocument.body.textContent.includes("VONAUSSEN")); };
+    app.workspace.rightSplit.collapse();
+    await new Promise((r) => setTimeout(r, 500));
+    const verborgen = flaeche.offsetParent === null;
+    const datei = app.vault.getAbstractFileByPath(${JSON.stringify(LIVE_NOTE)});
+    await app.vault.process(datei, (t) => t.replace("# Folie 5", "# VONAUSSEN"));
+    await new Promise((r) => setTimeout(r, 2600));
+    const gezeichnet = flaeche.querySelector("iframe.sd-deck-iframe") !== frame;
+    app.workspace.rightSplit.expand();
+    const start = performance.now();
+    while (!zeigt() && performance.now() - start < 8000) await new Promise((r) => setTimeout(r, 25));
+    return { verborgen, gezeichnet, ms: zeigt() ? Math.round(performance.now() - start) : null };
+  `);
+  record(
+    A11_NAME,
+    zu.verborgen && !zu.gezeichnet && zu.ms !== null,
+    zu.fehler ?? `Flaeche verborgen: ${zu.verborgen} · im Verborgenen gezeichnet: ${zu.gezeichnet} · ${zu.ms === null ? "erscheint nach dem Aufklappen NICHT" : `erscheint ${zu.ms} ms nach dem Aufklappen`}`,
+  );
+}
 
 /** M — Mermaid-Farben eines ORDNER-Themes. Der Prueffall, den `deck-core` strukturell nicht
  *  fuehren kann: `mermaidVarsFromDocument` haengt eine `.sd-slide`-Sonde ins Deck-Dokument und
