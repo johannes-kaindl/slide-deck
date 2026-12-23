@@ -95,6 +95,11 @@ function compress(file) {
 }
 
 const only = process.argv.slice(2);
+// `npm run shots -- --setup` ist der gemeinsame Aufruf des Aufnahmelaufs (messlauf.sh): den Vault baut shots-obsidian.ts.
+if (only.includes("--setup")) {
+  execFileSync("npm", ["run", "shots:obsidian", "--", "--setup"], { stdio: "inherit" });
+  process.exit(0);
+}
 const names = only.length ? only : Object.keys(SHOTS).filter((n) => !n.startsWith("_"));
 for (const n of names) if (!SHOTS[n]) throw new Error(`unbekanntes Bild: ${n} (bekannt: ${Object.keys(SHOTS).join(", ")})`);
 

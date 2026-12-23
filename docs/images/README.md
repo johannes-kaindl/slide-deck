@@ -94,3 +94,23 @@ Beim Aufnehmen gefunden, nicht beim Aufnehmen verursacht:
 | `note` und `info` tragen dasselbe Symbol (ℹ). Die Redundanz-Zusage (Farbe + **Form** + Label) trägt zwischen diesen beiden nur über das Label. | `callouts.png` |
 
 Behoben und deshalb nicht mehr in der Liste: der Titel von `cover-image` war auf hellen Themes dunkel auf dunklem Grund. Seit deck-core 0.6.2 hat er eine eigene, themefreie Tinte (`--sd-cover-fg`); am 2026-12-23 mit deck-core 0.16.1 in allen neun Themes gerendert und lesbar (Gegenprobe für `kami` und `kogane`: `npm run shots _cover-check`).
+
+## Store listing
+
+The pictures for the Obsidian store and the README clip are composed in clipwerk from recordings of this repo, made by `scripts/listing.ts` (`npm run listing`). It never touches the images above. The output (`out/listing/`) is not tracked; next to each picture lies a JSON file with its size, the font size of the main spot, commit, versions and date.
+
+State: default theme in dark, slides in their built-in themes, no ribbon, no status bar, source mode with 18 px, zoom 100 %. Desktop shows the note on the left and the preview in the right sidebar; the phone is Obsidian's mobile emulation, 440 × 956, where editor and preview are two separate screens. The emulation is not the device. The notes come from `fixture/listing/` (invented, about 20 characters per line); the driver writes them into the staging vault and deletes them afterwards.
+
+| Recording | Must show |
+|---|---|
+| `tippen-zu-folie/` | Sequence: the lines of **Spring plan** beside its slide, `- Plant beans` is typed, the slide shows the third point without a click. The run fails unless the preview follows by itself and the file holds the line. |
+| `ergebnis` | **Garden plan** and its slides in the preview. |
+| `vorher`, `nachher` | **Harvest** as Markdown and as a slide. |
+| `bedienung` | Theme `kogane` tried in the preview: dark slides, “unsaved” and **Set**. The theme list is a system menu and is not pictured. |
+| `kachel-titel`, `kachel-zahl`, `kachel-zitat`, `kachel-abschnitt` | One slide each: title (`kami`), one big number (`kogane`), quote (`sumi`), section (`kairo`). |
+| `<name>-mobil` | The same on the phone, whole screen; no `kachel-abschnitt-mobil`. |
+
+```bash
+npm run build && npm run shots -- --setup
+npm run listing -- --port <port>                    # everything; --only tippen-zu-folie,ergebnis for a selection
+```

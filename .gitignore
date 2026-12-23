@@ -18,3 +18,7 @@ _visual/
 
 # GUI-Smoke: gebündeltes Zwischenprodukt von scripts/gui-smoke.ts
 .gui-smoke.mjs
+
+# Store-Aufnahmen (npm run listing): Buendel und Rohmaterial fuer clipwerk
+.listing.mjs
+out/
