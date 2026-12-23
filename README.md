@@ -286,6 +286,7 @@ If the **LLM Endpoint Manager** plugin is installed, the endpoints (and their ke
 - **Reachability pings, model lists and the model's context length** are requested when you open the generation dialog (or press refresh in its model row) or the settings tab (the settings tab shows the context length under each endpoint row that has a model). These are automatic requests to the configured endpoint(s).
 - **Note contents are sent only when you press "Generate".** Secrets in the text (private keys, bearer tokens, API keys) are replaced by placeholders on the way out; the generated deck gets the originals back.
 - No telemetry, no analytics, no third-party services.
+- **Web resources in your note** (for example `![](https://…)` or raw HTML) are loaded from their server by Obsidian when the slide is shown or exported. Custom CSS and theme files that would load something from outside are left out, with a notice.
 
 ### Server CORS
 

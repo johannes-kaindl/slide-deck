@@ -285,6 +285,7 @@ Ist das Plugin **LLM Endpoint Manager** installiert, kommen die Endpunkte (samt 
 - **Erreichbarkeits-Pings, Modell-Listen und die Kontextlänge des Modells** werden abgefragt, wenn du den Erzeugen-Dialog (oder die Aktualisieren-Taste seiner Modellzeile) oder den Einstellungs-Tab öffnest (der Einstellungs-Tab zeigt die Kontextlänge unter jeder Endpunkt-Zeile mit Modell). Das sind automatische Requests an die konfigurierten Endpoints.
 - **Notiz-Inhalte werden nur beim Klick auf „Erzeugen" gesendet.** Geheimnisse im Text (private Schlüssel, Bearer-Token, API-Schlüssel) werden auf dem Weg hinaus durch Platzhalter ersetzt; das erzeugte Deck bekommt die Originale zurück.
 - Keine Telemetrie, keine Analyse, keine Drittanbieter.
+- **Web-Ressourcen in deiner Notiz** (zum Beispiel `![](https://…)` oder rohes HTML) lädt Obsidian von ihrem Server, sobald die Folie angezeigt oder exportiert wird. Eigenes CSS und Theme-Dateien, die etwas von außen laden würden, werden weggelassen, mit einem Hinweis.
 
 ### Server-CORS
 
