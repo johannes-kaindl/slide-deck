@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.162.3, src/apps/slide-deck/obsidian/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.163.0, src/apps/slide-deck/obsidian/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { App, Notice, PluginSettingTab, Setting, type SettingDefinitionItem, type SettingDefinitionRender } from "obsidian";
 import type { SlideDeckApp } from "./app";
 import { t, getLang } from "../strings";

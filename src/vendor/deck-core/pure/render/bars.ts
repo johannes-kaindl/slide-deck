@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.162.3, src/vendor/deck-core/pure/render/bars.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.163.0, src/vendor/deck-core/pure/render/bars.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // vendored from deck-core@0.16.1, src/pure/render/bars.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
 // src/pure/render/bars.ts
 /** The ```bars code block: one row per line, `Label | Value` and optionally `| Variant`.

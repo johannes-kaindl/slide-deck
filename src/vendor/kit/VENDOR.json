@@ -1,7 +1,7 @@
 {
   "source": "obsidian-kit",
-  "version": "0.162.3",
-  "sha": "5b6992a",
+  "version": "0.163.0",
+  "sha": "62b3995",
   "code_kit_version": "0.131.1",
   "vendored": "endpoint-secret-hook.ts, endpoint-source.ts, filename-sanitizer-source.ts, folder-hide.ts, override-guard.ts, link-target.ts, output-target.ts, shared-settings.ts, vault-path.ts, pseudonymizer-source.ts, image-gen-provider.ts, ocr-provider.ts, describe-provider.ts, vault-crews-source.ts, drawpad-provider.ts, unknown-overrides.ts, image-generation-api.ts, tasknotes-source.ts, pseudonymize-mode.ts, tasknotes-provider.ts, tool-provider.ts, endpoint-origin.ts, writer.ts, encoding.ts, outline.ts, metrics.ts, block-writer.ts, note-edit.ts",
   "note": "Verbatim snapshot aus ZWEI Quellen (obsidian-kit + code-kit); welche Datei woher stammt, sagt ihr eigener Kopf. Never hand-edit. Pins in tools/kit-sync.json, re-vendor via tools/sync-kit.sh (zentrales kit-sync im Dach). version/sha gelten AUSSCHLIESSLICH fuer die unter \"vendored\" gelisteten Dateien.",

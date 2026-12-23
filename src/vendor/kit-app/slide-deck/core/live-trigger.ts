@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.162.3, src/apps/slide-deck/core/live-trigger.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.163.0, src/apps/slide-deck/core/live-trigger.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { debounced, type DebounceTimers } from "../../../kit/debounce";
 
 /** Wann eine Vorschau, die einer Notiz beim Tippen folgt, neu zeichnet: kurz nach der letzten Änderung, bei Dauertippen spätestens nach der Obergrenze.

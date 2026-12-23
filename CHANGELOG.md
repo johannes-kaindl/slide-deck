@@ -13,6 +13,7 @@ All notable changes to this project are documented here. Format follows [Keep a 
 - PDF and image export contain what you just typed, even if Obsidian has not saved the note yet.
 - When you try out a theme, the warnings use that theme's own modifiers.
 - **Generate** tab: when the endpoint you chose is switched off, deleted or without its key and no other one is available, the model row says so instead of showing "Automatic".
+- The plugin is built with obsidian-kit 0.163.0.
 
 ### Fixed
 
