@@ -19,6 +19,10 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 - Unfinished Mermaid diagrams no longer leave error images behind in Obsidian's window.
 
+### Security
+
+- `es-toolkit`, a library that Mermaid brings along, is updated to 1.54.0 (GHSA-mc5p-3gj7-h877: one of its functions could turn crafted options into code).
+
 ### Documentation
 
 - How it works: on mobile the PDF is built by the plugin, one page per slide (the section still described an HTML file).
