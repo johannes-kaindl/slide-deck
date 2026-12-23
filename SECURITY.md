@@ -6,7 +6,7 @@ Security updates are provided for the most recently released version of Slide De
 
 | Version | Supported          |
 | ------- | ------------------ |
-| 0.1.x   | :white_check_mark: |
+| latest release | :white_check_mark: |
 
 ## Reporting a Vulnerability
 
@@ -16,13 +16,13 @@ Instead, report them privately by email to **code@jkaindl.de** (PGP-encrypted ma
 
 ## Data Handling / Scope
 
-Slide Deck renders and exports entirely locally; its one network use is the optional AI generation — this is its core security property:
+Slide Deck renders and exports on your device; the only network endpoint it calls itself is the one for the optional AI generation:
 
-- **Rendering makes no network requests.** All rendering (markdown-it, KaTeX, highlight.js, Mermaid) runs locally in the Obsidian process.
+- **The renderer is local, your note's web resources are not.** markdown-it, KaTeX, highlight.js and Mermaid run inside the Obsidian process and the plugin sends nothing to render a deck. A note that points at a web resource (for example `![](https://…)` or raw HTML) makes Obsidian load it from that server when the slide is shown or exported. Custom CSS and theme files that would load something from outside are left out, with a notice.
 - **One optional network use: "Generate presentation from note".** Only when you press *Generate* does the plugin send the note's text (secrets such as private keys, bearer tokens and API keys replaced by placeholders) to the LLM endpoint you configured. That endpoint is a local server by default; it can also be a hosted provider you entered or, through the LLM Endpoint Manager, Claude at Anthropic. For the last two the note's content leaves your device. Opening the generation dialog or the settings tab additionally asks the configured endpoints for reachability, model lists and the model's context length. Nothing is sent in the background otherwise.
 - **No telemetry.** The plugin does not collect usage data or phone home.
 - **No analytics, no remote logging.**
-- **Export stays local.** PDF export uses the system print dialog; PNG export writes files into your vault's configured attachment folder. The export itself transmits nothing.
-- **Embedded images are resolved locally.** The plugin reads image files from your vault and embeds them as data-URLs in the export HTML. No image data is transmitted anywhere.
+- **Export writes into your vault.** On desktop, PDF export writes `<export folder>/<note name>.pdf` without a print dialog (the system print dialog opens only if saving fails). On mobile, the PDF is written to the hidden folder `.slide-deck-export/` and handed to the share sheet. PNG export writes numbered images to `<export folder>/<note name>/`. The export folder is a vault folder you set (default `Slide-Deck-Export`); a file of the same name is replaced. The export itself transmits nothing.
+- **Embedded vault images are resolved locally.** The plugin reads `![[…]]` image files from your vault and embeds them as data-URLs; it uploads no image data.
 
 If you have questions about the plugin's data handling beyond what is described here, the same private contact above applies.
