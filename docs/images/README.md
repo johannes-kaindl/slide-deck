@@ -90,8 +90,7 @@ Beim Aufnehmen gefunden, nicht beim Aufnehmen verursacht:
 
 | Befund | Beleg |
 |---|---|
-| **`cover-image` ist auf hellen Themes unlesbar.** Der Scrim ist ein fest schwarzer Verlauf (`structure.css.ts`), die Titelfarbe kommt aus `--sd-fg`. Auf `kami`, `crimson-light` und `crimson-light-lc` steht dunkler Text auf dunklem Grund — darunter das **Default**-Theme. | Gegenprobe `npm run shots _cover-check`: identische Folie, identischer Scrim, `kogane` cremeweiss lesbar, `kami` nicht. |
 | **Zahlenwerte im Einstellungen-Tab folgen der System-Locale, nicht der UI-Sprache.** „Temperature" zeigt `0,3` mit Dezimalkomma, während die Oberfläche englisch ist. | `settings.png`, Abschnitt *AI (local)*. |
 | `note` und `info` tragen dasselbe Symbol (ℹ). Die Redundanz-Zusage (Farbe + **Form** + Label) trägt zwischen diesen beiden nur über das Label. | `callouts.png` |
 
-Der Fix für den ersten gehört nach **`deck-core`**, nicht in dieses Repo (`src/vendor/` ist gepinnte Kopie) — deshalb steht er hier und nicht als Änderung daneben.
+Behoben und deshalb nicht mehr in der Liste: der Titel von `cover-image` war auf hellen Themes dunkel auf dunklem Grund. Seit deck-core 0.6.2 hat er eine eigene, themefreie Tinte (`--sd-cover-fg`); am 2026-12-23 mit deck-core 0.16.1 in allen neun Themes gerendert und lesbar (Gegenprobe für `kami` und `kogane`: `npm run shots _cover-check`).
