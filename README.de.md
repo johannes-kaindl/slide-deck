@@ -67,7 +67,7 @@ Eine Markdown-Notiz in eine Präsentation verwandeln und als PDF oder PNG-Bilder
 
 ## Voraussetzungen
 
-- **Obsidian ≥ 1.15.1** (`minAppVersion`). API-Schlüssel liegen im Schlüsselbund von Obsidian.
+- **Obsidian ≥ 1.16.2** (`minAppVersion`). API-Schlüssel liegen im Schlüsselbund von Obsidian.
 - **Desktop + Mobile** (`isDesktopOnly: false`) — läuft auf dem Desktop (Windows, macOS, Linux) und auf Mobilgeräten (iOS/iPadOS); Desktop-only-APIs sind plattformgesichert.
 - **PDF-Export auf dem Desktop** schreibt `<Export-Ordner>/<Notizname>.pdf` direkt, eine Seite je Folie in Foliengröße, ohne System-Druckdialog. Scheitert das Speichern, öffnet sich stattdessen der Druckdialog („Als PDF speichern" wählen).
 - **PDF-Export auf Mobile** übergibt eine fertige PDF-Datei (`<Notizname>.pdf`, eine Seite je Folie, Folien als Bilder) an das Teilen-Blatt oder öffnet sie, wo es keines gibt, mit der Standard-App des Betriebssystems. Die Datei liegt im versteckten Ordner `.slide-deck-export/`, nicht im Export-Ordner.
@@ -165,7 +165,7 @@ Ohne installiertes und aktiviertes `local-image-generator` zeigt die Karte einen
 
 ## Kommandozeile
 
-Das Plugin ergänzt Befehle an Obsidians Kommandozeile (sie muss in Obsidians allgemeinen Einstellungen eingeschaltet sein; es gibt sie seit Obsidian 1.12.2, und dieses Plugin braucht ohnehin 1.15.1). Aufruf als `obsidian <befehl>`, gegen die laufende Desktop-App, die Antworten sind englisch. `vault=<name>` steht **vor** dem Befehl: Ein Plugin-Befehl in einem Vault, der nicht der Standard-Vault ist, wird nur so erreicht, ohne antwortet die Kommandozeile `Error: Command … not found`. Ihr Exit-Code ist auch bei Fehlern 0; für Skripte also `format=json` anhängen und am Feld `ok` ablesen, ob der Aufruf gelungen ist (`obsidian-shell run` macht aus einer Fehlerantwort den Exit-Code 20).
+Das Plugin ergänzt Befehle an Obsidians Kommandozeile (sie muss in Obsidians allgemeinen Einstellungen eingeschaltet sein; es gibt sie seit Obsidian 1.12.2, und dieses Plugin braucht ohnehin 1.16.2). Aufruf als `obsidian <befehl>`, gegen die laufende Desktop-App, die Antworten sind englisch. `vault=<name>` steht **vor** dem Befehl: Ein Plugin-Befehl in einem Vault, der nicht der Standard-Vault ist, wird nur so erreicht, ohne antwortet die Kommandozeile `Error: Command … not found`. Ihr Exit-Code ist auch bei Fehlern 0; für Skripte also `format=json` anhängen und am Feld `ok` ablesen, ob der Aufruf gelungen ist (`obsidian-shell run` macht aus einer Fehlerantwort den Exit-Code 20).
 
 | Befehl | Parameter | Was er tut |
 |---|---|---|

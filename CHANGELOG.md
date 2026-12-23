@@ -4,6 +4,14 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 ## [Unreleased]
 
+### Changed
+
+- Requires Obsidian 1.16.2 or later.
+
+### Fixed
+
+- Docs: the README now says that web resources referenced in a note are loaded from their server when slides are shown or exported, and the security notes match the real export targets.
+
 ## [0.32.0] — 2026-12-23
 
 ### Added

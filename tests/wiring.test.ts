@@ -31,7 +31,7 @@ describe("manifest", () => {
   it("trägt Id, Floor und Mobil-Fähigkeit", () => {
     expect(manifest.id).toBe("slide-deck");
     expect(manifest.isDesktopOnly).toBe(false);
-    expect(manifest.minAppVersion).toBe("1.15.1");
+    expect(manifest.minAppVersion).toBe("1.16.2");
   });
 
   it("stimmt mit package.json und versions.json überein", () => {

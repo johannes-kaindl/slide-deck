@@ -69,7 +69,7 @@ Turn a Markdown note into a slide deck and export it to PDF or a PNG image serie
 
 ## Requirements
 
-- **Obsidian ≥ 1.15.1** (`minAppVersion`). API keys live in Obsidian's secret storage.
+- **Obsidian ≥ 1.16.2** (`minAppVersion`). API keys live in Obsidian's secret storage.
 - **Desktop + Mobile** (`isDesktopOnly: false`) — runs on desktop (Windows, macOS, Linux) and on mobile (iOS/iPadOS); desktop-only APIs are platform-guarded.
 - **Desktop PDF export** writes `<export-folder>/<note-name>.pdf` directly, one page per slide at the slide size, without the system print dialog. If saving fails, the system print dialog opens instead (choose "Save as PDF").
 - **Mobile PDF export** hands a finished PDF (`<note-name>.pdf`, one page per slide, slides as images) to the share sheet, or opens it with the OS default app where no share sheet is available. The file is kept in the hidden folder `.slide-deck-export/`, not in your export folder.
@@ -167,7 +167,7 @@ Without `local-image-generator` installed and enabled, the card shows an empty s
 
 ## Command line
 
-The plugin adds commands to Obsidian's command line interface (it has to be switched on in Obsidian's general settings; the interface exists since Obsidian 1.12.2, and this plugin needs 1.15.1 anyway). They run as `obsidian <command>`, work against the running desktop app and answer in English. Put `vault=<name>` **in front of** the command to pick a vault: a plugin command for a vault that is not the default one is only reached that way, without it the command line answers `Error: Command … not found`. The exit code of the command line is 0 even for errors, so add `format=json` for scripts and read `ok` in that answer (`obsidian-shell run` turns a failed answer into exit code 20).
+The plugin adds commands to Obsidian's command line interface (it has to be switched on in Obsidian's general settings; the interface exists since Obsidian 1.12.2, and this plugin needs 1.16.2 anyway). They run as `obsidian <command>`, work against the running desktop app and answer in English. Put `vault=<name>` **in front of** the command to pick a vault: a plugin command for a vault that is not the default one is only reached that way, without it the command line answers `Error: Command … not found`. The exit code of the command line is 0 even for errors, so add `format=json` for scripts and read `ok` in that answer (`obsidian-shell run` turns a failed answer into exit code 20).
 
 | Command | Parameters | What it does |
 |---|---|---|
