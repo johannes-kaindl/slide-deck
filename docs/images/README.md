@@ -99,13 +99,13 @@ Behoben und deshalb nicht mehr in der Liste: der Titel von `cover-image` war auf
 
 The pictures for the Obsidian store and the README clip are composed in clipwerk from recordings of this repo, made by `scripts/listing.ts` (`npm run listing`). It never touches the images above. The output (`out/listing/`) is not tracked; next to each picture lies a JSON file with its size, the font size of the main spot, commit, versions and date.
 
-State: default theme in dark, slides in their built-in themes, no ribbon, no status bar, source mode with 18 px, zoom 100 %. Desktop shows the note on the left and the preview in the right sidebar; the phone is Obsidian's mobile emulation, 440 × 956, where editor and preview are two separate screens. The emulation is not the device. The notes come from `fixture/listing/`: **Project Stratos**, a fictional weather balloon project by the author, shortened. The driver writes them and `stratos.jpg` into the staging vault and deletes them afterwards.
+State: default theme in dark, slides in their built-in themes, no ribbon, no status bar, source mode with 18 px, spell check off, zoom 100 %. Desktop shows the note on the left and the preview in the right sidebar; the phone is Obsidian's mobile emulation, 440 × 956, where editor and preview are two separate screens. The emulation is not the device. The notes come from `fixture/listing/`: **Project Stratos**, a fictional weather balloon project by the author, shortened. The driver writes them and `stratos.jpg` into the staging vault and deletes them afterwards.
 
 `fixture/listing/stratos.jpg` is AI-generated (Gemini), provided by the author. It is not a photograph and no title, caption or alt text may present it as one. Downscaled to 1280 px, metadata removed.
 
 | Recording | Must show |
 |---|---|
-| `tippen-zu-folie/` | Sequence: the lines of **Stratos launch** beside its cover slide, `## Project Stratos` is typed, the title appears on the picture without a click. The run fails unless the preview follows by itself and the file holds the line. |
+| `tippen-zu-folie/` | Sequence: the lines of **Stratos launch** beside its cover slide (with an empty band below for the caption of the clip), `## Project Stratos` is typed, the title appears on the picture without a click. The run fails unless the preview follows by itself and the file holds the line. |
 | `ergebnis` | **Project Stratos** in `kogane`: cover slide and big number in the preview. |
 | `vorher`, `nachher` | **Stratos cover** as Markdown and as a slide. |
 | `bedienung` | Theme `crimson-dark` tried on **Project Stratos**: “unsaved” and **Set**. The theme list is a system menu and is not pictured. |

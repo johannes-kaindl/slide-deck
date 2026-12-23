@@ -34,8 +34,8 @@ const TITEL = "Project Stratos";
 const ZEILE = `## ${TITEL}`;
 /** Titelbild der Folien, KI-erzeugt (Herkunft: `docs/images/README.md`). */
 const BILD = "stratos.jpg";
-/** Clip: Folie 500 CSS-Pixel breit (16:9), Ausschnitt 830 breit: die Kommentarzeile der Notiz passt links daneben, der Folientitel bleibt ueber 26 px. */
-const CLIP = { folie: 500, breite: 830 };
+/** Clip: Folie 500 CSS-Pixel breit (16:9), Ausschnitt 830 breit, `fuss` leerer Grund unter der Folie als Platz fuer die Ansage in clipwerk; die Kommentarzeile der Notiz passt links daneben, der Folientitel bleibt ueber 26 px. */
+const CLIP = { folie: 500, breite: 830, fuss: 100 };
 const NOTIZEN = ["Stratos launch.md", "Project Stratos.md", "Stratos cover.md", "Max altitude.md", "Stratos quote.md", "Stratos mission.md"];
 const EDITOR_ZEILE = ".workspace-split.mod-root .cm-line";
 
@@ -160,6 +160,8 @@ async function quelltext(cdp: Cdp, mobil: boolean, name: string): Promise<Rect> 
   await cdp.evaluate(`app.workspace.rightSplit.collapse(); app.workspace.leftSplit.collapse(); await new Promise((r) => setTimeout(r, 600)); return true;`);
   if (!(await openExisting(cdp, name, "source"))) throw new Error(`Notiz fehlt: ${name}`);
   await sleep(700);
+  // Ohne Fokus steht kein Schreibcursor im Standbild.
+  await cdp.evaluate(`document.activeElement && document.activeElement.blur(); return true;`);
   if (mobil) return TELEFON;
   await cdp.evaluate(`
     window.require("electron").webFrame.setZoomFactor(1);
@@ -302,7 +304,7 @@ async function sequenz(cdp: Cdp, herkunft: Herkunft): Promise<string> {
   await buehne(cdp, { folie: CLIP.folie, editor: Math.round(editor), hoehe: 760 });
   await wartenAufFolien(cdp, 1);
   ({ lage, folie } = await messe());
-  const clip: Rect = { x: lage.kopfLinks - 16, y: folie.y - 2, width: folie.x + folie.width + 8 - (lage.kopfLinks - 16), height: folie.height + 4 };
+  const clip: Rect = { x: lage.kopfLinks - 16, y: folie.y - 2, width: folie.x + folie.width + 8 - (lage.kopfLinks - 16), height: folie.height + 4 + CLIP.fuss };
   if (Math.abs(clip.width - CLIP.breite) > 4) throw new Error(`Sequenz: Ausschnitt ${Math.round(clip.width)} statt ${CLIP.breite} breit`);
   if (lage.kopfOben < clip.y || lage.letzteUnten > clip.y + clip.height) throw new Error(`Sequenz: die Zeilen der Notiz stehen nicht auf Hoehe der Folie (${JSON.stringify({ lage, clip })})`);
 
@@ -355,8 +357,8 @@ async function sequenz(cdp: Cdp, herkunft: Herkunft): Promise<string> {
     const schrift = await sequenzSchrift(cdp, inFolie(".sd-slide h1"), e.pixel_je_css);
     const px = (r: Rect): number[] => [r.x - clip.x, r.y - clip.y, r.width, r.height].map((v) => Math.round(v * (e.pixel_je_css ?? 1)));
     const ende = await messe();
-    // Stelle fuer die Ansage in clipwerk: die Zeilen der Notiz samt der Folie daneben.
-    const stelle = px({ x: clip.x, y: ende.lage.kopfOben - 8, width: clip.width, height: ende.lage.letzteUnten - ende.lage.kopfOben + 16 });
+    // Stelle fuer die Ansage in clipwerk: die Zeilen der Notiz samt der Folie daneben; darunter bleibt der Fuss.
+    const stelle = px({ x: clip.x, y: clip.y, width: clip.width, height: ende.folie.height + 10 });
     return ergebnisSchreiben(join(OUT_DIR, SEQUENZ), { ...e, ...schrift, herkunft: { ...herk, wartezeit_ms: wartezeit, folie: px(ende.folie), stelle } });
   } finally {
     await cdp.evaluate(`if (window.__sdClip) { app.workspace.offref(window.__sdClip.ref); delete window.__sdClip; } return true;`);
@@ -406,7 +408,7 @@ async function main(): Promise<void> {
     const herkunft = await herkunftAus(cdp, cwd(), PLUGIN_ID);
     const bereit = async (): Promise<void> => {
       // Quelltextmodus: im Bild steht das Markdown, das man tippt.
-      await cdp.evaluate(`for (const [k, v] of [["showRibbon", false], ["readableLineLength", false], ["showInlineTitle", false], ["livePreview", false]]) app.vault.setConfig(k, v); app.workspace.updateOptions(); return true;`);
+      await cdp.evaluate(`for (const [k, v] of [["showRibbon", false], ["readableLineLength", false], ["showInlineTitle", false], ["livePreview", false], ["spellcheck", false]]) app.vault.setConfig(k, v); app.workspace.updateOptions(); return true;`);
       await closeExtraLeaves(cdp).catch(() => undefined);
       await dunkelBereit(cdp, { zoom: 1, schriftPx: 18 });
     };
@@ -436,6 +438,7 @@ async function main(): Promise<void> {
       app.workspace.rightSplit.collapse();
       for (const name of ${JSON.stringify([...NOTIZEN, BILD])}) { const f = app.vault.getAbstractFileByPath(name); if (f) await app.vault.delete(f); }
       app.vault.setConfig("livePreview", true);
+      app.vault.setConfig("spellcheck", true);
       app.vault.setConfig("theme", "moonstone");
       return true;
     `).catch((e: Error) => { fehler++; console.log(`  ✗ Vault steht nicht wieder: ${e.message}`); });
