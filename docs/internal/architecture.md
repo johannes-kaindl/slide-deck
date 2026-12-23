@@ -1,3 +1,9 @@
+---
+plugin: slide-deck
+bereich: internal
+summary: "Modul-Layout und Datenfluss von slide-deck."
+---
+
 # Aufbau von slide-deck
 
 Modul-Layout und Datenfluss. Der Kern (`AGENTS.md`) nennt nur die Trennlinie und die Invarianten; hier steht, was in welcher Datei liegt. Gotchas zu einzelnen Bereichen stehen als Pfadregeln unter `.claude/rules/`.

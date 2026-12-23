@@ -1,3 +1,9 @@
+---
+plugin: slide-deck
+bereich: reference
+summary: "Referenz für die Folien-Layouts des Slide Deck-Plugins — die Templates, die Dichte-Modifier, die Layout-/Spalten-Direktiven und wie das Layout abgeleitet wird, wenn du keins setzt."
+---
+
 # Folien-Layouts & Syntax
 
 Referenz für die Folien-Layouts des **Slide Deck**-Plugins — die Templates, die Dichte-Modifier, die Layout-/Spalten-Direktiven und wie das Layout abgeleitet wird, wenn du keins setzt. Für Deck-weite Einstellungen (Theme, Seitenverhältnis, Header-/Footer-/Paginierungs-Slots, der Folien-Trenner) siehe die [README](https://github.com/johannes-kaindl/slide-deck/blob/main/README.de.md).

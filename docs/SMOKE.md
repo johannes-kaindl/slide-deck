@@ -1,3 +1,9 @@
+---
+plugin: slide-deck
+bereich: internal
+summary: "Was gegen ein laufendes Obsidian geprüft wird, weil die vitest-Suite es strukturell nicht kann: sie läuft mit environment: \"node\" — kein DOM, kein iframe, keine Schrift-Metriken."
+---
+
 # GUI-Smoke — Checkliste
 
 Was gegen ein **laufendes** Obsidian geprüft wird, weil die vitest-Suite es strukturell nicht kann: sie läuft mit `environment: "node"` — kein DOM, kein iframe, keine Schrift-Metriken. Alles zwischen „das Deck ist geparst" und „die Folie steht im Fenster" ist dort unsichtbar.

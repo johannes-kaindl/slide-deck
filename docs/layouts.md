@@ -1,3 +1,9 @@
+---
+plugin: slide-deck
+bereich: reference
+summary: "Per-slide layout reference for the Slide Deck plugin — the templates, the density modifiers, the layout/column directives, and how layouts are inferred when you don't set one."
+---
+
 # Slide layouts & syntax
 
 Per-slide layout reference for the **Slide Deck** plugin — the templates, the density modifiers, the layout/column directives, and how layouts are inferred when you don't set one. For deck-level settings (theme, aspect ratio, header/footer/pagination slots, the slide separator) see the [README](https://github.com/johannes-kaindl/slide-deck/blob/main/README.md).

@@ -1,3 +1,9 @@
+---
+plugin: slide-deck
+bereich: internal
+summary: "Verdichtete Design-Essenz zu den Regeln im Kern (AGENTS.md)."
+---
+
 # Entscheidungen in slide-deck — das Warum
 
 Verdichtete Design-Essenz zu den Regeln im Kern (`AGENTS.md`). Die Herleitungen liegen im Coding-Cockpit des Maintainers (CORE-META-14, maintainer-lokal). Vor dem Übernehmen einer Altentscheidung gilt: Grund aufsuchen, messen, ob er heute trägt, Ergebnis melden.

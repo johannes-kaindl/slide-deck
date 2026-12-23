@@ -1,3 +1,9 @@
+---
+plugin: slide-deck
+bereich: tutorial
+summary: "This walk-through takes you from a fresh install to a deck that is previewed, styled and exported as images."
+---
+
 # Getting started
 
 This walk-through takes you from a fresh install to a deck that is previewed, styled and exported as images. It needs about ten minutes and no server; the optional last step uses a local model.
