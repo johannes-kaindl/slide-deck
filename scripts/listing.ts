@@ -10,7 +10,7 @@
  * ```
  */
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { argv, cwd, env, exit } from "node:process";
 
@@ -30,10 +30,13 @@ const TELEFON: Rect = { x: 0, y: 0, width: 440, height: 956 };
 const RAHMEN = "iframe.sd-deck-iframe:not(.sd-iso-frame-offscreen)";
 const SEQUENZ = "tippen-zu-folie";
 /** Die Zeile, die im Clip getippt wird. */
-const ZEILE = "- Plant beans";
-/** Clip: Folie 430 CSS-Pixel breit (4:3), Ausschnitt 810 breit. Damit bleibt der Listentext der Folie im Clip ueber 26 px. */
-const CLIP = { folie: 430, breite: 810 };
-const NOTIZEN = ["Spring plan.md", "Garden plan.md", "Harvest.md", "Seed swap.md", "Bed count.md", "Old saying.md", "Autumn.md"];
+const TITEL = "Project Stratos";
+const ZEILE = `## ${TITEL}`;
+/** Titelbild der Folien, KI-erzeugt (Herkunft: `docs/images/README.md`). */
+const BILD = "stratos.jpg";
+/** Clip: Folie 500 CSS-Pixel breit (16:9), Ausschnitt 830 breit: die Kommentarzeile der Notiz passt links daneben, der Folientitel bleibt ueber 26 px. */
+const CLIP = { folie: 500, breite: 830 };
+const NOTIZEN = ["Stratos launch.md", "Project Stratos.md", "Stratos cover.md", "Max altitude.md", "Stratos quote.md", "Stratos mission.md"];
 const EDITOR_ZEILE = ".workspace-split.mod-root .cm-line";
 
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
@@ -60,6 +63,12 @@ async function schreibe(cdp: Cdp, name: string, text: string): Promise<void> {
   if (!steht) throw new Error(`${name} steht nicht im Vault`);
 }
 
+/** Das Titelbild liegt als Datei im Fixture; der Vault muss es indiziert haben, sonst zeigt die Folie eine Warnung. */
+async function legeBild(cdp: Cdp): Promise<void> {
+  copyFileSync(join(cwd(), FIXTURE, BILD), join(stagingVaultDir(PLUGIN_ID), BILD));
+  if (!(await pollUntil<boolean>(cdp, `return !!app.vault.getAbstractFileByPath(${JSON.stringify(BILD)});`, 15_000, 250))) throw new Error(`${BILD} steht nicht im Vault`);
+}
+
 /** Folien in Fensterkoordinaten. */
 const folien = (cdp: Cdp): Promise<Rect[]> => cdp.evaluate<Rect[]>(`
   ${VORSCHAU}
@@ -71,7 +80,7 @@ const folien = (cdp: Cdp): Promise<Rect[]> => cdp.evaluate<Rect[]>(`
 
 /** Wartet auf `anzahl` Folien ohne Warnzeile; eine Warnung oder eine falsche Zahl ist rot. */
 async function wartenAufFolien(cdp: Cdp, anzahl: number): Promise<void> {
-  const da = await pollUntil<boolean>(cdp, `${VORSCHAU} return !!deck && deck.querySelectorAll(".sd-slide").length === ${anzahl} && rahmen.getBoundingClientRect().height > 10;`, 20_000, 250);
+  const da = await pollUntil<boolean>(cdp, `${VORSCHAU} return !!deck && deck.querySelectorAll(".sd-slide").length === ${anzahl} && [...deck.images].every((b) => b.complete && b.naturalWidth > 0) && rahmen.getBoundingClientRect().height > 10;`, 20_000, 250);
   const stand = await cdp.evaluate<{ folien: number; text: string }>(`
     ${VORSCHAU}
     return { folien: deck ? deck.querySelectorAll(".sd-slide").length : 0, text: blatt ? [...blatt.view.containerEl.querySelectorAll(".sd-warn, .sd-message")].map((e) => e.textContent).join(" ").trim() : "keine Vorschau" };
@@ -145,7 +154,7 @@ async function zeige(cdp: Cdp, name: string, o: { mobil: boolean; anzahl: number
   if (!sichtbar) throw new Error("am Telefon steht die Vorschau nicht im Bild");
 }
 
-/** Nur der Editor mit `name`, die Vorschau zu. Liefert den Ausschnitt ueber den Zeilen ab der Ueberschrift. */
+/** Nur der Editor mit `name`, die Vorschau zu. Liefert den Ausschnitt ueber den Zeilen ab der ersten beschriebenen. */
 async function quelltext(cdp: Cdp, mobil: boolean, name: string): Promise<Rect> {
   await schreibe(cdp, name, fixture(name));
   await cdp.evaluate(`app.workspace.rightSplit.collapse(); app.workspace.leftSplit.collapse(); await new Promise((r) => setTimeout(r, 600)); return true;`);
@@ -162,22 +171,22 @@ async function quelltext(cdp: Cdp, mobil: boolean, name: string): Promise<Rect> 
   `);
   const box = await cdp.evaluate<Rect | null>(`
     const zeilen = [...document.querySelectorAll(${JSON.stringify(EDITOR_ZEILE)})];
-    const kopf = zeilen.find((z) => z.textContent.startsWith("# "));
-    if (!kopf) return null;
-    const a = kopf.getBoundingClientRect(), b = zeilen.at(-1).getBoundingClientRect();
+    const beschrieben = zeilen.filter((z) => z.textContent.trim() !== "");
+    if (beschrieben.length === 0) return null;
+    const a = beschrieben[0].getBoundingClientRect(), b = beschrieben.at(-1).getBoundingClientRect();
     return { x: a.x - 16, y: a.y - 16, width: 400, height: Math.max(b.bottom - a.y + 32, 280) };
   `);
-  if (!box) throw new Error("vorher: keine Ueberschrift im Editor");
+  if (!box) throw new Error("vorher: kein Text im Editor");
   return box;
 }
 
-/** Ausschnitt um die einzige Folie, unten mit Rand fuer die Kacheln (quer verlangt Hoehe mindestens 0,839 × Breite). */
+/** Genau die einzige Folie, ohne Grund daneben. */
 async function eineFolie(cdp: Cdp, mobil: boolean, name: string): Promise<Rect> {
   await zeige(cdp, name, { mobil, anzahl: 1, folie: 360, hoehe: 860 });
   if (mobil) return TELEFON;
   const [f] = await folien(cdp);
   if (!f) throw new Error("keine Folie");
-  return { x: f.x - 8, y: f.y - 8, width: f.width + 16, height: (f.width + 16) * 0.9 };
+  return { x: f.x + 1, y: f.y + 1, width: f.width - 2, height: f.height - 2 };
 }
 
 /** Die Vorschauspalte von den Reitern bis unter die `bis`-te Folie. */
@@ -194,7 +203,7 @@ async function spalte(cdp: Cdp, bis: number): Promise<Rect> {
 }
 
 async function ergebnis(cdp: Cdp, mobil: boolean): Promise<Rect> {
-  await zeige(cdp, "Garden plan.md", { mobil, anzahl: 3, folie: 340, editor: 400, hoehe: 860 });
+  await zeige(cdp, "Project Stratos.md", { mobil, anzahl: 4, folie: 400, editor: 400, hoehe: 860, text: `---\ntheme: kogane\n---\n${fixture("Project Stratos.md")}` });
   if (mobil) return TELEFON;
   // Von der Notiz bis zum rechten Rand der Vorschau, damit clipwerk beides waehlen kann.
   const rechts = await spalte(cdp, 2);
@@ -202,14 +211,9 @@ async function ergebnis(cdp: Cdp, mobil: boolean): Promise<Rect> {
   return { x: links, y: rechts.y, width: rechts.x + rechts.width - links, height: rechts.height };
 }
 
-async function nachher(cdp: Cdp, mobil: boolean): Promise<Rect> {
-  const box = await eineFolie(cdp, mobil, "Harvest.md");
-  return mobil ? box : { ...box, height: box.width * 0.8 };
-}
-
 /** Ein Theme in der Liste probieren: die Folien wechseln, „unsaved“ und „Set“ erscheinen. Die Liste selbst ist ein Systemmenue und wird nicht gezeigt. */
 async function bedienung(cdp: Cdp, mobil: boolean): Promise<Rect> {
-  await zeige(cdp, "Garden plan.md", { mobil, anzahl: 3, folie: 260, editor: 400, hoehe: 860 });
+  await zeige(cdp, "Project Stratos.md", { mobil, anzahl: 4, folie: 260, editor: 400, hoehe: 860 });
   await cdp.evaluate(`
     ${VORSCHAU}
     const liste = blatt.view.containerEl.querySelector("select.sd-toolbar-theme");
@@ -244,13 +248,13 @@ interface Vorlage { name: string; schrift: (cdp: Cdp) => Promise<number>; zustan
 const inFolie = (selektor: string) => (cdp: Cdp): Promise<number> => schriftImRahmen(cdp, RAHMEN, selektor);
 const VORLAGEN: Vorlage[] = [
   { name: "ergebnis", schrift: inFolie(".sd-slide h1"), zustand: ergebnis },
-  { name: "vorher", schrift: (cdp) => schriftAn(cdp, EDITOR_ZEILE), zustand: (cdp, mobil) => quelltext(cdp, mobil, "Harvest.md") },
-  { name: "nachher", schrift: inFolie(".sd-slide h1"), zustand: nachher },
+  { name: "vorher", schrift: (cdp) => schriftAn(cdp, EDITOR_ZEILE), zustand: (cdp, mobil) => quelltext(cdp, mobil, "Stratos cover.md") },
+  { name: "nachher", schrift: inFolie(".sd-slide h1"), zustand: (cdp, mobil) => eineFolie(cdp, mobil, "Stratos cover.md") },
   { name: "bedienung", schrift: (cdp) => schriftAn(cdp, ".sd-toolbar-source"), zustand: bedienung },
-  { name: "kachel-titel", schrift: inFolie(".sd-slide h1"), zustand: (cdp, mobil) => eineFolie(cdp, mobil, "Seed swap.md") },
-  { name: "kachel-zahl", schrift: inFolie(".sd-slide h1"), zustand: (cdp, mobil) => eineFolie(cdp, mobil, "Bed count.md") },
-  { name: "kachel-zitat", schrift: inFolie(".sd-slide blockquote"), zustand: (cdp, mobil) => eineFolie(cdp, mobil, "Old saying.md") },
-  { name: "kachel-abschnitt", schrift: inFolie(".sd-slide h1"), zustand: (cdp, mobil) => eineFolie(cdp, mobil, "Autumn.md"), nur: "desktop" },
+  { name: "kachel-titel", schrift: inFolie(".sd-slide h1"), zustand: (cdp, mobil) => eineFolie(cdp, mobil, "Stratos cover.md") },
+  { name: "kachel-zahl", schrift: inFolie(".sd-slide h1"), zustand: (cdp, mobil) => eineFolie(cdp, mobil, "Max altitude.md") },
+  { name: "kachel-zitat", schrift: inFolie(".sd-slide blockquote"), zustand: (cdp, mobil) => eineFolie(cdp, mobil, "Stratos quote.md") },
+  { name: "kachel-abschnitt", schrift: inFolie(".sd-slide h1"), zustand: (cdp, mobil) => eineFolie(cdp, mobil, "Stratos mission.md"), nur: "desktop" },
 ];
 
 const motiv = (v: Vorlage, mobil: boolean): Motiv<Cdp> => ({
@@ -265,20 +269,22 @@ const MOTIVE: Motiv<Cdp>[] = [...VORLAGEN.map((v) => motiv(v, false)), ...VORLAG
 interface Lage { kopfOben: number; kopfLinks: number; letzteUnten: number; zeilenhoehe: number }
 const editorLage = (cdp: Cdp): Promise<Lage | null> => cdp.evaluate<Lage | null>(`
   const zeilen = [...document.querySelectorAll(${JSON.stringify(EDITOR_ZEILE)})];
-  const kopf = zeilen.find((z) => z.textContent.startsWith("# "));
+  const kopf = zeilen.find((z) => z.textContent.trim() !== "");
   if (!kopf) return null;
   const k = kopf.getBoundingClientRect();
+  // Umgebrochene Zeilen verschieben alles darunter: die Kommentarzeile ist die laengste und muss einzeilig bleiben.
+  if (k.height > zeilen.at(-1).getBoundingClientRect().height * 1.5) return null;
   return { kopfOben: k.y, kopfLinks: k.x, letzteUnten: zeilen.at(-1).getBoundingClientRect().bottom, zeilenhoehe: zeilen.at(-1).getBoundingClientRect().height };
 `);
 
 /**
- * Die Sequenz fuer den Clip: eine Zeile tippen, die Folie daneben folgt ohne jeden Klick. Ausgeschnitten sind die Zeilen der Notiz und die Folie
- * auf gleicher Hoehe; Leerzeilen ueber der Ueberschrift schieben sie dorthin. Schreibt erst, wenn die Folie die Zeile zeigt und die Datei sie traegt.
+ * Die Sequenz fuer den Clip: den Titel tippen, er erscheint ohne jeden Klick auf der Folie ueber dem Bild. Ausgeschnitten sind die Zeilen der Notiz und die Folie
+ * auf gleicher Hoehe; Leerzeilen davor schieben sie dorthin. Schreibt erst, wenn die Folie die Zeile zeigt und die Datei sie traegt.
  */
 async function sequenz(cdp: Cdp, herkunft: Herkunft): Promise<string> {
-  const name = "Spring plan.md";
+  const name = "Stratos launch.md";
   const vorlage = fixture(name);
-  const mitLeerzeilen = (n: number): string => vorlage.replace("\n# ", `\n${"\n".repeat(n)}# `);
+  const mitLeerzeilen = (n: number): string => `${"\n".repeat(n)}${vorlage}`;
   let editor = 400;
   const aufbau = { mobil: false, anzahl: 1, folie: CLIP.folie, editor, hoehe: 760 };
   await zeige(cdp, name, aufbau);
@@ -300,10 +306,10 @@ async function sequenz(cdp: Cdp, herkunft: Herkunft): Promise<string> {
   if (Math.abs(clip.width - CLIP.breite) > 4) throw new Error(`Sequenz: Ausschnitt ${Math.round(clip.width)} statt ${CLIP.breite} breit`);
   if (lage.kopfOben < clip.y || lage.letzteUnten > clip.y + clip.height) throw new Error(`Sequenz: die Zeilen der Notiz stehen nicht auf Hoehe der Folie (${JSON.stringify({ lage, clip })})`);
 
-  const punkte = `deck.querySelectorAll(".sd-slide li")`;
+  const titel = `deck.querySelector(".sd-slide h1")`;
   const bereit = await cdp.evaluate<boolean>(`
     ${VORSCHAU}
-    if (${punkte}.length !== 2 || deck.body.textContent.includes("Plant beans")) return false;
+    if (${titel} || !deck.querySelector("img.sd-cover-media")) return false;
     const notiz = app.workspace.getMostRecentLeaf(app.workspace.rootSplit);
     app.workspace.setActiveLeaf(notiz, { focus: true });
     const ed = notiz.view.editor;
@@ -315,14 +321,14 @@ async function sequenz(cdp: Cdp, herkunft: Herkunft): Promise<string> {
       if (window.__sdClip !== m) return;
       const b = app.workspace.getLeavesOfType(${JSON.stringify(VIEW)})[0];
       const f = b && b.view.containerEl.querySelector(${JSON.stringify(RAHMEN)});
-      if (f && f.contentDocument && f.contentDocument.body.textContent.includes("Plant beans")) m.da = performance.now();
+      if (f && f.contentDocument && f.contentDocument.body.textContent.includes(${JSON.stringify(TITEL)})) m.da = performance.now();
       else requestAnimationFrame(jeBild);
     };
     requestAnimationFrame(jeBild);
     await new Promise((r) => setTimeout(r, 300));
     return ed.getLine(ed.lastLine()) === "" && ed.hasFocus();
   `);
-  if (!bereit) throw new Error("Sequenz: Ausgangszustand stimmt nicht (zwei Punkte auf der Folie, Cursor auf der leeren letzten Zeile)");
+  if (!bereit) throw new Error("Sequenz: Ausgangszustand stimmt nicht (Folie mit Bild und ohne Titel, Cursor auf der leeren letzten Zeile)");
 
   const schritte: Schritt[] = [
     { key: ZEILE, kind: "text", target: "notiz", halt: 0.1 },
@@ -330,23 +336,23 @@ async function sequenz(cdp: Cdp, herkunft: Herkunft): Promise<string> {
       key: "folie", kind: "key", target: "vorschau", halt: 0.8,
       aktion: async ({ evaluate }) => {
         for (let i = 0; i < 80; i++) {
-          if (await evaluate<boolean>(`${VORSCHAU} return !!deck && ${punkte}.length === 3 && [...${punkte}].at(-1).textContent.trim() === "Plant beans";`)) { await sleep(400); return; }
+          if (await evaluate<boolean>(`${VORSCHAU} return !!deck && !!${titel} && ${titel}.textContent.trim() === ${JSON.stringify(TITEL)} && !!deck.querySelector("img.sd-cover-media");`)) { await sleep(400); return; }
           await sleep(100);
         }
-        throw new Error("die Folie zeigt die getippte Zeile nicht");
+        throw new Error("die Folie zeigt den getippten Titel nicht");
       },
     },
   ];
   try {
     const dpr = await cdp.evaluate<number>("return window.devicePixelRatio;");
-    const herk: Record<string, unknown> = { ...herkunft, license: "AGPL-3.0-or-later", theme: "Standard dunkel (Obsidian), Folie kami", zoom: 1, inhalt: `Fixture ${name}` };
+    const herk: Record<string, unknown> = { ...herkunft, license: "AGPL-3.0-or-later", theme: "Standard dunkel (Obsidian), Folie kami", zoom: 1, inhalt: `Fixture ${name}, ${BILD} KI-erzeugt` };
     const e = await aufnehmen(cdp, SEQUENZ, schritte, { outDir: join(OUT_DIR, SEQUENZ), modus: "schritt", clip, scale: 3 / dpr, anschlag: 0.1, vorhalt: 0.8, herkunft: herk });
     const wartezeit = await cdp.evaluate<number | null>(`const m = window.__sdClip; return m.da ? Math.round(m.da - m.letzte) : null;`);
     if (wartezeit === null) throw new Error("Sequenz: keine Wartezeit gemessen");
     let text = "";
     for (let i = 0; i < 30 && !text.includes(ZEILE); i++) { await sleep(200); text = readFileSync(join(stagingVaultDir(PLUGIN_ID), name), "utf-8"); }
     if (!text.includes(ZEILE)) throw new Error("Sequenz: die getippte Zeile steht nicht in der Datei");
-    const schrift = await sequenzSchrift(cdp, inFolie(".sd-slide li"), e.pixel_je_css);
+    const schrift = await sequenzSchrift(cdp, inFolie(".sd-slide h1"), e.pixel_je_css);
     const px = (r: Rect): number[] => [r.x - clip.x, r.y - clip.y, r.width, r.height].map((v) => Math.round(v * (e.pixel_je_css ?? 1)));
     const ende = await messe();
     // Stelle fuer die Ansage in clipwerk: die Zeilen der Notiz samt der Folie daneben.
@@ -405,6 +411,7 @@ async function main(): Promise<void> {
       await dunkelBereit(cdp, { zoom: 1, schriftPx: 18 });
     };
     await bereit();
+    await legeBild(cdp);
     for (const name of dran) {
       try {
         if (name === SEQUENZ) {
@@ -427,7 +434,7 @@ async function main(): Promise<void> {
   } finally {
     await cdp.evaluate(`
       app.workspace.rightSplit.collapse();
-      for (const name of ${JSON.stringify(NOTIZEN)}) { const f = app.vault.getAbstractFileByPath(name); if (f) await app.vault.delete(f); }
+      for (const name of ${JSON.stringify([...NOTIZEN, BILD])}) { const f = app.vault.getAbstractFileByPath(name); if (f) await app.vault.delete(f); }
       app.vault.setConfig("livePreview", true);
       app.vault.setConfig("theme", "moonstone");
       return true;

@@ -1,10 +1,8 @@
 ---
 theme: kogane
-aspect: 4:3
 ---
-
 <!-- layout: stat -->
 
-# 12
+## 32.4 km
 
-raised beds
+maximum altitude
