@@ -209,23 +209,33 @@ async function nachher(cdp: Cdp, mobil: boolean): Promise<Rect> {
 
 /** Ein Theme in der Liste probieren: die Folien wechseln, „unsaved“ und „Set“ erscheinen. Die Liste selbst ist ein Systemmenue und wird nicht gezeigt. */
 async function bedienung(cdp: Cdp, mobil: boolean): Promise<Rect> {
-  await zeige(cdp, "Garden plan.md", { mobil, anzahl: 3, folie: 260, editor: 400, hoehe: 860 });
+  await zeige(cdp, "Garden plan.md", { mobil, anzahl: 3, folie: 300, editor: 400, hoehe: 860 });
   await cdp.evaluate(`
     ${VORSCHAU}
     const liste = blatt.view.containerEl.querySelector("select.sd-toolbar-theme");
-    liste.value = "kogane";
+    liste.value = "sumi";
     liste.dispatchEvent(new Event("change"));
     return true;
   `);
-  // #100e0c ist der Folienhintergrund von kogane: erst dann steht das neue Deck.
+  // Schwarz ist der Folienhintergrund von sumi: erst dann steht das neue Deck.
   const da = await pollUntil<boolean>(cdp, `
     ${VORSCHAU}
     const set = blatt.view.containerEl.querySelector(".sd-toolbar-set");
     const folie = deck && deck.querySelector(".sd-slide");
     return !!folie && !!blatt.view.containerEl.querySelector(".sd-source-dirty") && set.getBoundingClientRect().width > 1
-      && deck.defaultView.getComputedStyle(folie).backgroundColor === "rgb(16, 14, 12)";
+      && deck.defaultView.getComputedStyle(folie).backgroundColor === "rgb(0, 0, 0)";
   `, 15_000, 250);
-  if (!da) throw new Error("bedienung: kogane, „unsaved“ und „Set“ stehen nicht in der Vorschau");
+  if (!da) throw new Error("bedienung: sumi, „unsaved“ und „Set“ stehen nicht in der Vorschau");
+  // Ein Systemmenue schneidet seinen Text stumm ab; der Name des Themes muss ganz im Feld stehen.
+  const fehlt = await cdp.evaluate<number>(`
+    ${VORSCHAU}
+    const liste = blatt.view.containerEl.querySelector("select.sd-toolbar-theme");
+    const stil = getComputedStyle(liste);
+    const stift = document.createElement("canvas").getContext("2d");
+    stift.font = stil.font || stil.fontSize + " " + stil.fontFamily;
+    return stift.measureText(liste.selectedOptions[0].text).width - (liste.clientWidth - parseFloat(stil.paddingLeft) - parseFloat(stil.paddingRight));
+  `);
+  if (fehlt > 0) throw new Error(`bedienung: der Name des Themes ist um ${Math.ceil(fehlt)} px abgeschnitten`);
   await sleep(500);
   return mobil ? TELEFON : spalte(cdp, 2);
 }
