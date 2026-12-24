@@ -2,7 +2,7 @@
 
 > [🇬🇧 English](https://github.com/johannes-kaindl/slide-deck/blob/main/README.md) · 🇩🇪 Deutsch
 
-Eine Markdown-Notiz in eine Präsentation verwandeln und als PDF oder PNG-Bilderserie exportieren — mit Live-Lesbarkeitsprüfung.
+Eine Markdown-Notiz in eine Präsentation verwandeln und als PDF, PNG-Bilderserie oder einzelne HTML-Präsentation exportieren — mit Live-Lesbarkeitsprüfung.
 
 [![Lizenz: AGPL-3.0](https://img.shields.io/badge/Lizenz-AGPL--3.0-blue.svg)](https://github.com/johannes-kaindl/slide-deck/blob/main/LICENSE) [![Release](https://img.shields.io/github/v/release/johannes-kaindl/slide-deck?label=release)](https://github.com/johannes-kaindl/slide-deck/releases) [![Doku: CC BY-SA 4.0](https://img.shields.io/badge/docs-CC%20BY--SA%204.0-lightgrey.svg)](https://github.com/johannes-kaindl/slide-deck/blob/main/LICENSE-DOCS) [![Plattform: Desktop + Mobile](https://img.shields.io/badge/Plattform-Desktop%20%2B%20Mobile-blue.svg)](https://github.com/johannes-kaindl/slide-deck/blob/main/manifest.json)
 
@@ -28,6 +28,8 @@ Eine Markdown-Notiz in eine Präsentation verwandeln und als PDF oder PNG-Bilder
 - **Fit-or-warn-Lesbarkeit** — jede Folie skaliert den Inhalt automatisch herunter bis zur konfigurierbaren Lesbarkeits-Untergrenze (`minFontPx`); Folien, die noch kleineren Text bräuchten, werden als überlaufend markiert statt unleserlich zu werden.
 - **Eigenes CSS** — ein optionales CSS-Snippet in den Einstellungen wird an die Deck-Styles in Vorschau und Exporten angehängt, für Branding oder Anpassungen.
 - **PDF-Export** — rendert alle Folien in nativer Auflösung; auf dem Desktop wird die PDF-Datei ohne Druckdialog direkt in den Export-Ordner geschrieben; auf Mobilgeräten (iOS/iPadOS) geht eine fertige PDF-Datei mit einer Seite je Folie (Folien als Bilder) an das Teilen-Blatt.
+- **HTML-Präsentation-Export** — schreibt das Deck als eine eigenständige HTML-Datei in den Export-Ordner, am Desktop und auf Mobilgeräten. Im Browser öffnen und durchschalten; Vault-Bilder stecken in der Datei, sie lädt nichts von außen nach.
+- **Deck mit einem Modell erzeugen** — der Tab **Erzeugen** des Seitenpanels entwirft aus der aktiven Notiz ein Deck mit dem gewählten Theme und der gewählten Folienzahl, lässt dich nachschärfen und schreibt erst auf Knopfdruck.
 - **PNG-Bilderserie-Export** — erfasst jede Folie via `modern-screenshot` und schreibt nummerierte PNGs in einen konfigurierbaren Export-Ordner (Einstellungen, Standard `Slide-Deck-Export/`); typografisch korrekte Wortabstände.
 - **Mobile-Unterstützung** — läuft auf iOS/iPadOS (Obsidian Mobile); alle Desktop-only-APIs sind plattformgesichert.
 - **KaTeX-Mathematik** — Inline- und Display-Mathematik (`$…$` / `$$…$$`) gerendert von KaTeX.
@@ -39,7 +41,7 @@ Eine Markdown-Notiz in eine Präsentation verwandeln und als PDF oder PNG-Bilder
 
 ## Screenshots
 
-**Die Notiz und ihre Projektion.** Das Deck rendert in einem Seitenpanel und bringt die Werkzeugleiste mit: Theme-Auswahl, Herkunft des aktiven Themes, die beiden Export-Wege.
+**Die Notiz und ihre Projektion.** Das Deck rendert in einem Seitenpanel und bringt die Werkzeugleiste mit: Theme-Auswahl, Herkunft des aktiven Themes, die Export-Knöpfe.
 
 <img width="820" alt="Obsidian mit der Notiz links und der Slide-Deck-Vorschau rechts: Theme-Auswahl, Herkunftszeile from frontmatter, Export-Knöpfe für PDF und Bilder, Folien mit laufender Kopfzeile und Seitenanzeige" src="https://raw.githubusercontent.com/johannes-kaindl/slide-deck/main/docs/images/preview-pane.png">
 
@@ -126,7 +128,7 @@ paginate: true
 # Zweite Folie
 ```
 
-4. Mit **Präsentation als PDF exportieren** oder **Präsentation als Bilderserie exportieren** exportieren. Das PDF druckt auf dem Desktop das isolierte Deck direkt; auf Mobile geht eine fertige PDF-Datei mit einer Seite je Folie (Folien als Bilder) an das Teilen-Blatt.
+4. Mit **Präsentation als PDF exportieren**, **Präsentation als Bilderserie exportieren** oder **Präsentation als HTML exportieren** exportieren (auch über die Knöpfe **PDF**, **Bilder** und **HTML** der Vorschau-Werkzeugleiste). Auf dem Desktop wird das PDF ohne Dialog in den Export-Ordner geschrieben; auf Mobile geht eine fertige PDF-Datei mit einer Seite je Folie (Folien als Bilder) an das Teilen-Blatt.
 
 Das Layout je Folie wählt eine Layout-Direktive — ein HTML-Kommentar in einer eigenen Zeile:
 
@@ -143,6 +145,35 @@ Inhalt der rechten Spalte.
 ```
 
 Ohne Direktive wird das Layout aus der Form der Folie abgeleitet. Die vollständige Template- und Modifier-Referenz steht im [Layout-Leitfaden](https://github.com/johannes-kaindl/slide-deck/blob/main/docs/layouts.de.md).
+
+### Deck aus einer Notiz erzeugen
+
+1. Die Notiz öffnen und **Präsentations-Erzeugung öffnen** ausführen (Tab **Erzeugen** des Seitenpanels).
+2. Modell, **Ziel-Folien** und **Theme** wählen; ein Hinweis ist optional. **Erzeugen** drücken (oder Strg/Cmd+Enter). **Abbrechen** bricht den Lauf ab.
+3. Das Ergebnis erscheint als Vorschau der Folien. Noch ist nichts geschrieben. Zum Nachschärfen eintippen, was sich ändern soll, und **Ändern** drücken; jedes Ergebnis bleibt als Runde erhalten, zu der du zurückkehren kannst.
+4. **Deck-Notiz anlegen** schreibt `<Notizname> — Deck.md` neben die Notiz. Gibt es sie schon, wählst du **Deck-Notiz ersetzen** (abgelehnt, wenn sie seit dem Start des Laufs geändert wurde) oder **Als neue Notiz speichern**.
+
+Der Befehl **Präsentation aus aktueller Notiz erzeugen** startet einen Lauf mit den Werten des Fensters; geschrieben wird erst auf einen der Knöpfe oben.
+
+Ein Verlauf der Aufträge und Ergebnisse lässt sich in den Einstellungen einschalten (**Einträge aufbewahren**, bei `0` aus; Ordner standardmäßig `Slide Deck/History`).
+
+### HTML-Präsentation und Schritte
+
+Die HTML-Datei zeigt eine Folie nach der anderen. Pfeil rechts, Pfeil unten, Bild ab, Leertaste oder Enter gehen vorwärts; Pfeil links, Pfeil oben, Bild auf, Rücktaste oder Umschalt+Leertaste zurück; Pos1 und Ende springen zur ersten und letzten Folie. Ein Klick geht vorwärts, ein Klick ins linke Drittel des Fensters zurück. Ohne JavaScript und im Druck steht jede Folie vollständig da. Bilder aus dem Netz bleiben in der Datei leer (eine Meldung sagt es); lege sie vorher in den Vault.
+
+Mit dem Modifier `steps` in der Layout-Direktive deckt sich eine Folie Stück für Stück auf: jeder Listenpunkt der obersten Ebene, jede Balkenzeile und jeder weitere Block ist ein Schritt, führende Überschriften und der erste Absatz stehen von Anfang an da.
+
+```markdown
+<!-- layout: default steps -->
+
+# Plan
+
+- Erstens
+- Zweitens <!-- nodim -->
+- Drittens
+```
+
+Frühere Schritte werden abgedimmt; `<!-- nodim -->` hält einen Punkt in voller Stärke, der Modifier `steps-nodim` (zusammen mit `steps`) die ganze Folie. Der Modifier `count` lässt Zahlen im Titel einer `stat`-Folie und fette Zahlen in Tabellenzellen hochzählen; die Balkenwerte eines ```` ```bars ````-Blocks tun das immer. Vorschau, PDF und PNG bleiben unberührt und zeigen den Endzustand.
 
 ## Bild-Slots
 
@@ -207,9 +238,11 @@ $ obsidian slide-deck:set-theme path=decks/Garden.md theme=sumi format=json
 |---|---|---|---|
 | Standard-Theme | `defaultTheme` | `kami` | Preset, wenn eine Notiz keine `theme`-Frontmatter-Direktive hat |
 | Mindest-Schriftgröße Body (px) | `minFontPx` | `24` | Lesbarkeits-Untergrenze — Folien, die kleineren Text bräuchten, werden als überlaufend markiert |
+| Ordner für den Verlauf | `historyFolder` | *(leer: `Slide Deck/History`)* | Wohin Aufträge und Ergebnisse des Tabs Erzeugen als `.json` gespeichert werden |
+| Einträge aufbewahren | `historyKeep` | `0` (aus) | Wie viele Verlaufseinträge bleiben, bis 500 |
 | Bild-Export-Skalierung | `imageScale` | `2` | Pixel-Multiplikator für PNG-Export (`2` = 2×, scharf auf HiDPI) |
 | Eigenes CSS | `customCss` | *(leer)* | CSS, das in Vorschau und Exporten an die Deck-Styles angehängt wird, für Branding oder Anpassungen |
-| Export-Ordner | `exportFolder` | `Slide-Deck-Export` | Vault-Ordner für PDF- und Bild-Export; Bilder liegen darin in einem Unterordner mit dem Notiznamen |
+| Export-Ordner | `exportFolder` | `Slide-Deck-Export` | Vault-Ordner für PDF-, Bild- und HTML-Export; Bilder liegen darin in einem Unterordner mit dem Notiznamen |
 | Themes-Ordner | `themesFolder` | `Slide-Deck-Themes` | Vault-Ordner, der nach eigenen `.css`-Themes durchsucht wird |
 | Themes-Ordner im Datei-Explorer ausblenden | `hideThemesFolder` | `true` | Themes-Ordner im Obsidian-Datei-Explorer ausblenden |
 
@@ -274,18 +307,18 @@ Hinweis: Das `---` im YAML-Frontmatter-Block ist der Standard-YAML-Begrenzer und
 2. **Fester Canvas** — jede Folie wird auf einen festen Canvas gerendert: 1280×720 px (16:9) oder 960×720 px (4:3). Die Canvas-Größe ändert sich nicht mit der Fenstergröße.
 3. **Theme-Isolation** — Folien werden in einem sandboxed iframe gerendert, in den die Styles des gewählten Themes direkt injiziert werden. Das aktive Obsidian-Theme dringt nicht in den iframe ein, sodass das Deck in Vorschau, PDF und PNG unabhängig vom Vault-Theme identisch aussieht.
 4. **Fit-or-warn** — der Inhalt jeder Folie wird im DOM gemessen. Überschreitet er den Canvas, wird er gleichmäßig skaliert. Die Skalierung stoppt bei `minFontPx` (Lesbarkeits-Untergrenze). Würde der Inhalt bei dieser Skalierung immer noch überlaufen, wird die Folie in der Vorschau mit einer Warnung markiert statt weiter skaliert.
-5. **Export** — dasselbe theme-isolierte iframe-Artefakt speist alle Export-Wege: die Druck-Pipeline (PDF) und die folienweise `modern-screenshot`-Erfassung (`domToCanvas`) (PNG). Auf dem Desktop rendert das Druckmodul des Kits das PDF (ein verstecktes `<webview>`, `@page` in Foliengröße) und speichert es als Datei, als Rückfall dient der System-Druckdialog; auf Mobilgeräten baut das Plugin das PDF selbst: Jede Folie wird als Bild erfasst und ist eine Seite der Datei, die in einem versteckten Vault-Ordner entsteht und an das Teilen-Blatt geht, mit `openWithDefaultApp` als Rückfall.
+5. **Export** — dieselben theme-isolierten Folien speisen alle Export-Wege: die HTML-Präsentation, die Druck-Pipeline (PDF) und die folienweise `modern-screenshot`-Erfassung (`domToCanvas`) (PNG). Auf dem Desktop rendert das Druckmodul des Kits das PDF (ein verstecktes `<webview>`, `@page` in Foliengröße) und speichert es als Datei, als Rückfall dient der System-Druckdialog; auf Mobilgeräten baut das Plugin das PDF selbst: Jede Folie wird als Bild erfasst und ist eine Seite der Datei, die in einem versteckten Vault-Ordner entsteht und an das Teilen-Blatt geht, mit `openWithDefaultApp` als Rückfall.
 
 ## Netzwerknutzung (lokale KI)
 
 Das Erzeugen einer Präsentation (Knopf **Erzeugen** im Panel **Präsentations-Erzeugung öffnen** oder Befehl **Präsentation aus aktueller Notiz erzeugen**) sendet Notiz-Inhalte an einen **von dir konfigurierten OpenAI-kompatiblen LLM-Endpoint** (Standard `http://localhost:1234`, also ein lokales LM Studio). Kein Cloud-Dienst ist beteiligt, solange du den Endpoint nicht auf einen richtest (oder der LLM Endpoint Manager dir einen **Claude**-Endpunkt liefert: dann geht der Notiz-Inhalt an Anthropic).
 
-Der Tab **Erzeugen** trägt eine **Modellzeile** (die Modell-Liste des aktiven Endpunkts, *Automatisch*, eine Aktualisieren-Taste und der Denk-Schalter): Ein dort gewähltes Modell ist dieselbe Wahl wie in den Einstellungen, und während ein Deck entsteht, wird die Zeile nicht angeboten.
+Der Tab **Erzeugen** trägt eine **Modellzeile** (die Modell-Liste des aktiven Endpunkts, *Automatisch*, eine Aktualisieren-Taste und die Denkstufe): Ein dort gewähltes Modell ist dieselbe Wahl wie in den Einstellungen, und während ein Deck entsteht, ist die Zeile gesperrt.
 
 Ist das Plugin **LLM Endpoint Manager** installiert, kommen die Endpunkte (samt Schlüsseln) stattdessen von ihm: Der Einstellungs-Tab bietet dann eine Endpunkt- und Modellwahl, und deine lokale Liste bleibt als Rückfall erhalten, wenn der Manager aus ist. Der Manager kann auch **Claude** (native Messages-API) als Endpunkt liefern; Claude nimmt keine Temperatur, das Plugin sendet deshalb keine, und „Denken aus“ heißt dort die niedrigste Denkstufe. Mit einem Claude-Endpunkt geht der Inhalt der Notiz, aus der du erzeugst, an Anthropic.
 
-- **Erreichbarkeits-Pings, Modell-Listen und die Kontextlänge des Modells** werden abgefragt, wenn du den Erzeugen-Dialog (oder die Aktualisieren-Taste seiner Modellzeile) oder den Einstellungs-Tab öffnest (der Einstellungs-Tab zeigt die Kontextlänge unter jeder Endpunkt-Zeile mit Modell). Das sind automatische Requests an die konfigurierten Endpoints.
-- **Notiz-Inhalte werden nur beim Klick auf „Erzeugen" gesendet.** Geheimnisse im Text (private Schlüssel, Bearer-Token, API-Schlüssel) werden auf dem Weg hinaus durch Platzhalter ersetzt; das erzeugte Deck bekommt die Originale zurück.
+- **Erreichbarkeits-Pings, Modell-Listen und die Kontextlänge des Modells** werden abgefragt, wenn du den Tab **Erzeugen** (oder die Aktualisieren-Taste seiner Modellzeile) oder den Einstellungs-Tab öffnest (der Einstellungs-Tab zeigt die Kontextlänge unter jeder Endpunkt-Zeile mit Modell). Das sind automatische Requests an die konfigurierten Endpoints.
+- **Notiz-Inhalte werden nur gesendet, wenn du einen Lauf startest** (**Erzeugen**, **Ändern** oder den Befehl **Präsentation aus aktueller Notiz erzeugen**; beim Ändern geht auch der vorige Entwurf mit). Geheimnisse im Text (private Schlüssel, Bearer-Token, API-Schlüssel) werden auf dem Weg hinaus durch Platzhalter ersetzt; das erzeugte Deck bekommt die Originale zurück.
 - Keine Telemetrie, keine Analyse, keine Drittanbieter.
 - **Web-Ressourcen in deiner Notiz** (zum Beispiel `![](https://…)` oder rohes HTML) lädt Obsidian von ihrem Server, sobald die Folie angezeigt oder exportiert wird. Eigenes CSS und Theme-Dateien, die etwas von außen laden würden, werden weggelassen, mit einem Hinweis.
 

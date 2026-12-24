@@ -268,6 +268,12 @@ const DT1_NAME = "DT1 Denk-Test: bei einem Claude-Endpunkt steht die Zeile nicht
 /** PD1 — der mobile PDF-Export (Raster-PDF im versteckten Ordner `.slide-deck-export`). Name hier, weil ihn die Soll-Liste und der Punkt teilen. */
 const PD1_NAME = "PD1 Mobiler PDF-Export: ein Raster-PDF mit einer Seite je Folie im versteckten Ordner, keine HTML-Datei, kein Skript aus der Notiz laeuft";
 const PD1_NOTE = "smoke-pd1.md";
+/** HT — der HTML-Export (Befehl und Werkzeugleiste): eine Datei, die ohne Vault und Netz traegt. */
+const HT1_NAME = "HT1 Befehl „HTML exportieren“ schreibt eine eigenstaendige Datei: Vault-Bild als data:, Mermaid als SVG, kein Quelltext";
+const HT2_NAME = "HT2 Knopf „HTML“ der Werkzeugleiste schreibt dieselbe Datei";
+const HT_NOTE = "smoke-html.md";
+const HT_BILD = "smoke-html-rot.png";
+const HT_MD = `---\ntheme: kami\n---\n\n# Bild\n\n![[${HT_BILD}]]\n\n---\n\n# Ablauf\n\n\`\`\`mermaid\ngraph TD\n  SdStart --> SdEnde\n\`\`\`\n`;
 /** PS1 — Platzhalter des Pseudonymizers in Vorschau (ein Fake der API v1 im Plugin-Register; das Plugin selbst ist nicht installiert). */
 const A9_NAME = "A9 Tippen in der offenen Notiz: die Folie zeigt es von selbst, ohne Refresh, der Fokus bleibt im Editor und kein Bild ist leer";
 const A10_NAME = "A10 Die Scrollstelle der Vorschau bleibt beim Mitlaufen stehen";
@@ -374,6 +380,8 @@ const ABSCHNITT_PUNKTE: Record<string, readonly string[]> = {
     `D1 Bilder-Export schreibt ${DECK_SLIDES} PNG in den Export-Ordner`,
     `D2 Modifier-Klasse ueberlebt den Export (Folie ${REGRESSION_MOD_SLIDE + 1} traegt die Probe-Farbe im PNG)`,
     PD1_NAME,
+    HT1_NAME,
+    HT2_NAME,
     PS1_NAME,
     BE1_NAME,
   ],
@@ -393,7 +401,7 @@ const ABSCHNITT_PUNKTE: Record<string, readonly string[]> = {
     "G6 Denkblock live: der Denk-Text steht waehrend des Stroms offen und waechst",
     "G7 Kontrolle mit Absatzwechseln: der Strom folgt auch, wenn ein Stueck mehrere Zeilen auf einmal bringt",
     "G8 Wiederaufnahme: steht der Nutzer nach dem Hochscrollen wieder unten, folgt der Strom wieder",
-    "G9 Ein nachtraeglich eingerichteter Endpunkt wird beim Zurueckschalten auf den Tab erkannt (Knopf wird aktiv)",
+    "G9 Ein nachtraeglich eingerichteter Endpunkt wird beim Zurueckschalten auf den Tab erkannt (Hinweis „kein Endpunkt“ verschwindet, Senden laeuft)",
     "G10 Gemma 4 ohne Oeffner: der Denktext steht im Denkblock, nicht im Antwortbereich",
     "G11 Denkblock kopierbar: der Kopier-Knopf erscheint erst mit Denk-Text, kopiert ihn in die Zwischenablage, quittiert am Knopf und klappt den Block nicht um",
     "G11b Gegenprobe: lehnt die Zwischenablage ab, quittiert der Knopf nicht",
@@ -1774,7 +1782,23 @@ const exportSektion: Section = {
         return true;
       `);
       await clearNotices(cdp);
-      await cdp.evaluate(`await app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}].exportPdf(); return true;`);
+      // Scheitert das Druckmodul (bis zu 60 s Frist), faellt der Export auf `window.print()` zurueck: der modale Dialog friert den
+      // Renderer ein und reisst alle folgenden Abschnitte mit (Testreihe 195: G3 bis G16 ungemessen). `print` wird deshalb in jedem
+      // Rahmen nur gezaehlt, und der Aufruf bekommt eine Frist ueber der des Moduls.
+      await cdp.evaluate(`
+        if (!globalThis.__sdDruckOrig) {
+          const d = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, "contentWindow");
+          globalThis.__sdDruckOrig = d;
+          globalThis.__sdDruck = 0;
+          Object.defineProperty(HTMLIFrameElement.prototype, "contentWindow", { configurable: true, enumerable: d.enumerable, get() {
+            const w = d.get.call(this);
+            if (w) { try { w.print = () => { globalThis.__sdDruck++; }; } catch {} }
+            return w;
+          } });
+        }
+        return true;
+      `);
+      await cdp.evaluate(`await app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}].exportPdf(); return true;`, { timeoutMs: 150_000 });
       const b64 = await pollUntil<string | null>(cdp, `
         const adapter = app.vault.adapter;
         if (!(await adapter.exists(${JSON.stringify(pdfPfad)}))) return null;
@@ -1805,7 +1829,7 @@ const exportSektion: Section = {
           try { execFileSync("pdftoppm", ["-png", "-r", "50", pdf, join(shotDir, "pd2-seite")]); } catch { /* pdftoppm fehlt: nur die Datei bleibt */ }
         }
       } else {
-        record(PD2_NAME, false, `keine Datei "${pdfPfad}" · ${await notices(cdp) || "keine Meldung"} · ${await diagnose(cdp)}`);
+        record(PD2_NAME, false, `keine Datei "${pdfPfad}" · Rueckfall auf den Druckdialog: ${await cdp.evaluate<number>(`return globalThis.__sdDruck ?? 0;`)} · ${await notices(cdp) || "keine Meldung"} · ${await diagnose(cdp)}`);
       }
     }
     // `leereExport` raeumt zweierlei weg, und beides aus demselben Grund — der Punkt soll
@@ -1963,6 +1987,52 @@ const exportSektion: Section = {
       );
     } finally {
       await cdp.evaluate(`delete app.openWithDefaultApp; delete globalThis.__pdGeoeffnet; return true;`);
+    }
+
+    // HT1/HT2: HTML-Export mit Vault-Bild und Diagramm, ueber den Befehl und ueber den Knopf der Werkzeugleiste.
+    {
+      const htPfad = `${zielOrdner}/${HT_NOTE.replace(/\.md$/, "")}.html`;
+      await cdp.evaluate(`
+        const bild = Uint8Array.from(atob(${JSON.stringify(pd1RotPng())}.split(",")[1]), (c) => c.charCodeAt(0));
+        if (!app.vault.getAbstractFileByPath(${JSON.stringify(HT_BILD)})) await app.vault.createBinary(${JSON.stringify(HT_BILD)}, bild.buffer);
+        const da = app.vault.getAbstractFileByPath(${JSON.stringify(HT_NOTE)});
+        if (da) await app.vault.modify(da, ${JSON.stringify(HT_MD)}); else await app.vault.create(${JSON.stringify(HT_NOTE)}, ${JSON.stringify(HT_MD)});
+        await new Promise((r) => setTimeout(r, 600));
+        return true;
+      `);
+      erzeugtePfade.push(HT_BILD, HT_NOTE);
+      if (!(await openExisting(cdp, HT_NOTE, "source"))) throw new Error(`Notiz fehlt im Vault: ${HT_NOTE}`);
+      const loesche = (): Promise<unknown> => cdp.evaluate(`if (await app.vault.adapter.exists(${JSON.stringify(htPfad)})) await app.vault.adapter.remove(${JSON.stringify(htPfad)}); return true;`);
+      const pruefe = async (name: string): Promise<void> => {
+        const roh = await pollUntil<string>(cdp, `
+          const a = app.vault.adapter;
+          if (!(await a.exists(${JSON.stringify(htPfad)}))) return null;
+          const s = await a.read(${JSON.stringify(htPfad)});
+          return s.includes("</html>") ? s : null;
+        `, 60_000, 1000);
+        if (roh !== null && !erzeugtePfade.includes(zielOrdner)) erzeugtePfade.push(zielOrdner);
+        const html = roh ?? "";
+        const bild = /<img\b[^>]*\bsrc="data:image\/png;base64,/.test(html);
+        const svg = /class="[^"]*sd-mermaid[^"]*"[\s\S]{0,400}?<svg/.test(html) || /<svg\b[^>]*id="[^"]*mermaid/i.test(html);
+        const quelltext = html.includes("SdStart --&gt; SdEnde") || html.includes("SdStart --> SdEnde");
+        const fern = /\b(?:src|href)="(?:https?:)?\/\//i.test(html);
+        record(name, bild && svg && !quelltext && !fern,
+          roh === null ? `keine Datei "${htPfad}" · ${await notices(cdp) || "keine Meldung"}` : `${html.length} Zeichen · Bild als data: ${bild} · Mermaid-SVG ${svg} · Quelltext ${quelltext} · Fernverweis ${fern}`);
+      };
+      await loesche();
+      await clearNotices(cdp);
+      await cdp.evaluate(`await app.commands.executeCommandById("${PLUGIN_ID}:export-html"); return true;`);
+      await pruefe(HT1_NAME);
+      await loesche();
+      await openPreview(cdp, HT_NOTE);
+      const geklickt = await cdp.evaluate<boolean>(`
+        const leaf = app.workspace.getLeavesOfType("slide-deck-hub")[0];
+        const b = leaf && [...leaf.view.containerEl.querySelectorAll(".sd-toolbar-btn")].find((x) => (x.textContent || "").trim() === "HTML");
+        if (!b) return false;
+        b.click(); return true;
+      `);
+      if (geklickt) await pruefe(HT2_NAME);
+      else record(HT2_NAME, false, "kein Knopf „HTML“ in der Werkzeugleiste der Vorschau");
     }
 
     // PS1: Fake der Pseudonymizer-API v1 im Plugin-Register, Schalter an und aus; die Vorschau liest `restore` ueber den Kit-Aufruf.
@@ -2311,23 +2381,29 @@ const bildplaetze: Section = {
 /** G — der Chat-Weg gegen einen ECHTEN Endpunkt (Welle 11, Chat-Client-Tausch). Der Kernlauf ist
  *  modellfrei; diese drei Punkte laufen nur mit `--with-model` und sind der Beleg, dass Streaming,
  *  Abbruch und Fehlerkoerper ueber den Transport tragen. Sie fahren den echten Weg
- *  `plugin.startDeckGeneration` (Client → Sanitizer → Notiz), nicht den Client allein.
+ *  des Erzeugen-Fensters (Senden → Client → Sanitizer → Uebernehmen → Notiz), nicht den Client allein.
  *  Endpunkt/Modell per Umgebung: SD_SMOKE_ENDPOINT / SD_SMOKE_MODEL. Ohne
  *  `--with-model` stehen die Punkte als "uebersprungen" im Protokoll — nie als gruen. */
 const MIT_MODELL = parseArgs(process.argv.slice(2)).has("with-model");
 const G_ENDPOINT = process.env.SD_SMOKE_ENDPOINT ?? "http://127.0.0.1:1234";
 const G_MODEL = process.env.SD_SMOKE_MODEL ?? "google/gemma-4-e4b";
-const G_NOTE = "smoke-chat-g1.md";
+const G_NOTE = "smoke-chat-g1.md"; // Quellnotiz von G1; das Deck entsteht daneben
 
 /** Strom-Probe im Erzeugen-Panel (G4–G8). Der Weg ist der des Nutzers: Quellnotiz aktiv, Befehl `generate-deck` (Hub-Tab „generate“),
- *  Klick auf „Erzeugen“, Antwort aus dem zentralen LLM-Stub in tokengrossen Stuecken (8 Zeichen, 20 ms). Der scrollende Rumpf ist
- *  `.okit-stream-body`, begrenzt durch `.sd-gen-stream { max-height: 320px }`. Das Panel setzt je Schnappschuss
- *  `setReasoning(reasoning.slice(-4000))` und `setTail(content.slice(-1200))`: der Tail waechst also nur bis 1 200 Zeichen, danach
- *  wandert das Fenster — deshalb zaehlt jeder geaenderte Tail-Text als Stand, nicht das Wachstum (so zaehlt auch `messeFolge`).
+ *  Klick auf „Erzeugen“ (Senden des Auftrags-Fensters), Antwort aus dem zentralen LLM-Stub in tokengrossen Stuecken (8 Zeichen, 20 ms). Der scrollende Rumpf ist
+ *  `.okit-stream-body`, begrenzt durch `.okit-prompt-panel-stream { max-height: 16em }`. Gezaehlt wird jeder geaenderte Text als
+ *  Stand, nicht das Wachstum (so zaehlt auch `messeFolge`).
  *  Die Folge-Regel misst `messeFolge` der Bruecke (README § Folge-Messung); hier bleiben das Panel starten und der Denk-Text (G6). */
 const STREAM_QUELLE = "smoke-stream-quelle.md";
 const STREAM_REASONING = "Ich plane die Folien: Titel, Ablauf, Ausruestung, Abschluss. ".repeat(7);
-const STREAM_BODY = ".sd-gen-view .sd-gen-stream .okit-stream-body";
+const STREAM_BODY = ".sd-gen-view .okit-prompt-panel-stream .okit-stream-body";
+/** Die Bedienteile des Auftrags-Fensters (Kit `buildPromptPanel`) im Erzeugen-Tab. */
+const SENDEN = ".sd-gen-view .okit-prompt-panel-send";
+const STOPP = ".sd-gen-view .okit-prompt-panel-stop";
+const UEBERNEHMEN = ".sd-gen-view .okit-prompt-panel-accept";
+/** Wahr, solange kein Lauf laeuft: der Stop-Knopf ist dann ausgeblendet. */
+const FERTIG = `return document.querySelector(".sd-gen-view .okit-prompt-panel-stop:not(.is-hidden)") ? null : "fertig";`;
+const KLICK_SENDEN = `document.querySelector(".sd-gen-view .okit-prompt-panel-send").click(); return true;`;
 /** `leerzeilen: false` — nur einfache Zeilenumbrueche: ein 8-Zeichen-Stueck waechst um hoechstens eine Zeile (< 40 px), der Massstab
  *  fuer „folgt“ ohne Stueckgroesse. `leerzeilen: true` — Absatzwechsel (`\n\n`, `\n\n---\n\n`) wie in jedem echten Deck; ein
  *  Stueck mit zwei Zeilenumbruechen waechst um mehr als die Folge-Schwelle von 40 px. `folien`: die dritte Phase der Messung
@@ -2341,27 +2417,36 @@ interface StreamOptionen { kontrolle: boolean; stoerung: boolean; wiederaufnahme
 interface StreamZeile { rl: number; open: boolean; vis: boolean }
 interface StreamLauf { ergebnis: Awaited<ReturnType<typeof messeFolge>>; denken: StreamZeile[] }
 
-/** `string`: der Grund, warum das Erzeugen-Panel nicht zustande kam (Umgebung, kein Befund). */
-/** Quellnotiz anlegen, Endpunkt auf den Stub setzen und das Erzeugen-Panel oeffnen. `string`: der Grund, warum es nicht zustande kam
- *  (Umgebung, kein Befund); `null`: der Knopf „Erzeugen“ ist aktiv. Der Aufrufer stellt die Endpunkte danach wieder her. */
-async function oeffneErzeugenPanel(cdp: Cdp, stub: LlmStub, opt: { modell?: string; text?: string } = {}): Promise<string | null> {
+/** Den Halter des Erzeugen-Fensters leeren: ein Lauf wird abgebrochen, Runden werden verworfen (sonst schaerfte der naechste Lauf nach). */
+async function leereHalter(cdp: Cdp): Promise<void> {
   await cdp.evaluate(`
-    const p = app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}];
-    p.settings.llmEndpoints = [{ url: ${JSON.stringify(stub.url)}, model: ${JSON.stringify(opt.modell ?? "google/gemma-4-e4b")} }];
-    p.llm.invalidate();
-    // Die Aufloesung jetzt erzwingen und merken: das Panel liest sie beim Oeffnen aus dem Zwischenspeicher der Verbindung.
-    await p.llm.resolve({ force: true });
-    // Ein Hub-Blatt aus einem frueheren Abschnitt hat seinen Endpunkt schon aufgeloest (einmal je Oeffnen): zu, damit der Befehl
-    // unten ein frisches Panel gegen den Stub oeffnet.
-    app.workspace.detachLeavesOfType("slide-deck-hub");
-    const alt = app.vault.getAbstractFileByPath("smoke-stream-quelle — Deck.md");
-    if (alt) await app.vault.delete(alt);
-    const q = app.vault.getAbstractFileByPath(${JSON.stringify(STREAM_QUELLE)});
-    const text = ${JSON.stringify(opt.text ?? "# Wandern\n\nEine Tagestour braucht Wasser, feste Schuhe und eine Karte.")};
-    if (q) await app.vault.modify(q, text); else await app.vault.create(${JSON.stringify(STREAM_QUELLE)}, text);
+    const h = app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}]?.desk?.panelHost;
+    if (!h) return true;
+    h.abortCurrent();
+    for (let i = 0; i < 100 && h.busy(); i++) await new Promise((r) => setTimeout(r, 100));
+    h.discard();
     return true;
   `);
-  if (!(await openExisting(cdp, STREAM_QUELLE, "source"))) return `Quellnotiz ${STREAM_QUELLE} liess sich nicht oeffnen`;
+}
+
+/** Die Deck-Notiz zu einer Quellnotiz (`deckPathFor` der App). */
+const deckVon = (quelle: string): string => quelle.replace(/\.md$/, " — Deck.md");
+
+/** Quellnotiz anlegen, ihr altes Deck entfernen und das Erzeugen-Fenster frisch oeffnen. `string`: der Grund, warum der Knopf nicht aktiv wurde. */
+async function oeffneFenster(cdp: Cdp, quelle: string, text: string): Promise<string | null> {
+  await leereHalter(cdp);
+  await cdp.evaluate(`
+    // Ein Hub-Blatt aus einem frueheren Abschnitt hat seinen Endpunkt schon aufgeloest (einmal je Oeffnen): zu, damit der Befehl
+    // unten ein frisches Fenster gegen den Endpunkt oeffnet.
+    app.workspace.detachLeavesOfType("slide-deck-hub");
+    const alt = app.vault.getAbstractFileByPath(${JSON.stringify(deckVon(quelle))});
+    if (alt) await app.vault.delete(alt);
+    const q = app.vault.getAbstractFileByPath(${JSON.stringify(quelle)});
+    const text = ${JSON.stringify(text)};
+    if (q) await app.vault.modify(q, text); else await app.vault.create(${JSON.stringify(quelle)}, text);
+    return true;
+  `);
+  if (!(await openExisting(cdp, quelle, "source"))) return `Quellnotiz ${quelle} liess sich nicht oeffnen`;
   await cdp.evaluate(`
     await app.commands.executeCommandById("${PLUGIN_ID}:generate-deck");
     const rechts = app.workspace.rightSplit;
@@ -2369,20 +2454,81 @@ async function oeffneErzeugenPanel(cdp: Cdp, stub: LlmStub, opt: { modell?: stri
     return true;
   `);
   const bereit = await pollUntil<boolean>(cdp, `
-    const b = document.querySelector(".sd-gen-view .sd-gen-cta button.mod-cta");
+    const b = document.querySelector(${JSON.stringify(SENDEN)});
     return b && !b.disabled ? true : null;
   `, 20_000, 300);
-  if (!bereit) {
-    const zustand = await cdp.evaluate<string>(`
-      const b = document.querySelector(".sd-gen-view .sd-gen-cta button.mod-cta");
-      return JSON.stringify({ view: !!document.querySelector(".sd-gen-view"), knopf: b ? { disabled: b.disabled, text: b.textContent } : null,
-        aktiv: app.workspace.getActiveFile()?.path ?? null, text: (document.querySelector(".sd-gen-view")?.textContent ?? "").slice(0, 120),
-        endpoints: app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}]?.settings?.llmEndpoints, choice: app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}]?.settings?.choice,
-        mgr: !!app.plugins.plugins["llm-endpoint-manager"], lig: !!app.plugins.plugins["local-image-generator"] });
-    `);
-    return `Knopf „Erzeugen“ wurde in 20 s nicht aktiv: ${zustand} · Stub: ${JSON.stringify(stub.zaehler())} (Stub-URL ${stub.url}) · Anfragen: ${stub.alleAnfragen().map((r) => `${r.methode} ${r.url}`).join(", ") || "keine"}`;
-  }
-  return null;
+  return bereit ? null : `Knopf „Erzeugen“ wurde in 20 s nicht aktiv`;
+}
+
+/** Was ein Lauf im Fenster hinterlaesst, gelesen am Halter (`plugin.desk.panelHost`): `phase` ok, error oder idle (abgebrochen). */
+interface FensterLauf { fertig: boolean; phase: string; meldung: string; runden: number; updates: number; erstesNach: number; abbruchNach: number; dauer: number; denken: string }
+
+/** Der Weg des Nutzers: Quelle aktiv, Erzeugen-Fenster, Klick auf Senden; `abbrechen` klickt beim ersten Text auf Stop. Geschrieben wird dabei nichts. */
+async function laufImFenster(cdp: Cdp, opt: { quelle: string; text: string; abbrechen?: boolean; warteMs?: number }): Promise<FensterLauf> {
+  erzeugtePfade.push(opt.quelle, deckVon(opt.quelle));
+  const leer: FensterLauf = { fertig: false, phase: "", meldung: "", runden: 0, updates: 0, erstesNach: 0, abbruchNach: 0, dauer: 0, denken: "" };
+  const grund = await oeffneFenster(cdp, opt.quelle, opt.text);
+  if (grund !== null) return { ...leer, meldung: grund };
+  await cdp.evaluate(`
+    const h = app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}].desk.panelHost;
+    const st = { chars: 0, updates: 0, erstesNach: 0, abbruchNach: 0, denken: "", dauer: 0, t0: Date.now() };
+    globalThis.__sdLauf = st;
+    globalThis.__sdLaufAus?.();
+    globalThis.__sdLaufAus = h.subscribe(() => {
+      const l = h.live();
+      if (l.reasoning.length > st.denken.length) st.denken = l.reasoning;
+      const n = l.answer.length + l.reasoning.length;
+      if (n > 0 && n !== st.chars) {
+        st.chars = n; st.updates++;
+        if (!st.erstesNach) st.erstesNach = Date.now() - st.t0;
+        if (${opt.abbrechen === true} && !st.abbruchNach) { st.abbruchNach = Date.now() - st.t0; setTimeout(() => document.querySelector(${JSON.stringify(STOPP)})?.click(), 0); }
+      }
+      if (!h.busy() && st.chars > 0 && !st.dauer) st.dauer = Date.now() - st.t0;
+    });
+    document.querySelector(${JSON.stringify(SENDEN)}).click();
+    return true;
+  `);
+  const roh = await pollUntil<string>(cdp, `
+    const h = app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}].desk.panelHost;
+    if (h.busy()) return null;
+    const st = globalThis.__sdLauf, l = h.live();
+    return JSON.stringify({ fertig: true, phase: l.status.phase, meldung: l.status.text, runden: h.session().rounds.rounds.length, updates: st.updates,
+      erstesNach: st.erstesNach, abbruchNach: st.abbruchNach, dauer: st.dauer || Date.now() - st.t0, denken: st.denken });
+  `, opt.warteMs ?? 60_000, 300);
+  await cdp.evaluate(`globalThis.__sdLaufAus?.(); delete globalThis.__sdLaufAus; return true;`);
+  return roh === null ? { ...leer, meldung: "Lauf nicht beendet" } : (JSON.parse(roh) as FensterLauf);
+}
+
+/** Der erste Schreibweg („Deck-Notiz anlegen“); liefert den Text der Deck-Notiz, `""`, wenn keine entsteht. */
+async function uebernimm(cdp: Cdp, quelle: string): Promise<string> {
+  const geklickt = await cdp.evaluate<boolean>(`const b = document.querySelector(${JSON.stringify(UEBERNEHMEN)}); if (!b || b.disabled || b.getBoundingClientRect().height === 0) return false; b.click(); return true;`);
+  if (!geklickt) return "";
+  const text = await pollUntil<string>(cdp, `const f = app.vault.getAbstractFileByPath(${JSON.stringify(deckVon(quelle))}); return f ? await app.vault.read(f) : null;`, 15_000, 200);
+  return text ?? "";
+}
+
+/** `string`: der Grund, warum das Erzeugen-Panel nicht zustande kam (Umgebung, kein Befund). */
+/** Endpunkt auf den Stub setzen und das Erzeugen-Fenster oeffnen. `string`: der Grund, warum es nicht zustande kam
+ *  (Umgebung, kein Befund); `null`: der Knopf „Erzeugen“ ist aktiv. Der Aufrufer stellt die Endpunkte danach wieder her. */
+async function oeffneErzeugenPanel(cdp: Cdp, stub: LlmStub, opt: { modell?: string; text?: string } = {}): Promise<string | null> {
+  await cdp.evaluate(`
+    const p = app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}];
+    p.settings.llmEndpoints = [{ url: ${JSON.stringify(stub.url)}, model: ${JSON.stringify(opt.modell ?? "google/gemma-4-e4b")} }];
+    p.llm.invalidate();
+    // Die Aufloesung jetzt erzwingen und merken: das Fenster liest sie beim Oeffnen aus dem Zwischenspeicher der Verbindung.
+    await p.llm.resolve({ force: true });
+    return true;
+  `);
+  const grund = await oeffneFenster(cdp, STREAM_QUELLE, opt.text ?? "# Wandern\n\nEine Tagestour braucht Wasser, feste Schuhe und eine Karte.");
+  if (grund === null) return null;
+  const zustand = await cdp.evaluate<string>(`
+    const b = document.querySelector(${JSON.stringify(SENDEN)});
+    return JSON.stringify({ view: !!document.querySelector(".sd-gen-view"), knopf: b ? { disabled: b.disabled, text: b.textContent } : null,
+      aktiv: app.workspace.getActiveFile()?.path ?? null, text: (document.querySelector(".sd-gen-view")?.textContent ?? "").slice(0, 120),
+      endpoints: app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}]?.settings?.llmEndpoints, choice: app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}]?.settings?.choice,
+      mgr: !!app.plugins.plugins["llm-endpoint-manager"], lig: !!app.plugins.plugins["local-image-generator"] });
+  `);
+  return `${grund}: ${zustand} · Stub: ${JSON.stringify(stub.zaehler())} (Stub-URL ${stub.url}) · Anfragen: ${stub.alleAnfragen().map((r) => `${r.methode} ${r.url}`).join(", ") || "keine"}`;
 }
 
 async function stromMessen(cdp: Cdp, opt: StreamOptionen): Promise<StreamLauf | string> {
@@ -2400,7 +2546,7 @@ async function stromMessen(cdp: Cdp, opt: StreamOptionen): Promise<StreamLauf | 
       window.__sdDenkenObs?.disconnect();
       let prevRl = 0;
       window.__sdDenkenObs = new MutationObserver(() => {
-        const area = document.querySelector(".sd-gen-view .sd-gen-stream");
+        const area = document.querySelector(".sd-gen-view .okit-prompt-panel-stream");
         const pre = area?.querySelector(".okit-stream-reasoning > pre");
         const det = area?.querySelector(".okit-stream-reasoning");
         const rl = pre ? (pre.textContent ?? "").length : 0;
@@ -2414,12 +2560,12 @@ async function stromMessen(cdp: Cdp, opt: StreamOptionen): Promise<StreamLauf | 
     const ergebnis = await messeFolge(cdp, {
       selector: STREAM_BODY,
       laeuft: () => stub.zaehler().unterwegs > 0,
-      starte: () => cdp.evaluate(`document.querySelector(".sd-gen-view .sd-gen-cta button.mod-cta").click(); return true;`),
+      starte: () => cdp.evaluate(KLICK_SENDEN),
       kontrolle: opt.kontrolle,
       stoerung: opt.stoerung,
       wiederaufnahme: opt.wiederaufnahme,
     });
-    await pollUntil<string>(cdp, `return document.querySelector(".sd-gen-view .sd-gen-running") ? null : "fertig";`, 90_000, 400);
+    await pollUntil<string>(cdp, FERTIG, 90_000, 400);
     const denken = await cdp.evaluate<StreamZeile[]>(`window.__sdDenkenObs?.disconnect(); return window.__sdDenken ?? [];`);
     return { ergebnis, denken };
   } finally {
@@ -2448,7 +2594,7 @@ async function gemmaMessen(cdp: Cdp): Promise<{ mid: string; denken: string; end
   try {
     const grund = await oeffneErzeugenPanel(cdp, stub);
     if (grund !== null) return grund;
-    await cdp.evaluate(`document.querySelector(".sd-gen-view .sd-gen-cta button.mod-cta").click(); return true;`);
+    await cdp.evaluate(KLICK_SENDEN);
     const mid = await pollUntil<string>(cdp, `
       const t = document.querySelector(".sd-gen-view .okit-stream-tail")?.textContent ?? "";
       return t.includes("Folie 1") ? t : null;`, 30_000, 50);
@@ -2457,10 +2603,10 @@ async function gemmaMessen(cdp: Cdp): Promise<{ mid: string; denken: string; end
     const shotDir = process.env.SMOKE_SHOT_DIR;
     if (shotDir) {
       const { boxOf, capture } = await import("../../../tools/obsidian-cdp/shot.js");
-      const box = await boxOf(cdp, ".sd-gen-view .sd-gen-stream", 12);
+      const box = await boxOf(cdp, ".sd-gen-view .okit-prompt-panel-stream", 12);
       if (box) { mkdirSync(shotDir, { recursive: true }); writeFileSync(join(shotDir, "g10-gemma-denkblock.png"), await capture(cdp, box, 2)); }
     }
-    await pollUntil<string>(cdp, `return document.querySelector(".sd-gen-view .sd-gen-running") ? null : "fertig";`, 60_000, 400);
+    await pollUntil<string>(cdp, FERTIG, 60_000, 400);
     const ende = await cdp.evaluate<string>(`return (document.querySelector(".sd-gen-view")?.textContent ?? "").slice(0, 160);`);
     return { mid, denken, ende };
   } finally {
@@ -2489,13 +2635,13 @@ async function kopierMessen(cdp: Cdp): Promise<string | { vorher: number; urteil
     const grund = await oeffneErzeugenPanel(cdp, stub);
     if (grund !== null) return grund;
     const knoepfeVorher = await cdp.evaluate<number>(`return document.querySelectorAll(".sd-gen-view .okit-stream-reasoning-copy").length;`);
-    await cdp.evaluate(`document.querySelector(".sd-gen-view .sd-gen-cta button.mod-cta").click(); return true;`);
+    await cdp.evaluate(KLICK_SENDEN);
     const da = await pollUntil<boolean>(cdp, `
       const d = document.querySelector(".sd-gen-view .okit-stream-reasoning");
       return d && (d.querySelector("pre")?.textContent ?? "").includes(${JSON.stringify(KOPIER_MARKE)}) ? true : null;`, 30_000, 50);
     if (da === null) return "der Denk-Text erschien nie im Block";
     const urteile = await messeDenkblockKopierbar(cdp, { block: ".sd-gen-view .okit-stream-reasoning", knopf: ".sd-gen-view .okit-stream-reasoning-copy", enthaelt: KOPIER_MARKE, erwartetKnopf: true });
-    await pollUntil<string>(cdp, `return document.querySelector(".sd-gen-view .sd-gen-running") ? null : "fertig";`, 60_000, 400);
+    await pollUntil<string>(cdp, FERTIG, 60_000, 400);
     return { vorher: knoepfeVorher, urteile };
   } finally {
     await cdp.evaluate(`
@@ -2511,7 +2657,7 @@ async function kopierMessen(cdp: Cdp): Promise<string | { vorher: number; urteil
 /** G12–G16: die Pflichtpunkte § 3a (Baustein `pflichtpunkte` der Bruecke, Vorbild lingotuner). (a) im Eingabezustand: das Hinweisfeld
  *  ist der einzige Tipp-Ort mit eigener Beschriftung. (b) im LAUFENDEN Zustand, in dem der Strom waechst: der Stop-Knopf. Der Stub haelt
  *  den Strom nach dem letzten Stueck offen (`nachlaufMs`), damit der Zustand lange genug steht; am Ende bricht der Stop-Knopf ab. */
-const FELD_HINWEIS = ".sd-gen-view .sd-gen-row input[placeholder]";
+const FELD_HINWEIS = ".sd-gen-view .okit-prompt-panel-input";
 async function pflichtMessen(cdp: Cdp): Promise<string | { fokus: PflichtTeilurteil; gegenFokus: PflichtTeilurteil; hoch: PflichtTeilurteil; kurz: PflichtTeilurteil; gegen: PflichtTeilurteil }> {
   erzeugtePfade.push(STREAM_QUELLE, "smoke-stream-quelle — Deck.md");
   const stub = await startLlmStub({ models: ["google/gemma-4-e4b"], takt: 20, laenge: 8, nachlaufMs: 60_000 });
@@ -2522,15 +2668,15 @@ async function pflichtMessen(cdp: Cdp): Promise<string | { fokus: PflichtTeilurt
     if (grund !== null) return grund;
     const fokus = await messeFokusErhalt(cdp, { selector: FELD_HINWEIS });
     const gegenFokus = await gegenprobeFokus(cdp, { selector: FELD_HINWEIS });
-    await cdp.evaluate(`document.querySelector(".sd-gen-view .sd-gen-cta button.mod-cta").click(); return true;`);
-    const lang = await pollUntil<boolean>(cdp, `const b = document.querySelector(${JSON.stringify(STREAM_BODY)}); return b && b.scrollHeight > b.clientHeight + 40 && document.querySelector(".sd-gen-view .sd-gen-cta button") ? true : null;`, 30_000, 100);
+    await cdp.evaluate(KLICK_SENDEN);
+    const lang = await pollUntil<boolean>(cdp, `const b = document.querySelector(${JSON.stringify(STREAM_BODY)}); return b && b.scrollHeight > b.clientHeight + 40 && document.querySelector(${JSON.stringify(STOPP)}) ? true : null;`, 30_000, 100);
     if (!lang) return "der Strom erreichte die Obergrenze des Antwortbereichs nicht (Vorbedingung fuer (b))";
-    const opts = { selektoren: [".sd-gen-view .sd-gen-cta button"], erforderlich: [".sd-gen-view .sd-gen-cta button"], fuelle: { in: STREAM_BODY }, ueberlauf: STREAM_BODY };
+    const opts = { selektoren: [STOPP], erforderlich: [STOPP], fuelle: { in: STREAM_BODY }, ueberlauf: STREAM_BODY };
     const hoch = await messeErreichbarkeit(cdp, opts);
     const kurz = await mitHoehe<PflichtTeilurteil>(cdp, { element: ".workspace-leaf", enthaelt: ".sd-gen-view", hoehe: 420 }, () => messeErreichbarkeit(cdp, opts));
     const gegen = await gegenprobeErreichbarkeit(cdp, { selektoren: opts.selektoren, rollbereich: STREAM_BODY, fuelle: opts.fuelle });
-    await cdp.evaluate(`document.querySelector(".sd-gen-view .sd-gen-cta button.mod-warning")?.click(); return true;`);
-    await pollUntil<string>(cdp, `return document.querySelector(".sd-gen-view .sd-gen-running") ? null : "fertig";`, 30_000, 300);
+    await cdp.evaluate(`document.querySelector(${JSON.stringify(STOPP)})?.click(); return true;`);
+    await pollUntil<string>(cdp, FERTIG, 30_000, 300);
     return { fokus, gegenFokus, hoch, kurz, gegen };
   } finally {
     await cdp.evaluate(`
@@ -2547,45 +2693,26 @@ const chatSektion: Section = {
   key: "chat",
   title: "G · Chat-Weg (Fehlerkoerper; mit --with-model Streaming und Abbruch gegen einen echten Endpunkt)",
   async run(cdp) {
-    const starte = (name: string, endpoint: string, quelle: string, abbrechen: boolean, ziel: string): Promise<unknown> => cdp.evaluate(`
+    // Endpunkt des Plugins auf den Pruef-Endpunkt stellen (die Verbindung liest ihn aus den Settings).
+    const zeige = (endpoint: string): Promise<unknown> => cdp.evaluate(`
       const p = app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}];
-      // Die Verbindung liest den Endpunkt aus den Settings: dieser Lauf zeigt auf den Prüf-Endpunkt.
-      if (!("__sdGVorher" in globalThis)) globalThis.__sdGVorher = JSON.stringify({ e: p.settings.llmEndpoints });
       p.settings.llmEndpoints = [{ url: ${JSON.stringify(endpoint)}, model: ${JSON.stringify(G_MODEL)} }];
       p.llm.invalidate();
-      const st = { updates: 0, chars: 0, erstesNach: 0, abbruchNach: 0, fertig: false, ergebnis: null, dauer: 0, t0: Date.now() };
-      globalThis[${JSON.stringify(name)}] = st;
-      const h = p.startDeckGeneration({
-        sourceBody: ${JSON.stringify(quelle)}, slideTarget: ${abbrechen ? 12 : 3}, hint: "",
-        themeKey: p.settings.defaultTheme, model: ${JSON.stringify(G_MODEL)},
-        targetPath: ${JSON.stringify(ziel)}, replace: true, sourceLink: "[[smoke]]",
-      });
-      h.subscribe((s) => {
-        const n = (s.content ?? "").length + (s.reasoning ?? "").length;
-        if (n > 0 && n !== st.chars) {
-          st.updates++; st.chars = n;
-          if (!st.erstesNach) st.erstesNach = Date.now() - st.t0;
-          if (${abbrechen} && !st.abbruchNach) { st.abbruchNach = Date.now() - st.t0; h.abort(); }
-        }
-      });
-      h.done.then((r) => { st.ergebnis = r; st.dauer = Date.now() - st.t0; st.fertig = true; });
+      await p.llm.resolve({ force: true });
       return true;
     `);
-    const warte = async (name: string, ms: number): Promise<{ updates: number; erstesNach: number; abbruchNach: number; dauer: number; ergebnis: { status: string; error?: string; kind?: string; markdown?: string } } | null> => {
-      const roh = await pollUntil<string>(cdp, `const st = globalThis[${JSON.stringify(name)}]; return st && st.fertig ? JSON.stringify(st) : null;`, ms, 2000);
-      return roh ? JSON.parse(roh) : null;
-    };
     // G3 braucht kein Modell: ein Fake-Server antwortet auf den Chat-POST mit HTTP 200 und einem Fehler-Body.
     // Seit dem Verbindungs-Tausch kommt der Endpunkt aus der Aufloesung — ein "falscher Pfad" gaebe
     // schon dort "kein Endpunkt" und erreichte den Fehlerkoerper nie (umgeschrieben, Welle 15).
     const QUELLE_G3 = "# Wandern\n\nEine Tagestour braucht Wasser, feste Schuhe und eine Karte.";
     const fehler = await startFakeChat({ fehlerKoerper: true });
     try {
-      await starte("__sdG3", fehler.url, QUELLE_G3, false, "smoke-chat-g3.md");
-      const g3 = await warte("__sdG3", 60_000);
+      await zeige(fehler.url);
+      const g3 = await laufImFenster(cdp, { quelle: "smoke-chat-g3.md", text: QUELLE_G3 });
+      // Die Art „server“ zeigt sich im Fenster am Meldungstext `deck.error.envelope` (Sprache en).
       record("G3 Fehlerkoerper: HTTP 200 + Fehler-Body auf dem Chat-Weg wird zur Meldung (umgeschrieben)",
-        g3 !== null && g3.ergebnis.status === "fatal" && g3.ergebnis.kind === "server" && (g3.ergebnis.error ?? "").includes("Model has crashed"),
-        g3 ? `${g3.ergebnis.status}/${g3.ergebnis.kind} · Meldung: "${g3.ergebnis.error}" · POSTs: ${fehler.bodies.length}` : "nach 60 s nicht beendet");
+        g3.fertig && g3.phase === "error" && g3.meldung.startsWith("Server error") && g3.meldung.includes("Model has crashed") && g3.runden === 0,
+        `${g3.phase} · Meldung: "${g3.meldung}" · Runden ${g3.runden} · POSTs: ${fehler.bodies.length}`);
     } finally {
       await fehler.close();
     }
@@ -2632,7 +2759,7 @@ const chatSektion: Section = {
 
     // G9: Erzeugen-Panel offen ohne Endpunkt (Knopf gesperrt), Endpunkt wird nachtraeglich gesetzt, der Nutzer schaltet den Tab weg und zurueck.
     // Gegenprobe: ohne die Neuaufloesung in `GeneratePanel.onShow` bleibt der Knopf gesperrt (Task Welle 23, Erzeugen-Panel).
-    const G9 = "G9 Ein nachtraeglich eingerichteter Endpunkt wird beim Zurueckschalten auf den Tab erkannt (Knopf wird aktiv)";
+    const G9 = "G9 Ein nachtraeglich eingerichteter Endpunkt wird beim Zurueckschalten auf den Tab erkannt (Hinweis „kein Endpunkt“ verschwindet, Senden laeuft)";
     {
       const stub9 = await startLlmStub({ models: ["google/gemma-4-e4b"], takt: 20, laenge: 8, nachlaufMs: 160 });
       const vorher9 = await cdp.evaluate<string>(`const p = app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}]; return JSON.stringify(p.settings.llmEndpoints);`);
@@ -2652,10 +2779,14 @@ const chatSektion: Section = {
           bilanz.unmeasured(G9, `Quellnotiz ${STREAM_QUELLE} liess sich nicht oeffnen`);
         } else {
           await cdp.evaluate(`await app.commands.executeCommandById("${PLUGIN_ID}:generate-deck"); return true;`);
-          const KNOPF = `document.querySelector(".sd-gen-view .sd-gen-cta button.mod-cta")`;
-          const gesperrt = await pollUntil<boolean>(cdp, `const b = ${KNOPF}; return b && b.disabled && (document.querySelector(".sd-gen-view")?.textContent ?? "").length > 0 ? true : null;`, 15_000, 300);
-          if (!gesperrt) {
-            bilanz.unmeasured(G9, "Vorbedingung verfehlt: das Panel zeigte ohne Endpunkt keinen gesperrten Knopf");
+          const HINWEIS = `return !!document.querySelector(".sd-gen-view .okit-prompt-panel-empty-endpoint:not(.is-hidden)") || null;`;
+          const KEIN_HINWEIS = `return document.querySelector(".sd-gen-view .okit-prompt-panel-empty-endpoint:not(.is-hidden)") ? null : true;`;
+          // Ohne Endpunkt sperrt das Auftrags-Fenster den Knopf nicht: der Lauf meldet „kein Endpunkt“ als Hinweis am Fenster.
+          await pollUntil<boolean>(cdp, `const b = document.querySelector(${JSON.stringify(SENDEN)}); return b && !b.disabled ? true : null;`, 15_000, 300);
+          await cdp.evaluate(KLICK_SENDEN);
+          const gemeldet = await pollUntil<boolean>(cdp, HINWEIS, 15_000, 300);
+          if (!gemeldet) {
+            bilanz.unmeasured(G9, "Vorbedingung verfehlt: ohne Endpunkt zeigte das Fenster keinen Hinweis");
           } else {
             await cdp.evaluate(`
               const p = app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}];
@@ -2664,9 +2795,9 @@ const chatSektion: Section = {
               await p.llm.resolve({ force: true });
               return true;
             `);
-            // Vorbedingung: ohne Tab-Wechsel bleibt der Knopf gesperrt (so ist der Zustand des Befunds hergestellt).
+            // Vorbedingung: ohne Tab-Wechsel steht der Hinweis noch (so ist der Zustand des Befunds hergestellt).
             await new Promise((r) => setTimeout(r, 600));
-            const nochGesperrt = await cdp.evaluate<boolean>(`const b = ${KNOPF}; return !!b && b.disabled;`);
+            const nochDa = await cdp.evaluate<boolean | null>(HINWEIS);
             // Tab weg und zurueck: der Nutzer geht in einen anderen Tab des Hubs und kehrt zurueck.
             await cdp.evaluate(`
               const tabs = [...document.querySelectorAll(".okit-hub-tab")];
@@ -2676,12 +2807,17 @@ const chatSektion: Section = {
               weg.click(); await new Promise((r) => setTimeout(r, 300)); hin.click();
               return true;
             `);
-            const aktiv = await pollUntil<boolean>(cdp, `const b = ${KNOPF}; return b && !b.disabled ? true : null;`, 15_000, 300);
-            if (!nochGesperrt) bilanz.unmeasured(G9, "Vorbedingung verfehlt: der Knopf war schon vor dem Tab-Wechsel aktiv");
-            else record(G9, aktiv === true, aktiv ? "Knopf gesperrt → nach Tab-Wechsel aktiv" : "Knopf blieb nach Tab-Wechsel gesperrt (Endpunkt nicht neu aufgeloest)");
+            const weg = await pollUntil<boolean>(cdp, KEIN_HINWEIS, 15_000, 300);
+            stub9.antworten([{ text: streamAntwort(false, 2) }]);
+            erzeugtePfade.push("smoke-stream-quelle — Deck.md");
+            await cdp.evaluate(KLICK_SENDEN);
+            const runde = await pollUntil<boolean>(cdp, `const h = app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}].desk.panelHost; return !h.busy() && h.session().rounds.rounds.length === 1 ? true : null;`, 20_000, 300);
+            if (!nochDa) bilanz.unmeasured(G9, "Vorbedingung verfehlt: der Hinweis war schon vor dem Tab-Wechsel weg");
+            else record(G9, weg === true && runde === true, `Hinweis nach dem Tab-Wechsel ${weg ? "weg" : "STEHT NOCH"} · Senden danach ${runde ? "liefert eine Runde" : "liefert KEINE Runde"}`);
           }
         }
       } finally {
+        await leereHalter(cdp);
         await cdp.evaluate(`const p = app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}]; p.settings.llmEndpoints = JSON.parse(${JSON.stringify(vorher9)}); p.llm.invalidate(); app.workspace.detachLeavesOfType("slide-deck-hub"); return true;`);
         await stub9.stop();
       }
@@ -2720,7 +2856,7 @@ const chatSektion: Section = {
         zeichne(NAMEN[1], pf.gegenFokus);
         zeichne(NAMEN[2], pf.hoch);
         zeichne(NAMEN[3], pf.kurz);
-        // Gemessen (Welle 24): Stop sitzt UNTER dem Antwortbereich, der Antwortbereich rollt in sich (max-height 320 px). Dem Bereich den Rollbalken
+        // Gemessen (Welle 24): Stop sitzt UNTER dem Antwortbereich, der Antwortbereich rollt in sich (max-height 16em). Dem Bereich den Rollbalken
         // zu nehmen veraendert nichts an der Lage des Knopfs — die Gegenprobe kann hier nie rot werden: nicht anwendbar, nicht gruen.
         if (pf.gegen.urteil === "rot" && pf.gegen.detail.startsWith("overflow:hidden, aber alle")) bilanz.skipped(NAMEN[4], `in dieser Lage nicht anwendbar: der Stop-Knopf steht ausserhalb des Rollbereichs (${pf.gegen.detail})`);
         else zeichne(NAMEN[4], pf.gegen);
@@ -2735,20 +2871,18 @@ const chatSektion: Section = {
     const QUELLE = "# Wandern\n\nEine Tagestour braucht Wasser, feste Schuhe und eine Karte. Am Gipfel gibt es Brotzeit; abends geht es zurueck ins Tal.";
     const LANG = "# Geschichte des Radios\n\n" + "Das Radio entstand aus den Arbeiten vieler Erfinder. ".repeat(60);
 
-    erzeugtePfade.push(G_NOTE);
-    await starte("__sdG1", G_ENDPOINT, QUELLE, false, G_NOTE);
-    const g1 = await warte("__sdG1", 300_000);
+    await zeige(G_ENDPOINT);
+    const g1 = await laufImFenster(cdp, { quelle: G_NOTE, text: QUELLE, warteMs: 300_000 });
+    const g1Notiz = await uebernimm(cdp, G_NOTE);
     record("G1 Streaming: Deck aus einer Notiz, Text kommt in mehreren Stuecken",
-      g1 !== null && g1.ergebnis.status === "ok" && g1.updates > 1,
-      g1 ? `${g1.updates} Zustandsmeldung(en), erstes nach ${g1.erstesNach} ms, Ende nach ${g1.dauer} ms · ${g1.ergebnis.status}${g1.ergebnis.error ? ` (${g1.ergebnis.error})` : ""}` : "nach 300 s nicht beendet");
+      g1.fertig && g1.phase === "ok" && g1.updates > 1 && g1Notiz !== "",
+      `${g1.updates} Zustandsmeldung(en), erstes nach ${g1.erstesNach} ms, Ende nach ${g1.dauer} ms · ${g1.phase} „${g1.meldung}“ · Deck-Notiz ${g1Notiz !== "" ? "angelegt" : "FEHLT"}`);
 
-    await starte("__sdG2", G_ENDPOINT, LANG, true, "smoke-chat-g2.md");
-    const g2 = await warte("__sdG2", 120_000);
-    const g2Datei = await cdp.evaluate<boolean>(`return app.vault.getAbstractFileByPath("smoke-chat-g2.md") !== null;`);
+    const g2 = await laufImFenster(cdp, { quelle: "smoke-chat-g2.md", text: LANG, abbrechen: true, warteMs: 120_000 });
+    const g2Datei = await cdp.evaluate<boolean>(`return app.vault.getAbstractFileByPath(${JSON.stringify(deckVon("smoke-chat-g2.md"))}) !== null;`);
     record("G2 Abbruch: Stop beendet die Generierung zuegig, es wird nichts geschrieben",
-      g2 !== null && g2.ergebnis.status === "aborted" && g2.dauer - g2.abbruchNach < 3000 && !g2Datei,
-      g2 ? `Abbruch nach ${g2.abbruchNach} ms, Ende nach ${g2.dauer} ms · ${g2.ergebnis.status} · Notiz geschrieben: ${g2Datei}` : "nach 120 s nicht beendet");
-    if (g2Datei) erzeugtePfade.push("smoke-chat-g2.md");
+      g2.fertig && g2.abbruchNach > 0 && g2.phase === "idle" && g2.runden === 0 && g2.dauer - g2.abbruchNach < 3000 && !g2Datei,
+      `Abbruch nach ${g2.abbruchNach} ms, Ende nach ${g2.dauer} ms · ${g2.phase} „${g2.meldung}“ · Runden ${g2.runden} · Notiz geschrieben: ${g2Datei}`);
 
   },
 };
@@ -2949,27 +3083,21 @@ const anfrage: Section = {
     // dem Namen, Backend unbekannt). Die Antwort ist kein Deck → Format-Fehler, zwei POSTs, keine Notiz.
     const fake = await startFakeChat();
     try {
-      const tmp = "smoke-anfrage-n5.md";
-      erzeugtePfade.push(tmp);
       await cdp.evaluate(`
         const p = app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}];
         p.settings.request = { overrides: {}, thinking: { creative: "off" }, lastOnLevel: {}, levelPickerInChat: false };
         p.settings.llmEndpoints = [{ url: ${JSON.stringify(fake.url)}, model: "google/gemma-4-e4b" }];
         p.llm.invalidate();
         await p.llm.resolve();
-        const h = p.startDeckGeneration({
-          sourceBody: "# Probe\\n\\nEin Satz.", slideTarget: 3, hint: "", themeKey: p.settings.defaultTheme,
-          model: "google/gemma-4-e4b", targetPath: ${JSON.stringify(tmp)}, replace: true, sourceLink: "[[smoke]]",
-        });
-        globalThis.__sdN5 = { fertig: false }; h.done.then((r) => { globalThis.__sdN5 = { fertig: true, status: r.status }; });
         return true;
       `);
-      const ende = await pollUntil<string>(cdp, `const s = globalThis.__sdN5; return s && s.fertig ? JSON.stringify(s) : null;`, 60_000, 500);
+      const lauf = await laufImFenster(cdp, { quelle: "smoke-anfrage-n5.md", text: "# Probe\n\nEin Satz." });
+      const ende = `${lauf.phase} „${lauf.meldung}“`;
       const body = fake.bodies[0] as Record<string, unknown> | undefined;
       const erwartet = MODES.creative.temperature.value;
       record("R5 Der gesendete Body traegt das Profil des Modus creative (Temperatur aus den Kit-Tabellen, Budget als max_tokens)",
         !!body && body.temperature === erwartet && typeof body.max_tokens === "number" && body.max_tokens >= 8192 && !("chat_template_kwargs" in body),
-        body ? `Server sah temperature=${String(body.temperature)} (Erwartung aus MODES.creative: ${erwartet}), max_tokens=${String(body.max_tokens)}, Schluessel ${JSON.stringify(Object.keys(body).filter((k) => k !== "messages"))} · Lauf ${ende ?? "nicht beendet"} · POSTs: ${fake.bodies.length}` : `der Fake-Server sah keinen POST (${ende ?? "Lauf nicht beendet"})`);
+        body ? `Server sah temperature=${String(body.temperature)} (Erwartung aus MODES.creative: ${erwartet}), max_tokens=${String(body.max_tokens)}, Schluessel ${JSON.stringify(Object.keys(body).filter((k) => k !== "messages"))} · Lauf ${ende} · POSTs: ${fake.bodies.length}` : `der Fake-Server sah keinen POST (${ende})`);
     } finally {
       await fake.close();
     }
@@ -2996,7 +3124,7 @@ async function startZaehler(): Promise<{ url: string; pfade: () => string[]; clo
 
 /** CL1–CL3 — Claude (Anthropic API) ueber den LLM Endpoint Manager (Kit 0.62.0, Opt-in `transports.anthropic` in `deckConnectionOptions`).
  *  Gegenstelle: der zentrale LLM-Stub im Anthropic-Modus (Messages-API: Pfad, `x-api-key`, `anthropic-version`, Pflichtfelder geprueft); kein
- *  Aufruf an api.anthropic.com. Wie V4–V13 laeuft `startDeckGeneration` ohne DOM des Erzeugen-Panels; der Denkblock im Panel (Abschnitt
+ *  Aufruf an api.anthropic.com. Wie V4–V13 laeuft der Lauf ueber das Erzeugen-Fenster; der Denkblock im Panel (Abschnitt
  *  `chat`, `stromMessen`) ist auf `llmEndpoints` und einen OpenAI-Stub verdrahtet und ignoriert den Fake-Manager — gemessen wird deshalb
  *  der Zustand `reasoning`, aus dem das Panel den Block baut, nicht der Block selbst. Der Fake-Manager liefert den Endpunkt nur, wenn der
  *  Aufrufer `anthropic` unter den Transporten verlangt (Kontrolle in CL1). */
@@ -3043,21 +3171,12 @@ async function pruefeClaudeVerbindung(cdp: Cdp): Promise<void> {
       sicht.ohne === 0 && sicht.mit === 1 && sicht.quelle === "manager" && sicht.modell === MODELL && sicht.backend === "anthropic" && sicht.familie === "claude",
       `Kontrolle am Fake: list() ohne transports ${sicht.ohne}, mit ["http","anthropic"] ${sicht.mit}; Plugin: Backend ${sicht.backend} (Quelle ${sicht.quelle}), Familie ${String(sicht.familie)}, Modell ${sicht.modell}`);
 
-    const laufe = (ziel: string): Promise<{ status: string; error: string | null; phase: string; denken: string }> => cdp.evaluate(`
-      const p = app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}];
-      let denken = "";
-      const h = p.startDeckGeneration({ sourceBody: "# Probe\\n\\nEin Satz.", slideTarget: 3, hint: "", themeKey: p.settings.defaultTheme,
-        model: ${JSON.stringify(MODELL)}, targetPath: ${JSON.stringify(ziel)}, replace: true, sourceLink: "[[smoke]]" });
-      h.subscribe((s) => { if (s.reasoning && s.reasoning.length > denken.length) denken = s.reasoning; });
-      const r = await h.done;
-      return { status: r.status, error: r.error ?? null, phase: h.snapshot().phase, denken };
-    `);
+    const laufe = (quelle: string): Promise<FensterLauf> => laufImFenster(cdp, { quelle, text: "# Probe\n\nEin Satz." });
 
     // CL2 — ein Lauf
-    erzeugtePfade.push(ZIEL_OK);
     stub.loescheMitschnitt();
     const ok = await laufe(ZIEL_OK);
-    const notiz = await cdp.evaluate<string>(`const f = app.vault.getAbstractFileByPath(${JSON.stringify(ZIEL_OK)}); return f ? await app.vault.read(f) : "";`);
+    const notiz = await uebernimm(cdp, ZIEL_OK);
     const budget = await cdp.evaluate<number>(`return app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}].settings.llmMaxTokens;`);
     const anfragen = stub.anfragen().filter((a) => a.route === "messages");
     const letzte = anfragen.at(-1);
@@ -3068,17 +3187,16 @@ async function pruefeClaudeVerbindung(cdp: Cdp): Promise<void> {
       && kopf["anthropic-dangerous-direct-browser-access"] === "true" && body.max_tokens === budget && body.stream === true && verbotene.length === 0
       && stub.anfragen().every((a) => a.route !== "chat");
     record(CL2!,
-      drahtOk && ok.status === "ok" && notiz.includes("# Claude-Deck") && ok.denken.includes("Ich plane zuerst"),
-      `Status ${ok.status}, Notiz ${notiz.includes("# Claude-Deck") ? "mit Deck" : "OHNE Deck"}, Denken im Zustand ${JSON.stringify(ok.denken.slice(0, 30))}; Anfragen ${anfragen.length}, x-api-key ${kopf["x-api-key"] === SCHLUESSEL ? "ok" : "FALSCH"}, anthropic-version ${String(kopf["anthropic-version"])}, Browser-Header ${String(kopf["anthropic-dangerous-direct-browser-access"])}, max_tokens ${String(body.max_tokens)} (Budget ${String(budget)}), stream ${String(body.stream)}, verbotene Felder: ${verbotene.length === 0 ? "keine" : verbotene.join(",")}`);
+      drahtOk && ok.phase === "ok" && ok.runden === 1 && notiz.includes("# Claude-Deck") && ok.denken.includes("Ich plane zuerst"),
+      `Status ${ok.phase}, Runden ${ok.runden}, Notiz ${notiz.includes("# Claude-Deck") ? "mit Deck" : "OHNE Deck"}, Denken im Zustand ${JSON.stringify(ok.denken.slice(0, 30))}; Anfragen ${anfragen.length}, x-api-key ${kopf["x-api-key"] === SCHLUESSEL ? "ok" : "FALSCH"}, anthropic-version ${String(kopf["anthropic-version"])}, Browser-Header ${String(kopf["anthropic-dangerous-direct-browser-access"])}, max_tokens ${String(body.max_tokens)} (Budget ${String(budget)}), stream ${String(body.stream)}, verbotene Felder: ${verbotene.length === 0 ? "keine" : verbotene.join(",")}`);
 
     // CL3 — die API antwortet 529
     fehlerModus = true;
-    erzeugtePfade.push(ZIEL_FEHLER);
     const fehler = await laufe(ZIEL_FEHLER);
-    const da = await cdp.evaluate<boolean>(`return Boolean(app.vault.getAbstractFileByPath(${JSON.stringify(ZIEL_FEHLER)}));`);
+    const da = await cdp.evaluate<boolean>(`return Boolean(app.vault.getAbstractFileByPath(${JSON.stringify(deckVon(ZIEL_FEHLER))}));`);
     record(CL3!,
-      fehler.status === "fatal" && fehler.phase === "error" && /529|overload/i.test(fehler.error ?? "") && !da,
-      `Status ${fehler.status}, Phase ${fehler.phase}, Fehler ${JSON.stringify((fehler.error ?? "").slice(0, 90))}, Notiz ${da ? "GESCHRIEBEN" : "nicht geschrieben"}`);
+      fehler.phase === "error" && /529|overload/i.test(fehler.meldung) && fehler.runden === 0 && !da,
+      `Phase ${fehler.phase}, Fehler ${JSON.stringify(fehler.meldung.slice(0, 90))}, Runden ${fehler.runden}, Notiz ${da ? "GESCHRIEBEN" : "nicht geschrieben"}`);
   } catch (e) {
     const schon = new Set(bilanz.eintraege().map((x) => x.name));
     for (const n of [CL1, CL2, CL3]) if (n !== undefined && !schon.has(n)) bilanz.unmeasured(n, `Messung abgebrochen: ${(e as Error).message}`);
@@ -3262,11 +3380,9 @@ async function pruefeModellzeile(cdp: Cdp, ctx: Ctx): Promise<void> {
 
       // MZ2 — ein Lauf mit dem gewaehlten Modell
       stub.loescheMitschnitt();
-      await cdp.evaluate(`document.querySelector(".sd-gen-view .sd-gen-cta button.mod-cta").click(); return true;`);
-      const fertig = await pollUntil<string>(cdp, `
-        const f = app.vault.getAbstractFileByPath(${JSON.stringify(ZIEL)});
-        return f ? await app.vault.read(f) : null;
-      `, 20_000, 300);
+      await cdp.evaluate(KLICK_SENDEN);
+      await pollUntil<boolean>(cdp, `const h = ${P}.desk.panelHost; return !h.busy() && h.session().rounds.rounds.length > 0 ? true : null;`, 20_000, 300);
+      const fertig = (await uebernimm(cdp, STREAM_QUELLE)) || null;
       const body = (stub.letzte("chat")?.json ?? {}) as { model?: string };
       record(MZ2_NAME,
         fertig !== null && body.model === GROSS && /^model:\s*mz-gross\s*$/m.test(fertig),
@@ -3382,7 +3498,7 @@ async function pruefeModellzeile(cdp: Cdp, ctx: Ctx): Promise<void> {
     const keine = await pollUntil<string>(cdp, `
       const sel = document.querySelector(${JSON.stringify(SEL)});
       const warn = document.querySelector(".sd-gen-view .okit-model-bar-warn");
-      const knopf = document.querySelector(".sd-gen-view .sd-gen-cta button.mod-cta");
+      const knopf = document.querySelector(${JSON.stringify(SENDEN)});
       if (!sel || !warn || warn.classList.contains("is-hidden")) return null;
       return JSON.stringify({ texte: [...sel.options].map((o) => o.textContent), hinweis: warn.getAttribute("aria-label") ?? "", knopfAus: !!knopf?.disabled });
     `, 10_000, 250);
@@ -3394,41 +3510,39 @@ async function pruefeModellzeile(cdp: Cdp, ctx: Ctx): Promise<void> {
 
     // ---- MZ6: Sperre, wenn anderswo ein Lauf aktiv ist
     await cdp.evaluate(`${P}.settings.choice = {}; return true;`);
-    const g6 = await oeffneErzeugenPanel(cdp, stub, { modell: KLEIN });
-    if (g6 !== null) throw new Error(g6);
-    await pollUntil<boolean>(cdp, `return document.querySelector(${JSON.stringify(SEL)}) ? true : null;`, 8_000, 200);
-    const wechsle = async (aktiv: boolean): Promise<{ select: boolean; refresh: boolean } | null> => {
-      await cdp.evaluate(`${P}.activeGeneration = ${aktiv ? "{ sentinel: true }" : "null"}; return true;`);
-      // Das Panel zeichnet die Sperre bei `onShow` neu: Tab wechseln und zurueck.
-      await cdp.evaluate(`
-        const tabs = [...document.querySelectorAll(".okit-hub-tab")];
-        const andere = tabs.find((b) => b.getAttribute("data-tab") !== "generate");
-        const eigene = tabs.find((b) => b.getAttribute("data-tab") === "generate");
-        andere?.click(); await new Promise((r) => setTimeout(r, 300)); eigene?.click();
-        return true;
-      `);
-      const r = await pollUntil<string>(cdp, `
-        const sel = document.querySelector(${JSON.stringify(SEL)});
-        const rf = document.querySelector(".sd-gen-view .okit-model-bar-refresh");
-        return sel && rf && sel.disabled === ${aktiv ? "true" : "false"} ? JSON.stringify({ select: sel.disabled, refresh: rf.disabled }) : null;
-      `, 6_000, 200);
-      return r === null ? null : (JSON.parse(r) as { select: boolean; refresh: boolean });
-    };
-    let gesperrt: { select: boolean; refresh: boolean } | null;
-    let frei: { select: boolean; refresh: boolean } | null;
+    // Der Lauf gehoert dem Halter, nicht dem Fenster: starten, Blatt schliessen, neu oeffnen — das neue Fenster muss gesperrt sein.
+    const stub6 = await startLlmStub({ models: [KLEIN, GROSS], takt: 20, laenge: 8, nachlaufMs: 60_000 });
+    const sperre = (): Promise<{ select: boolean; refresh: boolean } | null> => cdp.evaluate(`
+      const sel = document.querySelector(${JSON.stringify(SEL)});
+      const rf = document.querySelector(".sd-gen-view .okit-model-bar-refresh");
+      return sel && rf ? { select: sel.disabled, refresh: rf.disabled } : null;
+    `);
+    let gesperrt: { select: boolean; refresh: boolean } | null = null;
+    let frei: { select: boolean; refresh: boolean } | null = null;
     try {
-      gesperrt = await wechsle(true);
+      stub6.antworten([{ text: DECK }]);
+      const g6 = await oeffneErzeugenPanel(cdp, stub6, { modell: KLEIN });
+      if (g6 !== null) throw new Error(g6);
+      await pollUntil<boolean>(cdp, `return document.querySelector(${JSON.stringify(SEL)}) ? true : null;`, 8_000, 200);
+      await cdp.evaluate(KLICK_SENDEN);
+      await cdp.evaluate(`app.workspace.detachLeavesOfType("slide-deck-hub"); await app.commands.executeCommandById("${PLUGIN_ID}:generate-deck"); return true;`);
+      await pollUntil<boolean>(cdp, `const s = document.querySelector(${JSON.stringify(SEL)}); return s && s.disabled ? true : null;`, 6_000, 200);
+      gesperrt = await sperre();
+      await cdp.evaluate(`document.querySelector(${JSON.stringify(STOPP)})?.click(); return true;`);
+      await pollUntil<boolean>(cdp, `const s = document.querySelector(${JSON.stringify(SEL)}); return s && !s.disabled ? true : null;`, 6_000, 200);
+      frei = await sperre();
     } finally {
-      frei = await wechsle(false);
+      await leereHalter(cdp);
+      await stub6.stop();
     }
     record(MZ6_NAME,
       gesperrt !== null && gesperrt.select && gesperrt.refresh && frei !== null && !frei.select && !frei.refresh,
-      `mit aktivem Lauf: Dropdown ${gesperrt === null ? "NICHT gesperrt" : "gesperrt"}, Neu laden ${gesperrt?.refresh ? "gesperrt" : "NICHT gesperrt"}; ohne Lauf: ${frei === null ? "bleibt gesperrt" : "bedienbar"}`);
+      `mit aktivem Lauf (Fenster neu geoeffnet): Dropdown ${gesperrt?.select ? "gesperrt" : "NICHT gesperrt"}, Neu laden ${gesperrt?.refresh ? "gesperrt" : "NICHT gesperrt"}; nach Stop: ${frei === null || frei.select ? "bleibt gesperrt" : "bedienbar"}`);
   } catch (e) {
     const schon = new Set(bilanz.eintraege().map((x) => x.name));
     for (const n of namen) if (!schon.has(n)) bilanz.unmeasured(n, `Messung abgebrochen: ${(e as Error).message}`);
   } finally {
-    await cdp.evaluate(`${P}.activeGeneration = null; return true;`).catch(() => undefined);
+    await leereHalter(cdp).catch(() => undefined);
     if (manager) await entferneFakeManager(cdp, { invalidiere: [PLUGIN_ID] }).catch(() => undefined);
     await cdp.evaluate(`
       const p = ${P};
@@ -3593,23 +3707,19 @@ const verbindung: Section = {
         const html = renderMarkdown({ markdown: md, resolveEmbed: () => null }).html;
         return /<(?:img|iframe|video|audio|source)\b[^>]*\bsrc=["']?https?:/i.test(html) || /url\(\s*["']?https?:/i.test(html);
       };
-      const generiere = async (antwort: string, ziel: string): Promise<string> => {
+      // Lauf im Erzeugen-Fenster mit der Antwort des Fake-Servers, dann „Deck-Notiz anlegen“; liefert den Text der Deck-Notiz neben `quelle`.
+      const generiere = async (antwort: string, quelle: string): Promise<string> => {
         const f = await startFakeChat({ antwort });
         try {
-          erzeugtePfade.push(ziel);
           await cdp.evaluate(`
             const p = app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}];
             p.settings.llmEndpoints = [{ url: ${JSON.stringify(f.url)}, model: "google/gemma-4-e4b" }];
             p.llm.invalidate();
             await p.llm.resolve();
-            globalThis.__sdV = { fertig: false };
-            const h = p.startDeckGeneration({ sourceBody: "# Probe\\n\\nEin Satz.", slideTarget: 3, hint: "", themeKey: p.settings.defaultTheme,
-              model: "google/gemma-4-e4b", targetPath: ${JSON.stringify(ziel)}, replace: true, sourceLink: "[[smoke]]" });
-            h.done.then((r) => { globalThis.__sdV = { fertig: true, status: r.status }; });
             return true;
           `);
-          await pollUntil<string>(cdp, `const s = globalThis.__sdV; return s && s.fertig ? JSON.stringify(s) : null;`, 60_000, 300);
-          return await cdp.evaluate<string>(`const f = app.vault.getAbstractFileByPath(${JSON.stringify(ziel)}); return f ? await app.vault.read(f) : "";`);
+          await laufImFenster(cdp, { quelle, text: "# Probe\n\nEin Satz." });
+          return await uebernimm(cdp, quelle);
         } finally { await f.close(); }
       };
       const wege: { id: string; name: string; antwort: string }[] = [
@@ -3677,13 +3787,13 @@ const verbindung: Section = {
         };
         const taAntwort = `---\ntheme: kami\n---\n# A\n\n<textarea>\n\n<!-- column -->\n\n<svg><rect width="10" height="10" fill="url(${zaehler.url}/v12.svg#f) red"/></svg>\n\n---\n\n# B`;
         const taNote = await generiere(taAntwort, "smoke-sicher-v12.md");
-        const taMit = await vorschauTreffer("smoke-sicher-v12.md", null, "/v12.svg");
+        const taMit = await vorschauTreffer(deckVon("smoke-sicher-v12.md"), null, "/v12.svg");
         const taOhne = await vorschauTreffer("smoke-roh-v12.md", taAntwort, "/v12.svg");
         record("V12 Zweite Schicht je Region: ein offenes <textarea> in Region 1 versteckt die Fernquelle in Region 2 nicht (Gegenprobe: das rohe Deck laedt in der Vorschau)",
           taNote !== "" && taOhne > 0 && taMit === 0, `Notiz geschrieben: ${taNote !== ""} · Treffer roh: ${taOhne} · erzeugt: ${taMit}`);
         const mmAntwort = `---\ntheme: kami\n---\n# A\n\n\`\`\`mermaid\ngraph TD\n  A@{ img: "${zaehler.url}/v13.png", label: "a" }\n\`\`\`\n\n---\n\n# B`;
         const mmNote = await generiere(mmAntwort, "smoke-sicher-v13.md");
-        const mmMit = await vorschauTreffer("smoke-sicher-v13.md", null, "/v13.png");
+        const mmMit = await vorschauTreffer(deckVon("smoke-sicher-v13.md"), null, "/v13.png");
         const mmOhne = await vorschauTreffer("smoke-roh-v13.md", mmAntwort, "/v13.png");
         record("V13 Zweite Schicht: Mermaid-Bildform `A@{ img: \"https://…\" }` erzeugt in der Vorschau keine Anfrage (Gegenprobe: das rohe Deck laedt)",
           mmNote !== "" && mmOhne > 0 && mmMit === 0 && !/```mermaid/.test(mmNote), `Notiz geschrieben: ${mmNote !== ""} · Treffer roh: ${mmOhne} · erzeugt: ${mmMit} · Fence in der Notiz: ${/```mermaid/.test(mmNote)}`);
@@ -3773,6 +3883,7 @@ async function main(): Promise<void> {
   // Abbruch-Modul der Bruecke (README § Abbruch): bei Ctrl-C laeuft dieser Schritt, dann druckt das Modul die Bilanz und endet mit
   // Exit 130. Derselbe Schritt laeuft im Normalweg ueber `zustand.schliesse()`; er ist idempotent und wartet im Abbruch nicht.
   const zustandZurueck = async (): Promise<void> => {
+    await leereHalter(cdp).catch(() => undefined);
     await cdp
       .evaluate(`
         const plugin = app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}];
@@ -3799,6 +3910,7 @@ async function main(): Promise<void> {
           else app.plugins.plugins["llm-endpoint-manager"] = globalThis.__sdVorherMgr;
           delete globalThis.__sdVorherMgr;
         }
+        if (globalThis.__sdDruckOrig) { Object.defineProperty(HTMLIFrameElement.prototype, "contentWindow", globalThis.__sdDruckOrig); delete globalThis.__sdDruckOrig; delete globalThis.__sdDruck; }
         return true;
       `)
       .catch(() => { console.log("  ! Aufraeumen im Renderer fehlgeschlagen — Vault von Hand pruefen"); });
@@ -3838,6 +3950,8 @@ async function main(): Promise<void> {
 
     const vaultName = await cdp.evaluate<string>(`return app.vault.getName();`);
     console.log(`Vault: ${vaultName}`);
+    // Jeder Lauf im Erzeugen-Fenster schreibt in den Verlauf: den Ordner nur raeumen, wenn er vorher nicht da war.
+    if (!(await cdp.evaluate<boolean>(`return await app.vault.adapter.exists("Slide Deck");`))) erzeugtePfade.push("Slide Deck");
 
     // Neu laden, bevor irgendetwas gemessen wird: `npm run deploy` ersetzt nur Dateien, die laufende Instanz behaelt den alten Code im
     // Speicher. `ladePluginNeu` prueft vorher die Herkunft (`repoMainJs` → `requireEigenerBuild`: Store-Build oder fremder Stand

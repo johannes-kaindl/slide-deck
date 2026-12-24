@@ -2,7 +2,7 @@
 
 > 🇬🇧 English · [🇩🇪 Deutsch](https://github.com/johannes-kaindl/slide-deck/blob/main/README.de.md)
 
-Turn a Markdown note into a slide deck and export it to PDF or a PNG image series, with live readability checks.
+Turn a Markdown note into a slide deck and export it to PDF, a PNG image series or a single HTML presentation, with live readability checks.
 
 [![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-blue.svg)](https://github.com/johannes-kaindl/slide-deck/blob/main/LICENSE) [![Release](https://img.shields.io/github/v/release/johannes-kaindl/slide-deck?label=release)](https://github.com/johannes-kaindl/slide-deck/releases) [![Docs: CC BY-SA 4.0](https://img.shields.io/badge/docs-CC%20BY--SA%204.0-lightgrey.svg)](https://github.com/johannes-kaindl/slide-deck/blob/main/LICENSE-DOCS) [![Platform: Desktop + Mobile](https://img.shields.io/badge/Platform-Desktop%20%2B%20Mobile-blue.svg)](https://github.com/johannes-kaindl/slide-deck/blob/main/manifest.json)
 
@@ -29,6 +29,8 @@ Turn a Markdown note into a slide deck and export it to PDF or a PNG image serie
 - **Fit-or-warn readability** — each slide auto-scales content down to a configurable legibility floor (`minFontPx`); slides that would need smaller text are flagged as overflowing instead of becoming unreadable.
 - **Custom CSS** — an optional CSS snippet in Settings is appended to the deck styles in both preview and exports, for branding or tweaks.
 - **PDF export** — renders all slides at their native resolution; on desktop, writes the PDF file straight into the export folder, no print dialog; on mobile (iOS/iPadOS), hands a finished PDF with one page per slide (slides as images) to the share sheet.
+- **HTML presentation export** — writes the deck as one self-contained HTML file into the export folder, on desktop and mobile. Open it in a browser and step through it; vault images are inside the file, and it loads nothing from outside.
+- **Generate a deck with a model** — the **Generate** tab of the side panel drafts a deck from the active note with the theme and slide count you choose, lets you refine it, and writes only when you press a button.
 - **PNG image-series export** — captures each slide via `modern-screenshot` and writes numbered PNGs into a configurable export folder (Settings, default `Slide-Deck-Export/`); typographically accurate inter-word spacing.
 - **Mobile support** — runs on iOS/iPadOS (Obsidian Mobile); all desktop-only APIs are platform-guarded.
 - **KaTeX math** — inline and display math (`$…$` / `$$…$$`) rendered by KaTeX.
@@ -41,7 +43,7 @@ Turn a Markdown note into a slide deck and export it to PDF or a PNG image serie
 
 ## Screenshots
 
-**The note and its projection.** The deck renders in a side panel and carries the toolbar: theme picker, where the active theme comes from, and the two export paths.
+**The note and its projection.** The deck renders in a side panel and carries the toolbar: theme picker, where the active theme comes from, and the export buttons.
 
 <img width="820" alt="Obsidian with the note on the left and the Slide Deck preview on the right, showing the theme picker, the from-frontmatter source label, PDF and image export buttons, and slides with a running header and page indicator" src="https://raw.githubusercontent.com/johannes-kaindl/slide-deck/main/docs/images/preview-pane.png">
 
@@ -128,7 +130,7 @@ paginate: true
 # Second slide
 ```
 
-4. Export with **Export presentation to PDF** or **Export presentation to image series**. On desktop the PDF is saved into your export folder (no dialog); on mobile a finished PDF with one page per slide (slides as images) is handed to the share sheet.
+4. Export with **Export presentation to PDF**, **Export presentation to image series** or **Export presentation to HTML** (also the **PDF**, **Images** and **HTML** buttons of the preview toolbar). On desktop the PDF is saved into your export folder (no dialog); on mobile a finished PDF with one page per slide (slides as images) is handed to the share sheet.
 
 Per-slide layout is chosen with a layout directive — an HTML comment on its own line:
 
@@ -145,6 +147,35 @@ Right column content.
 ```
 
 Omit the directive and the layout is inferred from the slide's shape. The full template and modifier reference is in the [layout guide](https://github.com/johannes-kaindl/slide-deck/blob/main/docs/layouts.md).
+
+### Generate a deck from a note
+
+1. Open the note and run **Open presentation generator** (the **Generate** tab of the side panel).
+2. Pick the model, **Target slides** and **Theme**; a hint is optional. Press **Generate** (or Ctrl/Cmd+Enter). **Stop** cancels the run.
+3. The result appears as a preview of the slides. Nothing is written yet. To refine it, type what should change and press **Change**; each result is kept as a round you can go back to.
+4. **Create deck note** writes `<note name> — Deck.md` next to the note. If that note exists, you choose **Replace deck note** (refused if it has changed since the run started) or **Save as new note**.
+
+The command **Generate presentation from current note** starts a run with the values of the panel; it writes nothing until you press one of the buttons above.
+
+A history of requests and results can be switched on in Settings (**Entries to keep**, off at `0`; folder `Slide Deck/History` by default).
+
+### HTML presentation and steps
+
+The HTML file shows one slide at a time. Right arrow, down arrow, Page Down, Space or Enter go forward; left arrow, up arrow, Page Up, Backspace or Shift+Space go back; Home and End jump to the first and last slide. A click goes forward, a click in the left third of the window goes back. Without JavaScript and in print, every slide is shown complete. Images from the web stay empty in the file (a notice says so); save them in the vault first.
+
+Add the modifier `steps` to a layout directive to reveal a slide piece by piece: every top-level list item, bar row and further block is one step, while the leading headings and the first paragraph are there from the start.
+
+```markdown
+<!-- layout: default steps -->
+
+# Plan
+
+- First
+- Second <!-- nodim -->
+- Third
+```
+
+Earlier steps are dimmed; `<!-- nodim -->` keeps one item at full strength, the modifier `steps-nodim` (together with `steps`) does so for the whole slide. The modifier `count` lets numbers in the title of a `stat` slide and bold numbers in table cells count up; bar values of a ```` ```bars ```` block always do. Preview, PDF and PNG are not affected and show the end state.
 
 ## Image slots
 
@@ -209,9 +240,11 @@ $ obsidian slide-deck:set-theme path=decks/Garden.md theme=sumi format=json
 |---|---|---|---|
 | Default theme | `defaultTheme` | `kami` | Preset used when a note has no `theme` frontmatter directive |
 | Minimum body font size (px) | `minFontPx` | `24` | Legibility floor — slides that would need smaller text are flagged as overflowing |
+| History folder | `historyFolder` | *(empty: `Slide Deck/History`)* | Where requests and results of the Generate tab are saved as `.json` |
+| Entries to keep | `historyKeep` | `0` (off) | How many history entries are kept, up to 500 |
 | Image export scale | `imageScale` | `2` | Pixel multiplier for PNG export (`2` = 2×, crisp on HiDPI screens) |
 | Custom CSS | `customCss` | *(empty)* | CSS appended to the deck styles in preview and exports, for branding or tweaks |
-| Export folder | `exportFolder` | `Slide-Deck-Export` | Vault folder for PDF and image exports; images go into a subfolder named after the note |
+| Export folder | `exportFolder` | `Slide-Deck-Export` | Vault folder for PDF, image and HTML exports; images go into a subfolder named after the note |
 | Themes folder | `themesFolder` | `Slide-Deck-Themes` | Vault folder scanned for user `.css` themes |
 | Hide themes folder in file explorer | `hideThemesFolder` | `true` | Hide the themes folder in Obsidian's file explorer |
 | Image functions | `imageSuffixes` | *(built-in defaults)* | One editable prompt suffix per image function (blank restores the default) |
@@ -277,16 +310,16 @@ Note: the `---` in the YAML frontmatter block is the standard YAML delimiter and
 2. **Fixed canvas** — each slide is rendered onto a fixed canvas: 1280×720 px (16:9) or 960×720 px (4:3). The canvas size does not change with window size.
 3. **Theme isolation** — slides render inside a sandboxed iframe with the chosen theme's styles injected directly. The active Obsidian theme does not reach inside the iframe, so the deck looks identical in preview, PDF, and PNG regardless of vault theme.
 4. **Fit-or-warn** — each slide's content is measured in the DOM. If it exceeds the canvas, the content is scaled down uniformly. Scaling stops at `minFontPx` (the legibility floor). If the content would still overflow at that scale, the slide is flagged with a warning in the preview pane rather than scaled further.
-5. **Export** — the same theme-isolated iframe artifact feeds all export paths: the print pipeline (PDF) and per-slide `modern-screenshot` (`domToCanvas`) capture (PNG). On desktop, PDF is rendered by the kit's print module (a hidden `<webview>`, `@page` sized to the slide) and saved as a file, with the system print dialog as fallback; on mobile, the plugin builds the PDF itself: each slide is captured as an image and becomes one page of a file in a hidden vault folder, which goes to the share sheet, with `openWithDefaultApp` as fallback.
+5. **Export** — the same theme-isolated slides feed all export paths: the HTML presentation, the print pipeline (PDF) and per-slide `modern-screenshot` (`domToCanvas`) capture (PNG). On desktop, PDF is rendered by the kit's print module (a hidden `<webview>`, `@page` sized to the slide) and saved as a file, with the system print dialog as fallback; on mobile, the plugin builds the PDF itself: each slide is captured as an image and becomes one page of a file in a hidden vault folder, which goes to the share sheet, with `openWithDefaultApp` as fallback.
 
 ## Network use (local AI)
 
-Generating a presentation (the **Generate** button in the panel **Open presentation generator**, or the command **Generate presentation from current note**) sends note content to an **OpenAI-compatible LLM endpoint that you configure** (default `http://localhost:1234`, i.e. a local LM Studio). No cloud service is involved unless you point the endpoint at one (or the LLM Endpoint Manager hands you a **Claude** endpoint: then the note's content goes to Anthropic) — the settings tab holds an **ordered list of endpoints**, tried in order, and each row can carry its own optional API key, so a local server and a hosted provider (e.g. OpenRouter) can sit side by side in the same list. The model is chosen per row as well; there is no separate global model setting. The **Generate** tab carries a **model row** (the model list of the active endpoint, *Automatic*, a refresh button and the thinking toggle): a model picked there is the same choice as in the settings, and while a deck is being generated the row is not offered. API keys are **not** stored in the plugin's `data.json`: they go into Obsidian's secret storage (*Settings → Keychain*), and a plain-text key from an older version is moved there on first start.
+Generating a presentation (the **Generate** button in the panel **Open presentation generator**, or the command **Generate presentation from current note**) sends note content to an **OpenAI-compatible LLM endpoint that you configure** (default `http://localhost:1234`, i.e. a local LM Studio). No cloud service is involved unless you point the endpoint at one (or the LLM Endpoint Manager hands you a **Claude** endpoint: then the note's content goes to Anthropic) — the settings tab holds an **ordered list of endpoints**, tried in order, and each row can carry its own optional API key, so a local server and a hosted provider (e.g. OpenRouter) can sit side by side in the same list. The model is chosen per row as well; there is no separate global model setting. The **Generate** tab carries a **model row** (the model list of the active endpoint, *Automatic*, a refresh button and the thinking level): a model picked there is the same choice as in the settings, and while a deck is being generated the row is locked. API keys are **not** stored in the plugin's `data.json`: they go into Obsidian's secret storage (*Settings → Keychain*), and a plain-text key from an older version is moved there on first start.
 
 If the **LLM Endpoint Manager** plugin is installed, the endpoints (and their keys) come from it instead: the settings tab then offers an endpoint and model choice, and your local list stays as a fallback for when the manager is off. The manager can also provide **Claude** (native Messages API) as an endpoint; it takes no temperature, so the plugin sends none, and "thinking off" means the lowest effort. With a Claude endpoint the content of the note you generate from is sent to Anthropic.
 
-- **Reachability pings, model lists and the model's context length** are requested when you open the generation dialog (or press refresh in its model row) or the settings tab (the settings tab shows the context length under each endpoint row that has a model). These are automatic requests to the configured endpoint(s).
-- **Note contents are sent only when you press "Generate".** Secrets in the text (private keys, bearer tokens, API keys) are replaced by placeholders on the way out; the generated deck gets the originals back.
+- **Reachability pings, model lists and the model's context length** are requested when you open the **Generate** tab (or press refresh in its model row) or the settings tab (the settings tab shows the context length under each endpoint row that has a model). These are automatic requests to the configured endpoint(s).
+- **Note contents are sent only when you start a run** (**Generate**, **Change** or the command **Generate presentation from current note**; a change also sends the previous draft). Secrets in the text (private keys, bearer tokens, API keys) are replaced by placeholders on the way out; the generated deck gets the originals back.
 - No telemetry, no analytics, no third-party services.
 - **Web resources in your note** (for example `![](https://…)` or raw HTML) are loaded from their server by Obsidian when the slide is shown or exported. Custom CSS and theme files that would load something from outside are left out, with a notice.
 
