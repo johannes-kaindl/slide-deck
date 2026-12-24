@@ -1,5 +1,5 @@
-// vendored from obsidian-kit@0.163.0, src/vendor/deck-core/pure/llm/deck-sanitize.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-// vendored from deck-core@0.16.1, src/pure/llm/deck-sanitize.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
+// vendored from obsidian-kit@0.167.0, src/vendor/deck-core/pure/llm/deck-sanitize.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from deck-core@0.19.0, src/pure/llm/deck-sanitize.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
 const FENCE_RE = /^\s*(```|~~~)/;
 // General frontmatter key grammar — mirrors slide-model.ts parseFrontmatter (`\s*` allows `theme:dark`).
 const FM_KEY_RE = /^\w+:\s*\S/;
@@ -51,12 +51,12 @@ function cutBareThink(md: string): string {
 function stripPreambleChatter(md: string): string {
   const lines = md.split("\n");
   let i = 0;
-  while (i < lines.length && lines[i].trim() === "") i++;
+  while (i < lines.length && lines[i]?.trim() === "") i++;
   const l = lines[i]?.trim() ?? "";
   const isBlock = /^([#>|`]|[-*+]\s|\d+[.)]\s|---)/.test(l) || FM_KEY_RE.test(l);
   if (i < lines.length && !isBlock && /\S\s.*:$/.test(l)) {
     i++;
-    while (i < lines.length && lines[i].trim() === "") i++;
+    while (i < lines.length && lines[i]?.trim() === "") i++;
     return lines.slice(i).join("\n");
   }
   return md;
@@ -70,8 +70,8 @@ function unwrapFence(md: string): string {
   if (!openM || lines.length < 2) return md;
   const marker = openM[1];
   const closeIdx = lines.length - 1;
-  if (lines[closeIdx].trim() !== marker) return md;
-  for (let i = 1; i < closeIdx; i++) if (lines[i].trim() === marker) return md; // interior fence → real code
+  if (lines[closeIdx]?.trim() !== marker) return md;
+  for (let i = 1; i < closeIdx; i++) if (lines[i]?.trim() === marker) return md; // interior fence → real code
   return lines.slice(1, closeIdx).join("\n");
 }
 
@@ -83,7 +83,7 @@ function fixLeadingSeparator(md: string): string {
   const inner = lines.slice(1, range.end);
   const content = inner.filter((l) => l.trim() !== "");
   // A frontmatter block opens with a key and holds only keys, indented/`- ` continuations and comments.
-  const isFrontmatter = content.length > 0 && ANY_FM_KEY_RE.test(content[0]) &&
+  const isFrontmatter = content.length > 0 && ANY_FM_KEY_RE.test(content[0] ?? "") &&
     content.every((l) => /^[ \t#]|^-(\s|$)/.test(l) || ANY_FM_KEY_RE.test(l));
   return isFrontmatter ? md : lines.slice(1).join("\n"); // stray leading separator before content → strip
 }
@@ -104,26 +104,27 @@ function finalPass(md: string): string {
 
   if (fmEnd !== -1) {
     for (let i = 1; i < fmEnd; i++) {
-      const m = /^(aspect|theme):\s*(.+?)\s*$/.exec(lines[i]);
-      if (m) lines[i] = `${m[1]}: ${m[2].replace(/^["']|["']$/g, "")}`;
+      const m = /^(aspect|theme):\s*(.+?)\s*$/.exec(lines[i] ?? "");
+      if (m) lines[i] = `${m[1]}: ${(m[2] ?? "").replace(/^["']|["']$/g, "")}`;
     }
   }
 
   const head = fmEnd === -1 ? [] : lines.slice(0, fmEnd + 1);
   const body = lines.slice(fmEnd === -1 ? 0 : fmEnd + 1);
 
-  const slides: string[][] = [[]];
+  let slide: string[] = [];
+  const slides: string[][] = [slide];
   let inFence = false, marker = "";
   for (const line of body) {
     const fm = FENCE_RE.exec(line);
     if (fm) {
-      if (!inFence) { inFence = true; marker = fm[1]; }
+      if (!inFence) { inFence = true; marker = fm[1] ?? ""; }
       else if (fm[1] === marker) { inFence = false; marker = ""; }
-      slides[slides.length - 1].push(line);
+      slide.push(line);
       continue;
     }
-    if (!inFence && line.trim() === "---") slides.push([]);
-    else slides[slides.length - 1].push(line);
+    if (!inFence && line.trim() === "---") { slide = []; slides.push(slide); }
+    else slide.push(line);
   }
   const kept = slides.filter((s) => {
     const nonEmpty = s.map((l) => l.trim()).filter(Boolean);
@@ -152,7 +153,7 @@ export function setDeckTheme(md: string, key: string): string {
   const range = frontmatterRange(lines);
   if (!range) return `---\ntheme: ${key}\n---\n${md}`;
   for (let i = 1; i < range.end; i++) {
-    if (/^theme:\s/.test(lines[i])) { lines[i] = `theme: ${key}`; return lines.join("\n"); }
+    if (/^theme:\s/.test(lines[i] ?? "")) { lines[i] = `theme: ${key}`; return lines.join("\n"); }
   }
   lines.splice(1, 0, `theme: ${key}`);
   return lines.join("\n");
@@ -173,13 +174,13 @@ export function hoistDeckSlots(md: string): string {
   const slots: string[] = [];
   let k = range.end + 1;
   while (k < lines.length) {
-    const l = lines[k].trim();
+    const l = (lines[k] ?? "").trim();
     if (l === "") { k++; continue; }
     if (SLOT_KEY_RE.test(l)) { slots.push(l); k++; continue; }
     break; // first real content → stop
   }
   if (slots.length === 0) return md;
-  const fm = [...lines.slice(0, range.end), ...slots, lines[range.end]]; // insert before closing ---
+  const fm = [...lines.slice(0, range.end), ...slots, lines[range.end] ?? "---"]; // insert before closing ---
   const body = lines.slice(k).join("\n").replace(/^\n+/, "");
   return `${fm.join("\n")}\n${body}`;
 }
@@ -193,7 +194,7 @@ export function setDeckSource(md: string, link: string): string {
   const range = frontmatterRange(lines);
   if (!range) return `---\n${value}\n---\n${md}`;
   for (let i = 1; i < range.end; i++) {
-    if (/^source:\s/.test(lines[i])) { lines[i] = value; return lines.join("\n"); }
+    if (/^source:\s/.test(lines[i] ?? "")) { lines[i] = value; return lines.join("\n"); }
   }
   lines.splice(1, 0, value);
   return lines.join("\n");
@@ -208,7 +209,7 @@ export function setDeckModel(md: string, model: string): string {
   const range = frontmatterRange(lines);
   if (!range) return `---\n${value}\n---\n${md}`;
   for (let i = 1; i < range.end; i++) {
-    if (/^model:\s/.test(lines[i])) { lines[i] = value; return lines.join("\n"); }
+    if (/^model:\s/.test(lines[i] ?? "")) { lines[i] = value; return lines.join("\n"); }
   }
   lines.splice(1, 0, value);
   return lines.join("\n");

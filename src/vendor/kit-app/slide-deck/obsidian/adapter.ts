@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.163.0, src/apps/slide-deck/obsidian/adapter.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.167.0, src/apps/slide-deck/obsidian/adapter.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { resolveLinkTarget } from "../../../kit-obsidian/resolve-link";
 import { restoreFor } from "../../../kit-obsidian/pseudonymizer-call";
 import { readPseudonymizerApi } from "../../../kit-obsidian/capability-apis";
@@ -6,6 +6,8 @@ import { getLang } from "../strings";
 import { getFrontMatterInfo, parseYaml, type App, TFile } from "obsidian";
 import { parseDeck, type DeckDirectives, type SlideDeck } from "../../../deck-core/pure/slide-model";
 import { resolveTheme, type ThemeRegistry } from "../../../deck-core/pure/presets";
+import { embedPaths } from "../../../deck-core/pure/render/md2html";
+import { statedTheme } from "./theme-registry";
 import { binaryToDataUrl, mimeForExtension } from "../../../kit/data-url";
 
 /** The modifier names a theme declares for itself (`/* sd-modifiers: … *\/`), for handing to
@@ -18,14 +20,6 @@ import { binaryToDataUrl, mimeForExtension } from "../../../kit/data-url";
 export function knownModifiersFor(registry: ThemeRegistry, themeKey: string | undefined): readonly string[] | undefined {
   if (!themeKey) return undefined;
   return resolveTheme(registry, themeKey).modifiers;
-}
-
-/** The path part of an embed reference: cut at the first `|` (size or alt text follow), a `\`
- *  right before it belongs to the table syntax and goes too. Same reading as deck-core's
- *  `splitEmbedRef`, which hands exactly this to `resolveEmbed`. */
-function embedPath(ref: string): string {
-  const bar = ref.indexOf("|");
-  return (bar < 0 ? ref : ref.slice(0, bar).replace(/\\$/, "")).trim();
 }
 
 export interface LoadedDeck {
@@ -46,12 +40,12 @@ function shownSource(app: App, source: string): { source: string; notice?: strin
   return outcome.kind === "release" ? { source: outcome.text } : { source, notice: outcome.message };
 }
 
-/** Das eigene `theme:` der Notiz. Mit `text` aus dessen Frontmatter: der metadataCache zieht erst nach dem Speichern nach. Halb getipptes YAML heißt „keins“. */
+/** Das Theme, das die Notiz selbst nennt: `deck-theme` vor `theme:` (E6). Mit `text` aus dessen Frontmatter: der metadataCache zieht erst nach dem Speichern nach. Halb getipptes YAML heißt „keins“. */
 function noteTheme(app: App, file: TFile, text?: string): string | undefined {
-  let theme: unknown;
-  if (text === undefined) theme = app.metadataCache.getFileCache(file)?.frontmatter?.theme;
-  else try { theme = (parseYaml(getFrontMatterInfo(text).frontmatter) as { theme?: unknown } | null)?.theme; } catch { /* halb getippt */ }
-  return typeof theme === "string" ? theme : undefined;
+  let fm: Record<string, unknown> | null | undefined;
+  if (text === undefined) fm = app.metadataCache.getFileCache(file)?.frontmatter;
+  else try { fm = parseYaml(getFrontMatterInfo(text).frontmatter) as Record<string, unknown> | null; } catch { /* halb getippt */ }
+  return statedTheme(fm)?.key;
 }
 
 /** Load a specific Markdown file as a deck. Returns null for a missing or non-Markdown file. */
@@ -70,13 +64,15 @@ export async function loadDeck(
   const frontmatterTheme = noteTheme(app, file, opts?.text);
   const themeKey = opts?.themeKey ?? frontmatterTheme ?? defaults?.theme;
   const knownModifiers = opts?.registry ? knownModifiersFor(opts.registry, themeKey) : undefined;
-  const deck = parseDeck(source, defaults, knownModifiers ? { knownModifiers } : undefined);
+  const parsed = parseDeck(source, defaults, knownModifiers ? { knownModifiers } : undefined);
+  // deck-core kennt nur `theme:`; ein `deck-theme` setzt sich hier durch.
+  const deck = frontmatterTheme === undefined ? parsed : { ...parsed, directives: { ...parsed.directives, theme: frontmatterTheme } };
   // Embeds vorab zu Data-URLs (synchroner resolveEmbed-Vertrag fürs Core)
   const cache = new Map<string, string>();
   const refs = new Set<string>();
-  // deck-core ruft `resolveEmbed` nur mit dem Pfad (`![[a.svg|48]]` -> "a.svg"); Cache und
-  // Suche arbeiten deshalb am Pfad. Ein `\` direkt vor dem `|` gehört zur Tabellensyntax.
-  for (const s of deck.slides) for (const m of s.markdown.matchAll(/!\[\[([^\]]+?)\]\]/g)) refs.add(embedPath(m[1] ?? ""));
+  // Cache und Suche arbeiten am Pfad, den deck-core an `resolveEmbed` gibt (`![[a.svg#x|48]]` -> "a.svg"); Code bleibt aussen vor.
+  // Je Region, so wie gerendert wird: über die ganze Folie gelesen verrutschten Code-Grenzen über die Spalte hinweg.
+  for (const s of deck.slides) for (const region of s.regions) for (const ref of embedPaths(region)) refs.add(ref);
   for (const ref of refs) {
     const hit = resolveLinkTarget(app, ref, file.path);
     if (hit.ok && mimeForExtension(hit.file.extension) !== null) {

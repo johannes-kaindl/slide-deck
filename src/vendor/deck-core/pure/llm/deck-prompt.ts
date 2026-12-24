@@ -1,5 +1,5 @@
-// vendored from obsidian-kit@0.163.0, src/vendor/deck-core/pure/llm/deck-prompt.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-// vendored from deck-core@0.16.1, src/pure/llm/deck-prompt.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
+// vendored from obsidian-kit@0.167.0, src/vendor/deck-core/pure/llm/deck-prompt.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from deck-core@0.19.0, src/pure/llm/deck-prompt.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
 import { contractToPrompt, type AuthoringContract } from "../constraints/contract";
 import { frontmatterRange } from "./deck-sanitize";
 
@@ -37,6 +37,7 @@ export function buildDeckPrompt(sourceBody: string, opts: DeckPromptOpts, contra
     "- On a hero slide, an optional ## line next to the # title is a kicker (eyebrow): at most ~4 words.",
     "- Put header:, footer: and paginate: INSIDE the top frontmatter block (never as body lines on the first slide).",
     "- For a two-column or columns-3 slide, write the slide title as one leading # heading, then split the columns with <!-- column -->.",
+    "- To compare a few numbers from the source you may write a ```bars fenced block: one \"Label | Value\" row per line, each value a plain number without thousands separators (1200, not 1.200 or 1,200; a comma or dot marks decimals only).",
     "- Only image embeds (![[name]]) are supported; drop transclusions of other notes.",
     `- ${target}`,
   ].join("\n");

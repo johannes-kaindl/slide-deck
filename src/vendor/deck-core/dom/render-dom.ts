@@ -1,5 +1,5 @@
-// vendored from obsidian-kit@0.163.0, src/vendor/deck-core/dom/render-dom.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-// vendored from deck-core@0.16.1, src/dom/render-dom.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
+// vendored from obsidian-kit@0.167.0, src/vendor/deck-core/dom/render-dom.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from deck-core@0.19.0, src/dom/render-dom.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
 import mermaid from "mermaid";
 import type { HostDocument } from "./host-document";
 import { renderMarkdown, deckHeadingShift, fromBase64Utf8 } from "../pure/render/md2html";
@@ -12,8 +12,14 @@ import { resolveTheme, mermaidConfig, type ThemeRegistry } from "../pure/presets
 import { wantsCover, type SlideDeck } from "../pure/slide-model";
 import { createIsolatedDeckIframe } from "./iframe-host";
 import { mermaidVarsFromDocument } from "./theme-tokens";
+import { markSteps, markCounts } from "./step-marks";
 
 let mermaidSeq = 0;
+
+/** Slides already reported as nearly full. A live preview redraws after every pause in typing, so
+ *  the heads-up is logged when a slide crosses the line, not on each redraw. Keyed by position and
+ *  first line: typing in the body keeps the key, another deck gets its own. */
+const reportedFull = new Set<string>();
 
 /** Replace an element's children from an HTML/SVG string without using innerHTML:
  *  parse the string, then import the resulting nodes into the element's own
@@ -81,18 +87,40 @@ export function mermaidSourceOf(slot: HTMLElement): string {
   return fromBase64Utf8(slot.dataset.src ?? "");
 }
 
-async function renderMermaidSlots(scope: HTMLElement, slideIndex: number, warnings: Warning[]): Promise<void> {
+/** Mermaid sizes a `$$…$$` label by laying it out in the window's own document (`document.body`),
+ *  not in the deck's. Without the KaTeX rules there (`.katex` is 1.21em) every box is measured too
+ *  small and the deck, which does have them, clips the formula. So the rules are adopted by that
+ *  document for the length of the render, and the KaTeX faces decoded before mermaid measures.
+ *  A constructed sheet, not a `<style>` element. Without support (no window) the render just runs. */
+export async function withMathCss<T>(css: string, run: () => Promise<T>): Promise<T> {
+  const host = typeof window === "undefined" ? undefined : window.document;
+  const Sheet = host?.defaultView?.CSSStyleSheet;
+  if (!host || !Sheet || !("replaceSync" in Sheet.prototype) || !("adoptedStyleSheets" in host)) return run();
+  const sheet = new Sheet();
+  sheet.replaceSync(css);
+  host.adoptedStyleSheets = [...host.adoptedStyleSheets, sheet];
+  try {
+    const faces = Array.from(host.fonts).filter((f) => f.family.includes("KaTeX"));
+    await Promise.all(faces.map((f) => f.load().catch(() => undefined)));
+    return await run();
+  } finally {
+    host.adoptedStyleSheets = host.adoptedStyleSheets.filter((s) => s !== sheet);
+  }
+}
+
+async function renderMermaidSlots(scope: HTMLElement, slideIndex: number, warnings: Warning[], mathCss: string): Promise<void> {
   const slots = Array.from(scope.querySelectorAll<HTMLElement>(".sd-mermaid"));
-  for (let i = 0; i < slots.length; i++) {
-    const src = mermaidSourceOf(slots[i]);
+  for (const slot of slots) {
+    const src = mermaidSourceOf(slot);
     try {
       const renderId = `sd-mm-${mermaidSeq++}`;
-      const { svg } = await mermaid.render(renderId, src);
-      setHtml(slots[i], svg);
+      const draw = () => mermaid.render(renderId, src);
+      const { svg } = await (src.includes("$$") ? withMathCss(mathCss, draw) : draw());
+      setHtml(slot, svg);
       // mermaid injects an inline max-width on the <svg> that caps it small and
       // overrides the stylesheet — drop it so the media-cell CSS (width/height:100%)
       // can scale the diagram to fill its area.
-      const svgEl = slots[i].querySelector("svg");
+      const svgEl = slot.querySelector("svg");
       svgEl?.style.removeProperty("max-width");
       // Centre the diagram in its media cell. This was xMidYMin ("top-align"), which
       // pins the diagram to the top edge: whenever the cell is taller than the diagram's
@@ -101,7 +129,7 @@ async function renderMermaidSlots(scope: HTMLElement, slideIndex: number, warnin
       // it, because preserveAspectRatio is an SVG attribute and CSS does not reach it.
       svgEl?.setAttribute("preserveAspectRatio", "xMidYMid meet");
     } catch {
-      slots[i].textContent = "⚠ Mermaid error";
+      slot.textContent = "⚠ Mermaid error";
       warnings.push({ slideIndex, kind: "mermaid-error", severity: WARNING_SEVERITY["mermaid-error"], message: "Mermaid diagram failed to parse" });
     }
   }
@@ -128,7 +156,9 @@ export async function renderDeckToContainer(
   // gerade geleerten Container und wieder heraus — billig, aber nicht umsonst.
   const brauchtAbleitung = !entry.mermaidVars && !entry.mermaidPinned;
   const derived = brauchtAbleitung ? mermaidVarsFromDocument(doc, container) : undefined;
-  mermaid.initialize({ startOnLoad: false, ...mermaidConfig(entry, derived) });
+  // `suppressErrorRendering`: without it a half-typed diagram leaves mermaid's own error picture in
+  // the document body; the slot already says "⚠ Mermaid error".
+  mermaid.initialize({ startOnLoad: false, suppressErrorRendering: true, ...mermaidConfig(entry, derived) });
 
   // A deck without any `#` reads its highest heading level as the title. Computed ONCE over
   // every region of every slide: per slide, a `##` subtitle in a deck full of `#` titles would
@@ -226,8 +256,10 @@ export async function renderDeckToContainer(
       }
     }
     addItemNumbers(doc, inner, slide.layout);
+    markSteps(slide, inner);
+    markCounts(slide, inner);
     appendSlots(doc, box, deck, slide.index);
-    await renderMermaidSlots(inner, slide.index, warnings);
+    await renderMermaidSlots(inner, slide.index, warnings, entry.katex);
     container.appendChild(box);
     built.push({ box, inner, slide, renderWarnings });
   }
@@ -251,9 +283,14 @@ export async function renderDeckToContainer(
     // Proactive heads-up, well below the hard overflow floor (fit.overflow): a slide
     // already this full is one edit away from tipping over. Console-only — no badge,
     // no auto-fix; the author decides whether to condense.
-    if (clientHeight > 0 && naturalHeight / clientHeight > 0.85) {
-      const pct = Math.round((naturalHeight / clientHeight) * 100);
-      console.warn(`[slide-deck] Folie ${slide.index + 1} läuft voll (${pct}% der Content-Höhe) — compact-Modifier erwägen.`);
+    if (clientHeight > 0) {
+      const key = `${slide.index}:${slide.markdown.split("\n", 1)[0] ?? ""}`;
+      if (naturalHeight / clientHeight <= 0.85) reportedFull.delete(key);
+      else if (!reportedFull.has(key)) {
+        reportedFull.add(key);
+        const pct = Math.round((naturalHeight / clientHeight) * 100);
+        console.warn(`[slide-deck] Folie ${slide.index + 1} läuft voll (${pct}% der Content-Höhe) — compact-Modifier erwägen.`);
+      }
     }
     const fit = computeFit(
       { contentWidth: inner.scrollWidth, contentHeight },

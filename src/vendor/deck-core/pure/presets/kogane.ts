@@ -1,6 +1,7 @@
-// vendored from obsidian-kit@0.163.0, src/vendor/deck-core/pure/presets/kogane.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-// vendored from deck-core@0.16.1, src/pure/presets/kogane.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
+// vendored from obsidian-kit@0.167.0, src/vendor/deck-core/pure/presets/kogane.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from deck-core@0.19.0, src/pure/presets/kogane.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
 import type { Preset } from "./index";
+import { HLJS_FIX_GRUVBOX } from "./hljs-contrast";
 
 /* Atmosphere — ported verbatim from design/themes/kuro.css (the design
    template): gold flow-field ground under a protection veil, warm top-glow,
@@ -46,6 +47,6 @@ export const koganePreset: Preset = {
     "--sd-display-tracking": "-0.02em",
     "--sd-eyebrow-font": "var(--sd-mono)",
   },
-  extraCss: ATMOSPHERE,
+  extraCss: `${ATMOSPHERE}\n${HLJS_FIX_GRUVBOX}`,
   hljs: "gruvbox-dark-hard", mermaid: "dark",
 };

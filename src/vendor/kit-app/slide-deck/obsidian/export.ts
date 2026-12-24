@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.163.0, src/apps/slide-deck/obsidian/export.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.167.0, src/apps/slide-deck/obsidian/export.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { Notice, Platform, type App, type TFile } from "obsidian";
 import { domToCanvas } from "modern-screenshot";
 import { PdfWriter } from "../../../kit/pdf/writer";
@@ -14,9 +14,11 @@ import { geometryFor } from "../../../deck-core/pure/geometry";
 import { getLang, t } from "../strings";
 import { checkThemeCss } from "../../../kit/theme-css-check";
 import { CSP_LOOSE_FILE } from "../../../kit/csp";
+import { buildScreenDocument } from "../../../kit/screen-document";
+import { PRESENT_CSS, PRESENT_SCRIPT, presentationParts } from "../../../deck-core/dom/present";
 import { embedAppFonts, withHostFonts } from "../../../kit-obsidian/host-fonts";
 import { shareExport, shareExportStrings } from "../../../kit-obsidian/share-export";
-import { themeFileNotice } from "./theme-registry";
+import { themeForBuild } from "./theme-registry";
 import { EXPORT_THEME_STRINGS_DE, EXPORT_THEME_STRINGS_EN, exportThemeProblemText } from "../../../kit-obsidian/theme-export";
 import type { DeckDirectives, SlideDeck } from "../../../deck-core/pure/slide-model";
 import type { ThemeRegistry } from "../../../deck-core/pure/presets";
@@ -51,8 +53,9 @@ export function guardCustomCss(customCss: string, lang: "en" | "de"): { css: str
  *  Alle Wege (Vorschau, PNG, PDF, CLI-Pruefung) bauen hier, deshalb steht die Wache hier und nirgends sonst. */
 export async function buildThemedDeck(doc: Document, loaded: Pick<LoadedDeck, "deck" | "resolveEmbed">, registry: ThemeRegistry, customCss: string, lang: "en" | "de" = getLang() === "de" ? "de" : "en"): Promise<Awaited<ReturnType<typeof buildIsolatedDeck>> & { customCssNotice: string | null; themeCssNotice: string | null }> {
   const guarded = guardCustomCss(customCss, lang);
-  const built = await buildIsolatedDeck(doc, loaded.deck, loaded.resolveEmbed, registry, withHostFonts(doc, guarded.css));
-  return { ...built, customCssNotice: guarded.notice, themeCssNotice: themeFileNotice(registry, loaded.deck.directives.theme, lang) };
+  const themed = await themeForBuild(registry, loaded.deck.directives.theme, doc, lang);
+  const built = await buildIsolatedDeck(doc, loaded.deck, loaded.resolveEmbed, themed.registry, withHostFonts(doc, guarded.css));
+  return { ...built, customCssNotice: guarded.notice, themeCssNotice: themed.notice };
 }
 
 /** Die Druckvorlage des Desktop-PDF: der Assembler des Kerns, der die Policy der losen Datei
@@ -125,7 +128,7 @@ async function printViaIframe(doc: Document, slidesHtml: string[], css: string, 
 const exportRoot = (exportFolder: string): string => normalizeVaultDir(exportFolder) || "Slide-Deck-Export";
 
 /** Schreibt `<folder>/<baseName><extension>` abbruchsicher über den Exportschreiber des Kits (eine vorhandene Datei wird ersetzt, ein Abbruch lässt die alte heil) und liefert den Pfad. */
-async function writeExportFile(app: App, bytes: Uint8Array, folder: string, baseName: string, extension: ".pdf" | ".png", mime: string): Promise<string> {
+async function writeExportFile(app: App, bytes: Uint8Array, folder: string, baseName: string, extension: ".pdf" | ".png" | ".html", mime: string): Promise<string> {
   const written = await writeExportOutput(app, bytes, { destination: "customFolder", customFolder: folder, baseName, extension, mime, noteDir: "", attachmentPath: "", ifExists: "replace", fallbackName: "deck" });
   if (!written.ok) throw new Error(written.message);
   if (written.destination === "share") throw new Error("share"); // nur für den Typ: das Ziel oben ist immer ein Ordner
@@ -180,5 +183,27 @@ export async function exportImages(app: App, doc: Document, file: TFile | null, 
     await writeExportFile(app, bytes, folder, `${String(i + 1).padStart(2, "0")}-${base}`, ".png", "image/png");
   });
   new Notice(t("export.done", count));
+ } catch (e) { new Notice(t("notice.exportFailed", String(e))); }
+}
+
+/** Die Präsentation als EINE eigenständige HTML-Datei (Folien, Aufdecken je Klick, Zähler, Balken) im Exportordner, auf dem Telefon wie am Desktop. Die Richtlinie in der Datei nennt die
+ *  Prüfsummen genau des einen Skripts und Stilblocks und lässt nichts nachladen: Bilder aus dem Vault stecken als `data:` darin, Bilder aus dem Netz bleiben leer und werden gemeldet. */
+export async function exportHtml(app: App, doc: Document, file: TFile | null, registry: ThemeRegistry, defaults?: Partial<DeckDirectives>, customCss = "", exportFolder = "Slide-Deck-Export", themeOverride?: string): Promise<void> {
+ try {
+  const loaded = await loadThemedDeck(app, file, defaults, registry, themeOverride, true);
+  if (!loaded || loaded.deck.slides.length === 0) { new Notice(t("notice.noActiveNote")); return; }
+  if (loaded.placeholderNotice !== undefined) new Notice(loaded.placeholderNotice);
+  new Notice(t("notice.exporting"));
+  const { slidesHtml, css, customCssNotice, themeCssNotice } = await buildThemedDeck(doc, loaded, registry, customCss);
+  if (customCssNotice !== null) new Notice(customCssNotice);
+  if (themeCssNotice !== null) new Notice(themeCssNotice);
+  // PRESENT_CSS steht zuerst: eine offene Regel im Deck-, eigenen oder Notiz-CSS verschluckt alles, was nach ihr kommt.
+  const parts = presentationParts(doc, slidesHtml, geometryFor(loaded.deck.directives.aspect));
+  const base = sanitizeBase(file?.basename ?? "deck", "deck");
+  const page = buildScreenDocument({ title: file?.basename ?? "deck", lang: getLang() === "de" ? "de" : "en", css: `${PRESENT_CSS}\n${await embedAppFonts(css)}\n${parts.css}`, script: PRESENT_SCRIPT, bodyHtml: parts.bodyHtml, fonts: "data" });
+  if (!page.ok) throw new Error(page.error);
+  const path = await writeExportFile(app, new TextEncoder().encode(page.html), exportRoot(exportFolder), base, ".html", "text/html");
+  if (/<(?:img|image)\b[^>]*?(?:src|href)="(?:https?:)?\/\//i.test(parts.bodyHtml)) new Notice(t("notice.htmlRemoteImages"));
+  new Notice(t("notice.htmlSaved", path));
  } catch (e) { new Notice(t("notice.exportFailed", String(e))); }
 }

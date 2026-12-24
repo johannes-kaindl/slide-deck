@@ -1,6 +1,7 @@
-// vendored from obsidian-kit@0.163.0, src/vendor/deck-core/pure/presets/kurenai.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-// vendored from deck-core@0.16.1, src/pure/presets/kurenai.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
+// vendored from obsidian-kit@0.167.0, src/vendor/deck-core/pure/presets/kurenai.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from deck-core@0.19.0, src/pure/presets/kurenai.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
 import type { Preset } from "./index";
+import { HLJS_FIX_GITHUB_DARK } from "./hljs-contrast";
 export const kurenaiPreset: Preset = {
   id: "kurenai", label: "Kurenai · 紅 — danger signal", baseFontPx: 28,
   tokens: {
@@ -37,6 +38,7 @@ export const kurenaiPreset: Preset = {
 .sd-slide .sd-callout-tip{ border-left-color:#8bbf87; background:rgba(139,191,135,0.07); } .sd-slide .sd-callout-tip .sd-callout-title{ color:#8bbf87; }
 .sd-slide .sd-callout-warning{ border-left-color:#ffb442; background:rgba(255,180,66,0.07); } .sd-slide .sd-callout-warning .sd-callout-title{ color:#ffb442; }
 .sd-slide .sd-callout-danger{ border-left-color:#e8455c; background:rgba(212,32,58,0.1); } .sd-slide .sd-callout-danger .sd-callout-title{ color:#e8455c; }
+${HLJS_FIX_GITHUB_DARK}
 `,
   hljs: "github-dark", mermaid: "dark",
 };

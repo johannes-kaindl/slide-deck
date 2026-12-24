@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.163.0, src/apps/slide-deck/index.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.167.0, src/apps/slide-deck/index.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Slide Deck als App im Kit (Welle 42): eine Markdown-Notiz wird zu einer Folienpräsentation mit Vorschau, PDF- und PNG-Export, Theme-Ordner, Deck-Erzeugung über ein LLM und Bildplätzen
  *  (Local Image Generator). Der Folienkern (Modell, Renderer, Themes, Prompt) ist deck-core, vendort unter `src/vendor/deck-core/`. Das Plugin im Repo trägt nur Manifest, `main.ts`
  *  (Klasse `extends Plugin`, ruft `mountSlideDeck`), `styles.css` (Kopie von `SLIDE_DECK_CSS` aus `./styles`, nicht über diesen Index) und Doku; vendort wird `src/apps/slide-deck/`
@@ -10,7 +10,7 @@ import { exposeSeam } from "../../kit-obsidian/expose-seam";
 import { SlideDeckApp } from "./obsidian/app";
 import { watchExternalSettings } from "../../kit-obsidian/external-settings";
 
-export { SlideDeckApp, type DeckGenInput } from "./obsidian/app";
+export { SlideDeckApp } from "./obsidian/app";
 export { VIEW_TYPE_HUB } from "./obsidian/hub-view";
 export type { SlideDeckSettings } from "./obsidian/settings";
 export { SLIDE_DECK_STRINGS_EN, SLIDE_DECK_STRINGS_DE } from "./strings";
@@ -20,7 +20,7 @@ export { SLIDE_DECK_STRINGS_EN, SLIDE_DECK_STRINGS_DE } from "./strings";
 export const SEAM = [
   "settings", "themeStore", "themeSource", "themesFolder", "folderHide", "activeGeneration", "llm",
   "saveSettings", "exportPdf", "runSlot", "refreshThemes", "applyFolderHide", "activateHub", "activatePreview", "activateGenerateView", "generateNow",
-  "refreshActivePreview", "openDeckNote", "writeDeckNote", "deckMessages", "startDeckGeneration",
+  "refreshActivePreview", "openDeckNote", "deckMessages", "desk",
 ] as const;
 
 /** Registriert Texte, Einstellungen, Ansicht, Befehle, Ribbon, Einstellungs-Tab, Bildplatz-Block und die Befehle am Obsidian-CLI. Aufrufort: `onload`. */

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.163.0, src/apps/slide-deck/obsidian/hub-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.167.0, src/apps/slide-deck/obsidian/hub-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { ItemView, WorkspaceLeaf } from "obsidian";
 import { buildHubInto, type HubController, type HubPanel } from "../../../kit-obsidian/hub";
 import { PreviewPanel } from "./preview-view";
@@ -39,9 +39,6 @@ export class SlideDeckHubView extends ItemView {
 
   setTab(id: HubTabId): void { this.hub?.setTab(id); }
 
-  /** Befehl `generate-deck-now`: das Erzeugen-Panel startet den Lauf (siehe `GeneratePanel.runNow`). */
-  async generateNow(): Promise<void> { await this.generatePanel?.runNow(); }
-
   /** Direkter Zugriff auf das Vorschau-Panel, UNABHAENGIG vom aktiven Tab — main.refreshThemes()
    *  und refreshActivePreview() aktualisierten frueher die separate Vorschau-View immer, egal
    *  welcher Obsidian-Tab gerade fokussiert war; dieselbe Zusage gilt jetzt fuer den Tab-Zustand
@@ -49,8 +46,10 @@ export class SlideDeckHubView extends ItemView {
    *  `leaf.view.refresh()` auf der ehemaligen Vorschau-View erwarten. */
   async refreshPreview(): Promise<void> { await this.previewPanel.refresh(); }
   async refresh(): Promise<void> { await this.refreshPreview(); }
+  async redrawPreview(): Promise<void> { await this.previewPanel.redraw(); }
 
   async onClose(): Promise<void> {
+    await this.generatePanel?.requestClose();
     this.hub?.destroy();
     this.hub = null;
     this.contentEl.empty();

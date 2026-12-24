@@ -1,5 +1,5 @@
-// vendored from obsidian-kit@0.163.0, src/vendor/deck-core/pure/directives.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-// vendored from deck-core@0.16.1, src/pure/directives.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
+// vendored from obsidian-kit@0.167.0, src/vendor/deck-core/pure/directives.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from deck-core@0.19.0, src/pure/directives.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
 // src/core/directives.ts
 export interface DirectiveWarning { kind: string; message: string; }
 export interface DirectiveResult { layout: string; layoutExplicit: boolean; modifiers: string[]; regions: string[]; warnings: DirectiveWarning[]; }
@@ -25,7 +25,7 @@ const MODIFIERS = new Set(["compact", "code-heavy"]);
  *  a layout alias, so listing it there would make `<!-- layout: cover -->` find no layout at
  *  all. Splitting the two roles is what lets a core-owned modifier stop warning about
  *  itself, and a theme add its own, without either touching layout resolution. */
-const SILENT_MODIFIERS = new Set([...MODIFIERS, "cover"]);
+const SILENT_MODIFIERS = new Set([...MODIFIERS, "cover", "steps", "steps-nodim", "count"]);
 
 /** Forgiving aliases for layout names authors (and LLMs) naturally reach for. */
 const LAYOUT_ALIASES: Record<string, string> = {
@@ -62,13 +62,15 @@ export function parseDirectives(slideMarkdown: string, knownModifiers?: readonly
   const modifiers: string[] = [];
   let inFence = false;
   let fenceMarker = "";
-  const regions: string[][] = [[]];
-  const push = (line: string) => regions[regions.length - 1].push(line);
+  const regions: string[][] = [];
+  let current: string[] = [];
+  regions[0] = current;
+  const push = (line: string) => current.push(line);
 
   for (const line of lines) {
     const fm = FENCE_RE.exec(line);
     if (fm) {
-      const marker = fm[1];
+      const marker = fm[1] ?? "";
       if (!inFence) { inFence = true; fenceMarker = marker; }
       else if (marker === fenceMarker) { inFence = false; fenceMarker = ""; }
       push(line);
@@ -77,12 +79,12 @@ export function parseDirectives(slideMarkdown: string, knownModifiers?: readonly
     if (inFence) { push(line); continue; }
 
     const trimmed = line.trim();
-    if (COLUMN_RE.test(trimmed)) { regions.push([]); continue; }
+    if (COLUMN_RE.test(trimmed)) { current = []; regions.push(current); continue; }
     const lm = LAYOUT_RE.exec(trimmed);
     if (lm) {
       if (!layoutDirectiveSeen) {
         layoutDirectiveSeen = true;
-        const tokens = lm[1].toLowerCase().split(/\s+/).filter(Boolean);
+        const tokens = (lm[1] ?? "").toLowerCase().split(/\s+/).filter(Boolean);
         // The first token that is not a built-in modifier names the layout; every other
         // token is a modifier. Unknown names are passed through rather than discarded —
         // dropping them silently is what kept a theme from carrying two palettes.
@@ -93,7 +95,8 @@ export function parseDirectives(slideMarkdown: string, knownModifiers?: readonly
           modifiers.push(t);
           if (!silent.has(t)) unknown.push(t);
         });
-        if (layoutIdx >= 0) { layout = LAYOUT_ALIASES[tokens[layoutIdx]] ?? tokens[layoutIdx]; layoutSet = true; }
+        const name = tokens[layoutIdx];
+        if (name !== undefined) { layout = LAYOUT_ALIASES[name] ?? name; layoutSet = true; }
         if (unknown.length > 0) {
           warnings.push({ kind: "modifier-unknown", message: `Unknown modifier(s) passed through as .sd-mod-* classes: ${unknown.join(" ")}` });
         }

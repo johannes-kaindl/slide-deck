@@ -1,6 +1,7 @@
-// vendored from obsidian-kit@0.163.0, src/vendor/deck-core/pure/presets/sumi.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-// vendored from deck-core@0.16.1, src/pure/presets/sumi.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
+// vendored from obsidian-kit@0.167.0, src/vendor/deck-core/pure/presets/sumi.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from deck-core@0.19.0, src/pure/presets/sumi.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
 import type { Preset } from "./index";
+import { HLJS_FIX_GITHUB_DARK } from "./hljs-contrast";
 export const sumiPreset: Preset = {
   id: "sumi", label: "Sumi · 墨 — ink on void", baseFontPx: 32,
   tokens: {
@@ -25,6 +26,7 @@ export const sumiPreset: Preset = {
 .sd-slide .sd-callout-tip{ border-left-color:#9fd49a; } .sd-slide .sd-callout-tip .sd-callout-title{ color:#9fd49a; }
 .sd-slide .sd-callout-warning{ border-left-color:#ffc25e; } .sd-slide .sd-callout-warning .sd-callout-title{ color:#ffc25e; }
 .sd-slide .sd-callout-danger{ border-left-color:#f4566c; } .sd-slide .sd-callout-danger .sd-callout-title{ color:#f4566c; }
+${HLJS_FIX_GITHUB_DARK}
 `,
   hljs: "github-dark", mermaid: "dark",
 };

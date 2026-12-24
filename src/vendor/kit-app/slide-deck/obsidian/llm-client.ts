@@ -1,6 +1,7 @@
-// vendored from obsidian-kit@0.163.0, src/apps/slide-deck/obsidian/llm-client.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.167.0, src/apps/slide-deck/obsidian/llm-client.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { LlmConnection, LlmResult } from "../../../kit-obsidian/llm-connection";
-import { t } from "../strings";
+import { managerErrorText, resolveLlmConnectionStrings } from "../../../kit-obsidian/llm-connection-strings";
+import { getLang, t } from "../strings";
 import type { ChatMessage } from "../../../deck-core/pure/llm/deck-prompt";
 
 export interface DeckStreamResult { content: string; reasoning: string; finishReason?: string; usedFallback: boolean }
@@ -20,6 +21,7 @@ export interface DeckClient {
  *  generation flow branches on the name. */
 function chatError(r: Extract<LlmResult, { ok: false }>): Error {
   if (r.kind === "aborted") { const e = new Error("Aborted"); e.name = "AbortError"; return e; }
+  if (r.kind === "no-endpoint" && r.detail === "insecure-key") return new Error(managerErrorText(resolveLlmConnectionStrings({ lang: getLang() }), r.detail));
   if (r.kind === "no-endpoint") return new Error(t("deck.error.noEndpoint", r.detail));
   if (r.kind === "timeout") return new Error(t("deck.error.chat.timeout", r.detail));
   if (r.kind === "network") return new Error(t("deck.error.chat.network", r.detail));

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.163.0, src/obsidian/host-fonts.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.167.0, src/obsidian/host-fonts.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Obsidians eigene Schriften in ein isoliertes Dokument (Vorschau, Bild-Export, Druckdatei) mitnehmen. Die Schrift, die das Theme beim Namen nennt, lädt Obsidian im
  *  Hauptdokument per `@font-face`; ein `iframe` oder `foreignObject` kennt sie nicht und fällt auf eine breitere Ersatzschrift (gemessen in 1.15.1: `system-ui`
  *  590,8 gegen 666,5 px). `withHostFonts` setzt die Regeln vor das eigene CSS; eine Datei mit `font-src data:` sperrt die `app:`-URL, darum bettet `embedAppFonts`
@@ -8,6 +8,7 @@
 import { bytesToBase64 } from "../kit/data-url";
 import { readCssUrls } from "../kit/css-rules";
 import { collectFontFaces } from "../kit/font-faces";
+import { replaceCssUrls } from "../kit/css-url-replace";
 import type { StyleSheetSource } from "../kit/collect-css";
 
 /** Schriften, die Obsidian selbst per `@font-face` lädt und die Themes beim Namen nennen. */
@@ -28,15 +29,7 @@ export async function embedAppFonts(css: string, load: (url: string) => Promise<
     if (loaded.has(value)) continue;
     try { loaded.set(value, `data:font/woff2;base64,${bytesToBase64(await load(value))}`); } catch { loaded.set(value, null); }
   }
-  let out = "";
-  let at = 0;
-  for (const call of calls) {
-    const data = loaded.get(call.value);
-    if (!data) continue;
-    out += `${css.slice(at, call.start)}url("${data}")`;
-    at = call.end;
-  }
-  return out + css.slice(at);
+  return replaceCssUrls(css, (value) => loaded.get(value) ?? null);
 }
 
 /** Liest eine `app:`-URL aus Obsidians eigenem Paket. `requestUrl` kennt das Schema nicht, deshalb `fetch` des Fensters; es verlaesst den Rechner nicht. */

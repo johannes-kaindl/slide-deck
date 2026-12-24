@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.163.0, src/apps/slide-deck/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.167.0, src/apps/slide-deck/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // The plugin's actions at the Obsidian CLI (`slide-deck:<name>`), under the contract of the kit (`cli-actions`).
 // Each action translates parameters into the call the surface makes and the result into an answer; the work itself is in
 // `export.ts`, `frontmatter-writer.ts` and `theme-registry.ts`. The answers are English and do not go through the plugin's i18n.
@@ -9,7 +9,8 @@ import { CliActionError, cliCount, cliStateText, type CliOutcome } from "../../.
 import { THEME_ALIASES, type ThemeEntry } from "../../../deck-core/pure/presets";
 import { buildThemedDeck, guardCustomCss, loadThemedDeck } from "./export";
 import { setNoteTheme } from "./frontmatter-writer";
-import type { GenerationHandle } from "../core/generate-deck";
+import { statedTheme } from "./theme-registry";
+import type { DeckRunView } from "./desk";
 import type { SlideDeckSettings } from "./settings";
 import type { ThemeStore } from "./theme-registry";
 
@@ -20,7 +21,7 @@ export interface CliHost {
   /** Der Themen-Ordner, der gilt: der gemeinsame Wert des Settings Assistant, sonst die eigene Einstellung. */
   themesFolder: string;
   themeStore: ThemeStore;
-  activeGeneration: GenerationHandle | null;
+  activeGeneration: DeckRunView | null;
 }
 
 /** What `slide-deck:status` shows: settings and switches by name. No endpoint address, no key, no note title. */
@@ -113,7 +114,7 @@ async function check(host: CliHost, call: CliCall): Promise<CliOutcome> {
   };
 }
 
-interface ThemeChange { file: TFile; key: string; previous: string | null; changes: boolean }
+interface ThemeChange { file: TFile; key: string; previous: string | null; property: string; changes: boolean }
 
 /** What setting the theme would do to the note: reads only. The dry run and the real run share it. */
 async function planThemeChange(host: CliHost, call: CliCall): Promise<ThemeChange> {
@@ -126,16 +127,16 @@ async function planThemeChange(host: CliHost, call: CliCall): Promise<ThemeChang
       throw new CliActionError("refused", `the frontmatter of ${file.path} cannot be read (or Obsidian has not read it yet); nothing was written`, "Repair the block in the note, or run it again.");
     }
   }
-  const raw: unknown = frontmatter?.theme;
-  const previous = typeof raw === "string" ? raw : null;
-  return { file, key, previous, changes: previous !== key };
+  const stated = statedTheme(frontmatter);
+  const previous = stated?.key ?? null;
+  return { file, key, previous, property: stated?.property ?? "theme", changes: previous !== key };
 }
 
 function themeOutcome(plan: ThemeChange, preview: boolean): CliOutcome {
-  const data = { note: plan.file.path, theme: plan.key, previous_theme: plan.previous };
+  const data = { note: plan.file.path, theme: plan.key, previous_theme: plan.previous, property: plan.property };
   if (!plan.changes) return { summary: `${plan.file.path} already has theme ${plan.key}.`, effect: "unchanged", data };
   return {
-    summary: `${preview ? "Would set" : "Set"} theme ${plan.key} in the frontmatter of ${plan.file.path}.`,
+    summary: `${preview ? "Would set" : "Set"} theme ${plan.key} as ${plan.property} in the frontmatter of ${plan.file.path}.`,
     effect: "changed",
     paths: [plan.file.path],
     data,
@@ -160,7 +161,7 @@ export function slideDeckCliActions(host: CliHost): CliAction[] {
     },
     {
       name: "set-theme",
-      description: "Write theme: into the frontmatter of a note, as the Set button of the preview does; Obsidian rewrites the frontmatter block. A legacy alias is written as the theme it stands for.",
+      description: "Write the theme into the frontmatter of a note (into deck-theme: when the note takes its theme from there, else into theme:), as the Set button of the preview does; Obsidian rewrites the frontmatter block. A legacy alias is written as the theme it stands for.",
       writes: true,
       dryRun: true,
       scope: ["path", "file"],

@@ -1,10 +1,12 @@
-// vendored from obsidian-kit@0.163.0, src/vendor/deck-core/pure/presets/layouts.css.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-// vendored from deck-core@0.16.1, src/pure/presets/layouts.css.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
+// vendored from obsidian-kit@0.167.0, src/vendor/deck-core/pure/presets/layouts.css.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from deck-core@0.19.0, src/pure/presets/layouts.css.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
 // src/core/presets/layouts.css.ts
 export interface LayoutSpec { id: string; regions: number; }
 
+const DEFAULT_LAYOUT: LayoutSpec = { id: "default", regions: 1 };
+
 export const LAYOUTS: Record<string, LayoutSpec> = {
-  default: { id: "default", regions: 1 },
+  default: DEFAULT_LAYOUT,
   title: { id: "title", regions: 1 },
   section: { id: "section", regions: 1 },
   quote: { id: "quote", regions: 1 },
@@ -20,7 +22,7 @@ export const LAYOUTS: Record<string, LayoutSpec> = {
 
 /** TOTAL — unknown layout id falls back to default. */
 export function layoutFor(id: string): LayoutSpec {
-  return LAYOUTS[id] ?? LAYOUTS.default;
+  return LAYOUTS[id] ?? DEFAULT_LAYOUT;
 }
 
 /** Shared, theme-independent layout CSS. References only tokens (no colors here). */
@@ -123,7 +125,7 @@ export const LAYOUTS_CSS = `
 .sd-layout-agenda ol > li > .sd-item-num{ flex:none; width:2.2em;
   font-family:var(--sd-mono,monospace); font-size:.68em; font-weight:400; letter-spacing:.1em; color:var(--sd-accent); }
 .sd-layout-agenda ol > li > code:last-child{ margin-left:auto; padding:0; border:none; background:none;
-  font-size:.56em; font-weight:400; letter-spacing:.08em; color:color-mix(in srgb,var(--sd-muted,var(--sd-fg)) 72%,var(--sd-bg)); }
+  font-size:.56em; font-weight:400; letter-spacing:.08em; color:var(--sd-muted,var(--sd-fg)); }
 .sd-layout-threads ol{ display:grid; grid-template-columns:repeat(2, 1fr); gap:.7em; }
 .sd-layout-threads ol > li{ margin:0; padding:.9em 1em;
   background:var(--sd-surface,var(--sd-code-bg)); border:1px solid color-mix(in srgb,var(--sd-accent) 14%,transparent);
@@ -140,7 +142,7 @@ export const LAYOUTS_CSS = `
   font-size:.64em; letter-spacing:.02em; color:var(--sd-muted,var(--sd-fg)); }
 .sd-layout-closing ul > li::before{ content:none; }
 .sd-layout-closing ul > li > strong:first-child{ flex:none; width:7.8em; font-weight:400;
-  color:color-mix(in srgb,var(--sd-muted,var(--sd-fg)) 72%,var(--sd-bg)); }
+  color:var(--sd-muted,var(--sd-fg)); }
 .sd-layout-closing a{ color:inherit; text-decoration:none; }
 
 /* density modifiers (combine with any layout) */

@@ -1,28 +1,26 @@
-// vendored from obsidian-kit@0.163.0, src/apps/slide-deck/obsidian/generate-deck-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-import { Notice, TFile } from "obsidian";
-import type { SlideDeckApp } from "./app";
-import type { DeckGenInput } from "./app";
+// vendored from obsidian-kit@0.167.0, src/apps/slide-deck/obsidian/generate-deck-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// Tab „Erzeugen“ im Hub: das Auftrags-Fenster des Kits. Hier steht nur, was fachlich zum Deck gehört (Folienzahl, Theme, Hinweise zur Quelle, Vorschau der Folien); Lauf und Schreiben liegen im Halter (`./desk`).
+import type { TFile } from "obsidian";
+import { buildPromptPanel, type PromptPanel, type PromptPanelSlots } from "../../../kit-obsidian/prompt-panel";
 import { fetchEndpointContext } from "../../../kit-obsidian/backend-probe";
-import { firstFreeName } from "../../../kit/filename-policy";
+import type { HubPanel } from "../../../kit-obsidian/hub";
 import type { EndpointConfig } from "../../../kit/endpoint_config";
 import type { ModelContext } from "../../../kit/model-context";
+import { contextOverflow, estimateTokens } from "../../../kit/model-context";
+import { machineReadText } from "../../../kit/machine-read";
+import { createIsolatedDeckIframe, type IsolatedIframe } from "../../../deck-core/dom/iframe-host";
+import { PREVIEW_CHROME_CSS } from "../../../deck-core/dom/chrome-css";
+import { geometryFor } from "../../../deck-core/pure/geometry";
 import { frontmatterRange } from "../../../deck-core/pure/llm/deck-sanitize";
 import { stripNoteFrontmatter } from "../../../deck-core/pure/llm/deck-prompt";
 import { effectiveContext } from "../core/llm/model-info";
-import { contextOverflow, estimateTokens } from "../../../kit/model-context";
-import { MODE } from "../core/llm/request-params";
-import type { GenState, GenerationHandle } from "../core/generate-deck";
-import { getLang, t } from "../strings";
-import { formatElapsed } from "../../../kit/elapsed";
-import { endpointStatusText } from "../../../kit-obsidian/endpoint-status-text";
-import { buildModelBar, type ModelBar } from "../../../kit-obsidian/model-bar";
-import { thinkingOffTexts } from "../../../kit-obsidian/thinking-control";
-import { onLevelFor, thinkingFor, withThinkingLevel } from "../../../kit/sampling-profiles";
-import { buildStatus, paintStatus, type StatusParts } from "../../../kit-obsidian/status-indicator";
-import { buildStreamArea, type StreamArea } from "../../../kit-obsidian/stream-area";
-import type { HubPanel } from "../../../kit-obsidian/hub";
+import { t } from "../strings";
+import { loadDeck } from "./adapter";
+import { noteTarget, type DeckRound, type DeckSession } from "./desk";
+import { buildThemedDeck } from "./export";
+import { fitDeckFrame } from "./fit-frame";
+import type { SlideDeckApp } from "./app";
 import type { HubTabId } from "./hub-view";
-import { machineReadText } from "../../../kit/machine-read";
 
 /** A note "looks like a deck" if it has frontmatter with a theme: line and a body --- separator. */
 function looksLikeDeck(md: string): boolean {
@@ -34,239 +32,109 @@ function looksLikeDeck(md: string): boolean {
   return hasTheme && hasSep;
 }
 
-/** Erzeugen-Panel im Hub (UI-STANDARD §8, `buildHubInto`) — generiert ein Deck aus der aktiven
- *  Notiz. Persistent: die Quelle ist die Notiz, die beim Klick auf "Erzeugen" aktiv war. Haengt
- *  am plugin-eigenen Generation-Handle, ueberlebt also einen Tab-Wechsel weg und zurueck.
- *  Rueckbau der ehemaligen `GenerateDeckView` (ItemView) — `onFileOpen` ersetzt den frueheren
- *  eigenen `active-leaf-change`-Listener, der Hub dispatcht ihn zentral an alle Panels. */
 export class GeneratePanel implements HubPanel<HubTabId> {
   readonly id: HubTabId = "generate";
   get label(): string { return t("hub.tab.generate"); }
   readonly icon = "wand-2";
 
-  private root!: HTMLElement;
-  private endpoint: EndpointConfig | null = null;
-  /** Die Kontextgrenze je (Endpunkt, Modell, Anbieter) fuer die Dauer eines Aufloesens: Aufbau, Endpunkt-Aufloesung und Modellzeile fragen sonst
-   *  je einmal dasselbe (gemessen 2026-10-26: drei Anfragen je Oeffnen). `resolveEndpoint` leert sie; ein unbekanntes Ergebnis (`null`) bleibt nicht liegen. */
+  private frame: PromptPanel | null = null;
+  private preview?: IsolatedIframe;
+  private previewSize?: ResizeObserver;
+  private drawn = 0;
+  /** Die Kontextgrenze je (Endpunkt, Modell, Anbieter); ein unbekanntes Ergebnis (`null`) bleibt nicht liegen. */
   private contextCache = new Map<string, Promise<ModelContext | null>>();
-  private currentSource: TFile | null = null;
-  private unsubscribe: (() => void) | null = null;
-  private timer: number | null = null;
-  private startedAt = 0;
-  private starting = false;                     // guards start() across its first await (F1)
-  private closed = false;                        // set on destroy so late callbacks bail (F2)
-  private mode: "input" | "running" = "input";   // real view mode (F4)
-
-  // input-state elements refreshed when the active note changes
-  private sourceLabel?: HTMLElement;
-  private existsBox?: HTMLElement;
-  private deckHintEl?: HTMLElement;
-  private warnEl?: HTMLElement;
-  private genBtn?: HTMLButtonElement;
-  private replace = true;
-  private countSel?: HTMLSelectElement;
-  private hintInput?: HTMLInputElement;
-  private themeSel?: HTMLSelectElement;
-  // Statuszeile und Modellzeile, damit `resolveEndpoint()` sie bei jedem Tab-Wechsel neu malen kann.
-  private pingStatus?: StatusParts;
-  private bar: ModelBar | null = null;
-  private resolving = false;
 
   constructor(private plugin: SlideDeckApp) {}
 
   mount(container: HTMLElement): void {
-    this.root = container;
-    this.root.addClass("sd-gen-view");
-    this.closed = false;
-    if (this.plugin.activeGeneration) { this.renderRunning(this.plugin.activeGeneration); return; }
-    void this.renderInput();
+    container.addClass("sd-gen-view");
+    this.offerActive();
+    this.frame = buildPromptPanel<DeckRound, DeckSession>(container, this.plugin.desk.panelHost, this.plugin.desk.panelDeps(), this.slots());
   }
 
-  /** Der Hub dispatcht Datei-Wechsel zentral (ein `active-leaf-change`-Listener im Host-View
-   *  statt je einem pro Panel) — nur im Eingabemodus relevant, eine laufende Generierung
-   *  haengt nicht an der aktiven Notiz. */
-  /** Tab „generate“ wird sichtbar: den Endpunkt neu aufloesen, damit ein inzwischen eingerichteter
-   *  Endpunkt ohne Schliessen des Hub-Blatts greift. Der erste Aufbau loest selbst auf (`resolving`). */
-  onShow(): void { if (this.mode === "input" && this.sourceLabel) void this.resolveEndpoint(); }
-
-  onFileOpen(): void { if (this.mode === "input") this.refreshSourceBits(); }
-
-  /** Befehl `generate-deck-now` (UI-STANDARD §11 Nr. 3): derselbe Lauf wie der Knopf „Erzeugen“, mit der aktiven Notiz und den Werten des Panels.
-   *  Wartet den ersten Aufbau und die Auflösung des Endpunkts ab (höchstens 10 s). Liegt schon ein Deck vor, startet der Befehl nicht: die Wahl
-   *  „Ersetzen“ oder „Kopie“ trifft der Nutzer im Panel, ein Befehl ersetzt nichts ungefragt. Ohne Endpunkt, Modell oder Quelle nennt eine Notice den Grund. */
-  async runNow(): Promise<void> {
-    for (let i = 0; i < 100 && this.mode === "input" && (this.resolving || !this.genBtn); i++) await new Promise((r) => window.setTimeout(r, 100));
-    if (this.mode !== "input" || this.plugin.activeGeneration) return;
-    this.refreshSourceBits();
-    if (this.currentSource && this.existsAt(`${this.targetBase(this.currentSource)}.md`)) { new Notice(t("deck.now.exists")); return; }
-    if (this.genBtn && !this.genBtn.disabled) { await this.start(); return; }
-    new Notice(this.warnEl?.getText() || t("deck.now.notReady"));
+  /** Ein inzwischen eingerichteter Endpunkt soll ohne Neuöffnen greifen. */
+  onShow(): void {
+    this.contextCache.clear();
+    this.offerActive();
+    this.plugin.desk.panelHost.clearNoEndpoint();
+    this.frame?.reloadModels();
+    this.frame?.refreshAccept();
   }
+
+  onFileOpen(): void {
+    this.offerActive();
+    this.frame?.refreshControls();
+    this.frame?.refreshAccept();
+  }
+
+  /** Station 8: bei offenen Runden die Rückfrage des Rahmens; ein laufender Lauf läuft weiter. */
+  async requestClose(): Promise<void> { await this.frame?.requestClose(); }
 
   destroy(): void {
-    this.closed = true;
-    this.destroyBar();
-    this.unsubscribe?.(); this.unsubscribe = null;
-    if (this.timer != null) { window.clearInterval(this.timer); this.timer = null; }
-    this.root?.empty();
+    this.frame?.destroy();
+    this.frame = null;
+    this.disposePreview();
   }
 
-  private targetBase(file: TFile): string {
-    const parentPath = file.parent?.path ?? "";
-    const dir = parentPath && parentPath !== "/" ? `${parentPath}/` : "";
-    return `${dir}${file.basename} — Deck`;
+  private offerActive(): void {
+    const target = noteTarget(this.plugin.app.workspace.getActiveFile());
+    // Die Seitenleiste selbst ist kein „keine Notiz“: ohne aktive Datei bleibt das Ziel stehen.
+    if (target.kind !== "new") this.plugin.desk.panelHost.offer(target);
   }
-  private existsAt(p: string): boolean { return this.plugin.app.vault.getFileByPath(p) !== null; }
-  /** Das Modell, das ein Lauf jetzt mitschickt: Wahl der Modellzeile, sonst das der Quelle (Kit-Vertrag `modelInUse`). */
-  private model(): string { return this.plugin.llm.modelInUse(); }
-  /** Die Zeile gibt sich nicht selbst frei: vor jedem Neuaufbau des Inhalts abmelden. */
-  private destroyBar(): void { this.bar?.destroy(); this.bar = null; }
-  private updateEnabled(): void { if (this.genBtn) this.genBtn.disabled = !this.endpoint || !this.model() || !this.currentSource; }
 
-  private async renderInput(): Promise<void> {
-    const contentEl = this.root;
-    this.mode = "input";
-    this.destroyBar();
-    contentEl.empty();
+  private disposePreview(): void {
+    this.drawn++;
+    this.previewSize?.disconnect();
+    this.previewSize = undefined;
+    this.preview?.dispose();
+    this.preview = undefined;
+  }
 
-    const ping = this.pingStatus = buildStatus(contentEl, "sd-gen-status");
-    paintStatus(ping, "checking", t("deck.settings.endpoint.probing"));
+  private slots(): PromptPanelSlots<DeckRound, DeckSession> {
+    const desk = this.plugin.desk;
+    return {
+      instructionOptional: true,
+      renderControls: (host) => { this.renderControls(host); },
+      renderPreview: (host, round, _text, ctx) => this.renderPreview(host, round, () => ctx.current()),
+      renderChanges: (host, round) => {
+        if (round?.incomplete) host.createDiv({ cls: "sd-gen-hint", text: t("deck.result.incomplete") });
+        if (round && round.sanitized.length > 0) host.createDiv({ cls: "sd-gen-hint", text: t("deck.notice.sanitized", round.sanitized.join(", ")) });
+      },
+      roundLabel: (r) => r.instruction.trim() || t("deck.round.first"),
+      roundMeta: (r) => r.theme,
+      roundText: (r) => r.markdown,
+      quality: () => ({ measured: false, text: "" }),
+      sendLabel: (s) => (s.rounds.rounds.length === 0 ? t("deck.modal.generate") : undefined),
+      acceptWays: (s) => desk.ways(s),
+      dispose: () => { this.disposePreview(); },
+    };
+  }
 
-    this.sourceLabel = contentEl.createDiv({ cls: "sd-gen-source-label" });
-
-    const countRow = contentEl.createDiv({ cls: "sd-gen-row" });
+  /** Station 3: Folienzahl, Theme und was an der Quelle auffällt. */
+  private renderControls(host: HTMLElement): void {
+    const desk = this.plugin.desk;
+    const countRow = host.createDiv({ cls: "sd-gen-row" });
     countRow.createEl("label", { text: t("deck.modal.slideCount") });
-    this.countSel = countRow.createEl("select");
-    this.countSel.createEl("option", { value: "auto", text: t("deck.modal.auto") });
-    for (const n of [3, 5, 6, 8, 10, 12]) this.countSel.createEl("option", { value: String(n), text: String(n) });
+    const count = countRow.createEl("select");
+    count.createEl("option", { value: "auto", text: t("deck.modal.auto") });
+    for (const n of [3, 5, 6, 8, 10, 12]) count.createEl("option", { value: String(n), text: String(n) });
+    count.value = String(desk.slideTarget);
 
-    this.bar = this.buildModelRow(contentEl.createDiv({ cls: "sd-gen-row sd-gen-model" }));
-
-    const hintRow = contentEl.createDiv({ cls: "sd-gen-row" });
-    hintRow.createEl("label", { text: t("deck.modal.hint") });
-    this.hintInput = hintRow.createEl("input", { type: "text" });
-    this.hintInput.placeholder = t("deck.modal.hintPlaceholder");
-    this.hintInput.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); void this.start(); } });
-
-    const themeRow = contentEl.createDiv({ cls: "sd-gen-row" });
+    const themeRow = host.createDiv({ cls: "sd-gen-row" });
     themeRow.createEl("label", { text: t("deck.modal.theme") });
-    this.themeSel = themeRow.createEl("select");
-    for (const e of this.plugin.themeStore.getThemes()) this.themeSel.createEl("option", { value: e.key, text: e.label ?? e.key });
-    // Resolve through the theme store — a legacy/alias/unknown persisted default (or a stale
-    // 0.4.x key that slipped past the settings migration) must still land on a real <option>.
-    this.themeSel.value = this.plugin.themeStore.resolve(this.plugin.settings.defaultTheme).key;
+    const theme = themeRow.createEl("select");
+    for (const e of this.plugin.themeStore.getThemes()) theme.createEl("option", { value: e.key, text: e.label ?? e.key });
+    // Resolve through the theme store — a legacy/alias/unknown default still has to land on a real <option>. Ungewählt bleibt `desk.theme` leer und folgt der Einstellung.
+    theme.value = this.plugin.themeStore.resolve(desk.theme || this.plugin.settings.defaultTheme).key;
+    theme.addEventListener("change", () => { desk.theme = theme.value; });
 
-    this.existsBox = contentEl.createDiv();
-    this.deckHintEl = contentEl.createDiv({ cls: "sd-gen-hint" });
-    this.warnEl = contentEl.createDiv({ cls: "sd-gen-hint" });
-
-    const cta = contentEl.createDiv({ cls: "sd-gen-cta" });
-    this.genBtn = cta.createEl("button", { cls: "mod-cta", text: t("deck.modal.generate") });
-    this.genBtn.addEventListener("click", () => void this.start());
-
-    this.refreshSourceBits();
-
-    await this.resolveEndpoint();
-  }
-
-  /** Resolve endpoint + ping + models. Laeuft beim Aufbau und bei jedem Sichtbarwerden des Tabs
-   *  (ein im Hintergrund eingerichteter Endpunkt soll ohne Neuoeffnen greifen). */
-  private async resolveEndpoint(): Promise<void> {
-    const ping = this.pingStatus;
-    if (this.resolving || !ping) return;
-    this.resolving = true;
-    this.contextCache.clear();
-    try {
-      const source = await this.plugin.llm.resolve();
-      this.endpoint = source.config;
-      if (this.closed) return;
-      // Das Kit weiss nicht, wann sich der Endpunkt aendert: die Modellzeile zeichnet sich hier neu (Liste, Familie, Sperre).
-      void this.bar?.refresh();
-      if (!this.endpoint) {
-        // No resolved endpoint → nothing left to probe() for a kind; "unknown" carries the
-        // shared error visual (circle-x/is-error) while the label stays the specific,
-        // actionable message instead of the generic "not reachable" klartext.
-        paintStatus(ping, "error", t("deck.modal.noEndpoint"));
-        this.warnEl?.setText(t("deck.modal.noEndpoint"));
-      } else {
-        if (this.warnEl?.textContent === t("deck.modal.noEndpoint")) this.warnEl.setText("");
-        // One request answers both questions: the model list of the resolved endpoint, and — by its
-        // answer — whether it is reachable. The finer diagnosis (key refused, wrong path, ...) lives in
-        // the settings, next to the endpoint row.
-        const { reachable } = await this.plugin.llm.models();
-        if (this.closed) return;
-        const kind = reachable ? "ok" : "unknown";
-        const label = endpointStatusText(kind, { lang: getLang() });
-        paintStatus(ping, kind === "ok" ? "ok" : "error", `${this.endpoint.url} — ${label}`);
-      }
-      this.updateEnabled();
-      // Endpoint is only known now → re-run the source check so the context-overflow warning
-      // can actually fire on first open (F3: the earlier refreshSourceBits ran with endpoint null).
-      if (this.currentSource) void this.checkSourceAsync(this.currentSource);
-    } finally { this.resolving = false; }
-  }
-
-  /** Die Modellzeile des Kits (`buildModelBar`, UI-STANDARD §8): Modelle des aktiven Endpunkts, Automatisch, Neu laden, Denk-Steuerung.
-   *  Die Wahl gilt wie im Einstellungs-Tab (`llm.setModel`); ein Wechsel rechnet die Kontext-Warnung neu, denn die Grenze haengt am Modell. */
-  private buildModelRow(host: HTMLElement): ModelBar {
-    const llm = this.plugin.llm;
-    return buildModelBar({
-      app: this.plugin.app,
-      containerEl: host,
-      llm,
-      label: t("deck.modal.model"),
-      strings: { lang: getLang() },
-      // Zwei Fenster, ein Lauf: laeuft schon eine Erzeugung, bleibt die Zeile gesperrt (im Lauf-Modus gibt es sie ohnehin nicht).
-      disabled: () => this.plugin.activeGeneration !== null,
-      onChange: () => {
-        this.updateEnabled();
-        if (this.currentSource) void this.checkSourceAsync(this.currentSource);
-      },
-      thinking: {
-        family: () => llm.source().family,
-        backend: () => llm.source().backend,
-        current: () => thinkingFor(this.plugin.settings.request, MODE),
-        onLevel: () => onLevelFor(this.plugin.settings.request, MODE),
-        setLevel: async (level) => {
-          this.plugin.settings.request = withThinkingLevel(this.plugin.settings.request, MODE, level);
-          await this.plugin.saveSettings();
-        },
-        levelPicker: () => false,
-        strings: {
-          button: (level) => (level === "off" ? t("deck.thinking.off") : t("deck.thinking.on")),
-          // „Aus“ nicht moeglich (Claude, gpt-oss, gemma 4 auf LM Studio): Beschriftung und Hinweis aus dem Kit.
-          offNotPossible: thinkingOffTexts(getLang()),
-          level: (level) => t(`deck.thinking.level.${level}`),
-          pickerLabel: t("deck.thinking.picker"),
-        },
-      },
-    });
-  }
-
-  /** Update the source-note-dependent widgets (label, replace choice, deck hint, context warn). */
-  private refreshSourceBits(): void {
-    const active = this.plugin.app.workspace.getActiveFile();
-    this.currentSource = active && active.extension === "md" ? active : null;
-    if (!this.sourceLabel || !this.existsBox || !this.deckHintEl) return;
-    this.existsBox.empty();
-    this.deckHintEl.setText("");
-    // Clear a stale context-overflow warning; keep a "no endpoint" message (only set when endpoint is null).
-    if (this.endpoint) this.warnEl?.setText("");
-    this.replace = true;
-
-    if (!this.currentSource) { this.sourceLabel.setText(t("preview.hint")); this.updateEnabled(); return; }
-    this.sourceLabel.setText(`${this.currentSource.basename}`);
-
-    if (this.existsAt(`${this.targetBase(this.currentSource)}.md`)) {
-      const box = this.existsBox.createDiv({ cls: "sd-gen-exists" });
-      box.createEl("p", { text: t("deck.modal.existsLabel") });
-      const rep = box.createEl("label", { cls: "sd-collide-opt" }); const repRadio = rep.createEl("input", { type: "radio" }); repRadio.name = "sd-collide"; repRadio.checked = true; rep.createSpan({ text: t("deck.modal.existsReplace") });
-      const cop = box.createEl("label", { cls: "sd-collide-opt" }); const copRadio = cop.createEl("input", { type: "radio" }); copRadio.name = "sd-collide"; cop.createSpan({ text: t("deck.modal.existsCopy") });
-      repRadio.addEventListener("change", () => { this.replace = true; });
-      copRadio.addEventListener("change", () => { this.replace = false; });
-    }
-    void this.checkSourceAsync(this.currentSource);
-    this.updateEnabled();
+    const deckHint = host.createDiv({ cls: "sd-gen-hint" });
+    const warn = host.createDiv({ cls: "sd-gen-hint" });
+    const session = desk.panelHost.session();
+    const source = session.target.kind === "file" ? this.plugin.app.vault.getFileByPath(session.target.path) : null;
+    const check = (): void => { if (source) void this.checkSource(source, deckHint, warn); };
+    count.addEventListener("change", () => { desk.slideTarget = count.value === "auto" ? "auto" : Number(count.value); check(); });
+    check();
   }
 
   private contextOf(endpoint: EndpointConfig, model: string, provider: "anthropic" | undefined): Promise<ModelContext | null> {
@@ -280,108 +148,57 @@ export class GeneratePanel implements HubPanel<HubTabId> {
   }
 
   /** Deck-lookalike hint + context-length warning (needs a vault read + optional model probe). */
-  private async checkSourceAsync(file: TFile): Promise<void> {
+  private async checkSource(file: TFile, deckHint: HTMLElement, warn: HTMLElement): Promise<void> {
     const raw = await this.plugin.app.vault.read(file);
-    if (this.currentSource !== file) return; // switched away while reading
-    if (this.deckHintEl && looksLikeDeck(raw)) this.deckHintEl.setText(t("deck.modal.sourceIsDeck"));
-    if (!this.endpoint || !this.warnEl) return;
+    deckHint.setText(looksLikeDeck(raw) ? t("deck.modal.sourceIsDeck") : "");
+    const source = await this.plugin.llm.resolve();
+    if (!source.config) return;
     const body = stripNoteFrontmatter(machineReadText(raw));
-    // Claude beantwortet die Grenze ueber die Models-API (`max_input_tokens`, `x-api-key`): der Aufrufer kennt den Transport des aufgeloesten Eintrags
-    // (`source().transport`, seit Kit 0.73.0), die Kit-Huelle raet ihn nicht. Das `backend` ist nur ein Hinweis des Managers und kann bei einem
-    // Eintrag abweichen.
+    // Claude beantwortet die Grenze über die Models-API: der Aufrufer kennt den Transport des aufgelösten Eintrags, die Kit-Hülle rät ihn nicht.
     const provider = this.plugin.llm.source().transport === "anthropic" ? ("anthropic" as const) : undefined;
-    const ctx = await this.contextOf(this.endpoint, this.model(), provider);
-    if (this.currentSource !== file) return;
+    const ctx = await this.contextOf(source.config, this.plugin.llm.modelInUse(), provider);
     const limit = effectiveContext(ctx) ?? undefined;
-    // Gemessen wird, was wirklich gesendet wird (Kit-Standard `model-context`): die Zeichen aller Nachrichten, einmal geschätzt, ohne pauschalen Zuschlag;
-    // `max_tokens` zählt als Reserve, weil die ganze Antwort auch noch passen muss. Bei unbekannter Grenze gibt es keine Warnung.
-    const slideTarget: number | "auto" = !this.countSel || this.countSel.value === "auto" ? "auto" : Number(this.countSel.value);
-    const sentChars = this.plugin.deckMessages(body, slideTarget, this.hintInput?.value ?? "").reduce((n, m) => n + m.content.length, 0);
+    // Gemessen wird, was wirklich gesendet wird: die Zeichen aller Nachrichten; `max_tokens` zählt als Reserve. Bei unbekannter Grenze gibt es keine Warnung.
+    const sentChars = this.plugin.deckMessages(body, this.plugin.desk.slideTarget, this.plugin.desk.panelHost.live().draft).reduce((n, m) => n + m.content.length, 0);
     const inputTokens = estimateTokens(sentChars, "cautious");
-    if (contextOverflow(inputTokens, limit, this.plugin.settings.llmMaxTokens) !== null) {
-      this.warnEl.setText(t("deck.modal.contextWarn", inputTokens, limit != null ? String(limit) : "?"));
-    } else {
-      this.warnEl.setText("");
-    }
+    warn.setText(contextOverflow(inputTokens, limit, this.plugin.settings.llmMaxTokens) !== null ? t("deck.modal.contextWarn", inputTokens, limit != null ? String(limit) : "?") : "");
   }
 
-  private async start(): Promise<void> {
-    // Non-reentrant across the await: `starting` closes the TOCTOU window before startDeckGeneration
-    // sets activeGeneration (F1 — key-repeat Enter / Enter+click could otherwise spawn two runs).
-    if (this.plugin.activeGeneration || this.starting) return;
-    if (!this.endpoint || !this.model() || !this.currentSource) return;
-    if (!this.countSel || !this.hintInput || !this.themeSel) return;
-    this.starting = true;
+  /** Station 5: die Folien der aktiven Runde, gebaut wie in der Vorschau und im Export. */
+  private async renderPreview(host: HTMLElement, round: DeckRound | null, current: () => boolean): Promise<void> {
+    this.disposePreview();
+    host.empty();
+    if (!round) return;
+    const ticket = this.drawn;
+    const stale = (): boolean => !current() || ticket !== this.drawn;
+    const { app, settings, themeStore } = this.plugin;
+    const file = app.vault.getFileByPath(round.sourcePath);
+    if (!file) return;
     try {
-      const source = this.currentSource;
-      const raw = await this.plugin.app.vault.read(source);
-      // The model reads the note with open change marks rejected: a proposal nobody accepted yet must not shape the slides.
-      const body = stripNoteFrontmatter(machineReadText(raw));
-      const slideTarget: number | "auto" = this.countSel.value === "auto" ? "auto" : Number(this.countSel.value);
-      let targetPath = `${this.targetBase(source)}.md`;
-      if (!this.replace) targetPath = firstFreeName(targetPath, "file", (p) => this.existsAt(p));
-      const input: DeckGenInput = {
-        sourceBody: body, slideTarget, hint: this.hintInput.value, themeKey: this.themeSel.value,
-        model: this.model(), targetPath, replace: this.replace,
-        sourceLink: `[[${source.basename}]]`,
+      const loaded = await loadDeck(app, file, { theme: settings.defaultTheme, minFontPx: settings.minFontPx }, { registry: themeStore.getMap(), themeKey: round.theme, plaintext: true, text: round.markdown });
+      if (!loaded || stale()) return;
+      const doc = host.ownerDocument;
+      const built = await buildThemedDeck(doc, { deck: { ...loaded.deck, directives: { ...loaded.deck.directives, theme: round.theme } }, resolveEmbed: loaded.resolveEmbed }, themeStore.getMap(), settings.customCss);
+      if (stale()) return;
+      for (const notice of [built.customCssNotice, built.themeCssNotice]) if (notice !== null) host.createDiv({ cls: "sd-gen-hint", text: notice });
+      const deckEl = host.createDiv({ cls: "sd-gen-preview" });
+      const frameHost = deckEl.createDiv({ cls: "sd-deck-host" });
+      const width = geometryFor(loaded.deck.directives.aspect).width;
+      const next = await createIsolatedDeckIframe(doc, { css: built.css, extraCss: PREVIEW_CHROME_CSS, bodyHtml: `<div class="sd-deck-inner">${built.slidesHtml.join("")}</div>`, width, mount: frameHost });
+      if (stale()) { next.dispose(); return; }
+      next.iframe.addClass("sd-deck-iframe");
+      next.reveal();
+      this.preview = next;
+      const fit = (): void => {
+        next.iframe.style.setProperty("height", `${next.contentDoc.documentElement.scrollHeight}px`);
+        fitDeckFrame(next.iframe, frameHost, width, deckEl.clientWidth);
       };
-      const handle = this.plugin.startDeckGeneration(input);
-      this.renderRunning(handle);
-    } finally { this.starting = false; }
-  }
-
-  private renderRunning(handle: GenerationHandle): void {
-    const contentEl = this.root;
-    this.mode = "running";
-    // Restore the "at most one live timer/subscription" invariant before wiring new ones.
-    this.unsubscribe?.(); this.unsubscribe = null;
-    if (this.timer != null) { window.clearInterval(this.timer); this.timer = null; }
-    this.destroyBar();
-    contentEl.empty();
-    this.startedAt = handle.startedAt; // reattach-stable (F6): real start, not now
-
-    const head = contentEl.createDiv({ cls: "sd-gen-running" });
-    const phaseEl = head.createSpan({ cls: "sd-gen-phase", text: t("deck.modal.generating") });
-    const elapsedEl = head.createSpan({ cls: "sd-gen-elapsed" });
-
-    // Streaming-Antwortbereich aus dem Kit (UI-STANDARD §8, buildStreamArea). Bauart 3
-    // (Pull per subscribe(snapshot)): der Snapshot bleibt die Wahrheit, area.setReasoning/
-    // setTail werden je Snapshot einfach neu gesetzt — kein Token-Callback, kein StableWriter
-    // (der ist nur fuer die Push-Bauart mit Markdown-Anspruch gedacht).
-    // Verhaltenswechsel gegenueber dem Eigenbau: der Gedankenblock steht waehrend des Streams
-    // offen (reasoningOpen: true), und der Scroll folgt nur, wenn der Leser ohnehin unten steht
-    // (area.followTail() statt bedingungslosem Ans-Ende-Setzen).
-    const area: StreamArea = buildStreamArea(contentEl, {
-      strings: { reasoning: t("deck.modal.reasoning") },
-      cls: "sd-gen-stream",
-      reasoningOpen: true,
-    });
-
-    const cta = contentEl.createDiv({ cls: "sd-gen-cta" });
-    cta.createEl("button", { cls: "mod-warning", text: t("deck.modal.stop") }).addEventListener("click", () => handle.abort());
-
-    const stopTimer = (): void => { if (this.timer != null) { window.clearInterval(this.timer); this.timer = null; } };
-    const render = (s: GenState): void => {
-      phaseEl.setText(s.phase === "retrying" ? t("deck.modal.attempt", s.attempt) : s.phase === "error" ? (s.error ?? "") : t("deck.modal.generating"));
-      if (s.reasoning !== "") area.setReasoning(s.reasoning.slice(-4000));
-      area.setTail(s.content.slice(-1200));
-      area.followTail();
-      if (s.phase === "error") stopTimer();
-    };
-    render(handle.snapshot());
-    this.unsubscribe = handle.subscribe(render);
-    this.timer = window.setInterval(() => { elapsedEl.setText(t("deck.modal.elapsed", formatElapsed(Date.now() - this.startedAt))); }, 500);
-
-    void handle.done.then(
-      (r) => {
-        stopTimer();
-        if (this.closed) return; // panel was destroyed mid-run; do not touch DOM or re-ping (F2)
-        if (r.status === "ok" || r.status === "aborted") { void this.renderInput(); return; }
-        // fatal: keep the error text visible; offer a fresh start.
-        cta.empty();
-        cta.createEl("button", { cls: "mod-cta", text: t("deck.modal.generate") }).addEventListener("click", () => void this.renderInput());
-      },
-      () => stopTimer(),
-    );
+      fit();
+      // Ein Lauf kann bei verstecktem Tab enden: beim Wiederzeigen hat die Fläche erst dann eine Größe.
+      this.previewSize = new ResizeObserver(fit);
+      this.previewSize.observe(deckEl);
+    } catch (e) {
+      if (!stale()) host.createDiv({ cls: "sd-error", text: t("preview.error", String(e)) });
+    }
   }
 }

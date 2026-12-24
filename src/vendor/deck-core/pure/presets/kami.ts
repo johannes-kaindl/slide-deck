@@ -1,6 +1,7 @@
-// vendored from obsidian-kit@0.163.0, src/vendor/deck-core/pure/presets/kami.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-// vendored from deck-core@0.16.1, src/pure/presets/kami.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
+// vendored from obsidian-kit@0.167.0, src/vendor/deck-core/pure/presets/kami.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from deck-core@0.19.0, src/pure/presets/kami.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
 import type { Preset } from "./index";
+import { HLJS_FIX_GITHUB } from "./hljs-contrast";
 export const kamiPreset: Preset = {
   id: "kami", label: "Kami · 紙 — rice paper", baseFontPx: 28,
   tokens: {
@@ -38,6 +39,7 @@ export const kamiPreset: Preset = {
 .sd-slide .sd-callout-tip{ border-left-color:#4a8c54; }
 .sd-slide .sd-callout-warning{ border-left-color:#b07d1f; }
 .sd-slide .sd-callout-danger{ border-left-color:#b54545; }
+${HLJS_FIX_GITHUB}
 `,
   hljs: "github", mermaid: "default",
 };

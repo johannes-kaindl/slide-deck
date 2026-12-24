@@ -1,5 +1,5 @@
-// vendored from obsidian-kit@0.163.0, src/vendor/deck-core/pure/render/bars.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-// vendored from deck-core@0.16.1, src/pure/render/bars.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
+// vendored from obsidian-kit@0.167.0, src/vendor/deck-core/pure/render/bars.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from deck-core@0.19.0, src/pure/render/bars.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
 // src/pure/render/bars.ts
 /** The ```bars code block: one row per line, `Label | Value` and optionally `| Variant`.
  *  Static on purpose — the bar has a visible effect in preview, PDF and PNG; growing and
@@ -33,7 +33,7 @@ export interface BarsBlock {
 export function parseBarValue(raw: string): BarValue {
   const m = /^\s*([+\-−]?)(\d[\d.,]*)(.*)$/s.exec(raw);
   if (!m) return { ok: false };
-  const [, sign, num, rest] = m;
+  const [, sign = "", num = "", rest = ""] = m;
   if (/^\s*\d/.test(rest)) return { ok: false };
   if (!/\d$/.test(num)) return { ok: false };
   const neg = sign === "-" || sign === "−";
@@ -57,7 +57,7 @@ export function parseBarValue(raw: string): BarValue {
 
   if (commas > 0) {
     if (commas > 1) return { ok: false };
-    const [int, frac] = num.split(",");
+    const [int = "", frac = ""] = num.split(",");
     return /^\d+$/.test(int) && /^\d+$/.test(frac) ? done(Number(`${int}.${frac}`)) : { ok: false };
   }
 
@@ -65,7 +65,7 @@ export function parseBarValue(raw: string): BarValue {
     const int = ungroup(num, ".");
     return int === null ? { ok: false } : done(Number(int));
   }
-  const [int, frac] = num.split(".");
+  const [int = "", frac = ""] = num.split(".");
   if (!/^\d+$/.test(int) || !/^\d+$/.test(frac)) return { ok: false };
   if (frac.length === 3) return done(Number(int + frac), true);
   return done(Number(`${int}.${frac}`));
@@ -74,7 +74,7 @@ export function parseBarValue(raw: string): BarValue {
 /** `1.234.567` → `1234567`; null unless every group after the first has three digits. */
 function ungroup(s: string, sep: string): string | null {
   const groups = s.split(sep);
-  if (!/^\d{1,3}$/.test(groups[0])) return null;
+  if (!/^\d{1,3}$/.test(groups[0] ?? "")) return null;
   for (const g of groups.slice(1)) if (!/^\d{3}$/.test(g)) return null;
   return groups.join("");
 }
@@ -115,16 +115,17 @@ export function parseBarsBlock(source: string): BarsBlock {
     if (line.trim() === "") return;
     const n = i + 1;
     const fields = splitFields(line);
-    if (fields.length < 2 || fields.length > 3 || fields[1] === "") {
+    const [label = "", raw = "", third] = fields;
+    if (fields.length < 2 || fields.length > 3 || raw === "") {
       problems.push(`bars line ${n}: expected "Label | Value" or "Label | Value | Variant" — row skipped.`);
       return;
     }
-    let variant = fields.length === 3 ? normaliseVariant(fields[2]) : null;
+    let variant = third === undefined ? null : normaliseVariant(third);
     if (variant !== null && RESERVED_VARIANTS.has(variant)) {
       problems.push(`bars line ${n}: variant "${variant}" is reserved for the bar structure — ignored.`);
       variant = null;
     }
-    rows.push({ label: fields[0], raw: fields[1], value: parseBarValue(fields[1]), variant });
+    rows.push({ label, raw, value: parseBarValue(raw), variant });
   });
   return { rows, problems };
 }

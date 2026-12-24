@@ -1,14 +1,15 @@
-// vendored from obsidian-kit@0.163.0, src/apps/slide-deck/obsidian/preview-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-import { MarkdownView, Notice, Platform, setIcon, type TFile } from "obsidian";
+// vendored from obsidian-kit@0.167.0, src/apps/slide-deck/obsidian/preview-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+import { MarkdownView, Notice, setIcon, type TFile } from "obsidian";
+import { fitDeckFrame } from "./fit-frame";
 import { openNote } from "../../../kit-obsidian/open-note";
 import { loadDeck } from "./adapter";
 import { createIsolatedDeckIframe, type IsolatedIframe } from "../../../deck-core/dom/iframe-host";
 import { PREVIEW_CHROME_CSS } from "../../../deck-core/dom/chrome-css";
-import { exportPdf, exportImages, buildThemedDeck } from "./export";
+import { exportPdf, exportImages, exportHtml, buildThemedDeck } from "./export";
 import { setNoteTheme } from "./frontmatter-writer";
 import { activeDoc, activeWin } from "./dom-safe";
 import { noteText } from "./note-text";
-import { createLiveTrigger, type LiveTrigger } from "../core/live-trigger";
+import { createLiveTrigger, type LiveTrigger } from "../../../kit/live-trigger";
 import { geometryFor } from "../../../deck-core/pure/geometry";
 import { t } from "../strings";
 import type { SlideDeckApp } from "./app";
@@ -16,12 +17,17 @@ import type { HubPanel } from "../../../kit-obsidian/hub";
 import type { HubTabId } from "./hub-view";
 import { makeActivatable } from "../../../kit-obsidian/activatable";
 
+/** Was beim Zeichnen aus dem Netz käme: `http(s):` samt beliebigen Schrägstrichen und protokoll-relatives `//…` (oder `\\`) hinter Klammer, `<`, Anführungszeichen, `=` oder Leerraum (nicht `// Kommentar`).
+ *  Zur Adresse gehören paarige Klammern und ein IPv6-Host in eckigen Klammern. Ohne Lookbehind (iOS unter 16.4): Gruppe 1 ist das Zeichen davor und bleibt beim Ersetzen stehen. */
+const ADDRESS_RE = /(?:https?:[\\/]+|([("'=\s<])[\\/]{2,})(?:\[[0-9a-f:.%]+\]|\([^\s"'<>()]*\)|[^\s"'<>()[\]])+/gi;
+const LATE_DRAW_MS = 1500;
+
 /** Vorschau-Panel im Hub (UI-STANDARD §8, `buildHubInto`). Mount-once: `mount()` baut die
  *  Toolbar + den Deck-Container genau einmal; danach tauscht nur `draw()` den iframe aus —
  *  Rueckbau der ehemaligen `SlideDeckView` (ItemView), jetzt ohne eigenes `contentEl`.
  *
- *  Drei Anlässe zeichnen: `refresh()` (jedes `onShow`, der Knopf, extern `main.refreshThemes`/`refreshActivePreview`) nimmt die aktive Notiz und zeichnet immer;
- *  `noteChanged()` folgt der gezeigten Notiz beim Tippen, entprellt (`core/live-trigger`) und nur, solange die Fläche sichtbar ist; der Theme-Wechsel in der Liste.
+ *  Drei Anlässe zeichnen: `refresh()` (jedes `onShow`, der Knopf, extern `main.refreshActivePreview`) nimmt die aktive Notiz und zeichnet immer; `redraw()` (`main.refreshThemes`) lässt dabei ein probiertes Theme stehen;
+ *  `noteChanged()` folgt der gezeigten Notiz beim Tippen, entprellt (code-kit `live-trigger`) und nur, solange die Fläche sichtbar ist; der Theme-Wechsel in der Liste.
  *  Läufe überlappen: der neueste gewinnt, ältere brechen nach ihrem nächsten Warten ab. Eine Reihe wäre falsch, weil ein Rahmen, dessen Blatt aus dem DOM fällt, nie `load` meldet
  *  und alles nach ihm festhielte. Das alte Deck bleibt stehen, bis das neue fertig daneben liegt. */
 export class PreviewPanel implements HubPanel<HubTabId> {
@@ -52,6 +58,9 @@ export class PreviewPanel implements HubPanel<HubTabId> {
   private persistedTheme?: string;   // the note's own frontmatter theme (undefined = none)
   private ephemeralTheme?: string;   // live try-on; never written to disk
   private geoWidth = 1280;
+  /** Die Netzadressen der letzten Zeichnung: eine neue wartet, bis sie stehen bleibt (siehe {@link holdNewAddresses}). */
+  private addresses?: { file: TFile; urls: ReadonlySet<string> };
+  private lateDraw?: { win: Window; id: number };
 
   constructor(private plugin: SlideDeckApp) {}
 
@@ -86,6 +95,7 @@ export class PreviewPanel implements HubPanel<HubTabId> {
   destroy(): void {
     this.run++; // ein laufendes Zeichnen räumt seinen Rahmen selbst weg
     this.live?.dispose();
+    this.stopLateDraw();
     this.resizeObs?.disconnect();
     this.disposeFrame();
     this.warnEl?.empty();
@@ -95,10 +105,9 @@ export class PreviewPanel implements HubPanel<HubTabId> {
   /** Canonical key — resolves any legacy/alias/unknown source (ephemeral try-on, note
    *  frontmatter, or the persisted default) through the theme store so the dropdown always
    *  finds a matching option and commitTheme never re-persists a stale key. */
-  private get effectiveTheme(): string {
-    const raw = this.ephemeralTheme ?? this.persistedTheme ?? this.plugin.settings.defaultTheme;
-    return this.plugin.themeStore.resolve(raw).key;
-  }
+  private get effectiveTheme(): string { return this.plugin.themeStore.resolve(this.wantedTheme).key; }
+  /** Der Wert wie gesetzt: damit wird gebaut, damit der Bau ein unbekanntes Theme melden kann (statt still auf kami zu lösen). */
+  private get wantedTheme(): string { return this.ephemeralTheme ?? this.persistedTheme ?? this.plugin.settings.defaultTheme; }
   private get dirty(): boolean { return this.ephemeralTheme !== undefined && this.ephemeralTheme !== this.persistedTheme; }
 
   private buildToolbar(): void {
@@ -131,12 +140,13 @@ export class PreviewPanel implements HubPanel<HubTabId> {
 
     bar.createEl("hr", { cls: "sd-tb-divider" });
 
-    // --- Export section: label + PDF + images ---
+    // --- Export section: label + PDF + images + HTML ---
     const expRow = bar.createDiv({ cls: "sd-tb-row sd-tb-export-row" });
     expRow.createSpan({ cls: "sd-tb-label", text: t("toolbar.export") });
-    const defaults = () => ({ theme: this.effectiveTheme, minFontPx: this.plugin.settings.minFontPx });
-    mkBtn(expRow, "file-text", t("toolbar.exportPdf"), () => void exportPdf(this.plugin.app, activeDoc(), activeWin(), this.currentFile, this.plugin.themeStore.getMap(), defaults(), this.plugin.settings.customCss, this.effectiveTheme, this.plugin.settings.exportFolder));
-    mkBtn(expRow, "image", t("toolbar.exportImages"), () => void exportImages(this.plugin.app, activeDoc(), this.currentFile, this.plugin.themeStore.getMap(), defaults(), this.plugin.settings.imageScale, this.plugin.settings.customCss, this.plugin.settings.exportFolder, this.effectiveTheme));
+    const defaults = () => ({ theme: this.wantedTheme, minFontPx: this.plugin.settings.minFontPx });
+    mkBtn(expRow, "file-text", t("toolbar.exportPdf"), () => void exportPdf(this.plugin.app, activeDoc(), activeWin(), this.currentFile, this.plugin.themeStore.getMap(), defaults(), this.plugin.settings.customCss, this.wantedTheme, this.plugin.settings.exportFolder));
+    mkBtn(expRow, "image", t("toolbar.exportImages"), () => void exportImages(this.plugin.app, activeDoc(), this.currentFile, this.plugin.themeStore.getMap(), defaults(), this.plugin.settings.imageScale, this.plugin.settings.customCss, this.plugin.settings.exportFolder, this.wantedTheme));
+    mkBtn(expRow, "presentation", t("toolbar.exportHtml"), () => void exportHtml(this.plugin.app, activeDoc(), this.currentFile, this.plugin.themeStore.getMap(), defaults(), this.plugin.settings.customCss, this.plugin.settings.exportFolder, this.wantedTheme));
 
     this.fileLabel = bar.createSpan({ cls: "sd-toolbar-file" });
   }
@@ -164,7 +174,47 @@ export class PreviewPanel implements HubPanel<HubTabId> {
     this.fileLabel.setText(this.currentFile ? this.currentFile.basename : "");
     this.ephemeralTheme = undefined; // a fresh load drops any try-on
     this.shown = null;
+    this.addresses = undefined; // was beim Laden in der Notiz steht, hat jemand so geschrieben: es lädt sofort
     await this.draw();
+  }
+
+  /** Die Themes sind neu gelesen: die gezeigte Notiz neu zeichnen, auch wenn eine andere aktiv ist, ein probiertes Theme bleibt. Ohne gezeigte (oder gelöschte) Notiz wie `refresh()`. */
+  async redraw(): Promise<void> {
+    const file = this.currentFile;
+    if (!file || this.plugin.app.vault.getAbstractFileByPath(file.path) !== file) return this.refresh();
+    this.dropGoneTryOn();
+    this.shown = null;
+    await this.draw();
+  }
+
+  /** Obsidian schliesst `![](` sofort, jede Pause beim Tippen ergäbe sonst eine Anfrage an einen halben Host. Eine Adresse, die in der letzten Zeichnung
+   *  noch nicht stand, wird für diese durch `about:blank` ersetzt; bleibt sie stehen, lädt die nächste (spätestens {@link LATE_DRAW_MS} danach).
+   *  Kein Schutz vor fremdem Inhalt: nur Tippfehler-Anfragen. PNG und PDF lesen die Notiz selbst und sind nicht betroffen. */
+  private holdNewAddresses(file: TFile | null, text: string): string {
+    this.stopLateDraw();
+    if (!file) return text;
+    const urls = new Set(text.match(ADDRESS_RE) ?? []);
+    const before = this.addresses?.file === file ? this.addresses.urls : urls;
+    this.addresses = { file, urls };
+    if ([...urls].every((u) => before.has(u))) return text;
+    const { win } = this.deckEl;
+    this.lateDraw = { win, id: win.setTimeout(() => {
+      this.lateDraw = undefined;
+      this.shown = null;
+      if (this.deckEl.isShown()) void this.draw(); else this.missed = true;
+    }, LATE_DRAW_MS) };
+    return text.replace(ADDRESS_RE, (u, lead: string | undefined) => (before.has(u) ? u : `${lead ?? ""}about:blank`));
+  }
+
+  private stopLateDraw(): void {
+    this.lateDraw?.win.clearTimeout(this.lateDraw.id);
+    this.lateDraw = undefined;
+  }
+
+  /** Ein probiertes Theme, das es nicht mehr gibt (Datei gelöscht), wird verworfen: sonst böte „Setzen“ an, das Ersatz-Theme in die Notiz zu schreiben. */
+  private dropGoneTryOn(): void {
+    const tried = this.ephemeralTheme;
+    if (tried !== undefined && !this.plugin.themeStore.getThemes().some((e) => e.key === tried)) this.ephemeralTheme = undefined;
   }
 
   /** Zeichnet die gezeigte Notiz, wie sie gerade dasteht. Wer darauf wartet, wartet auf die neueste Zeichnung, auch wenn die eigene überholt wurde. */
@@ -190,12 +240,12 @@ export class PreviewPanel implements HubPanel<HubTabId> {
       if (overtaken() || (shown?.file === file && shown?.text === text && shown?.tryOn === tryOn)) return;
       const started = clock.now();
       // Ein probiertes Theme bestimmt auch, welche Modifier das Deck kennt: es ist das, mit dem gezeichnet wird.
-      const loaded = await loadDeck(app, file, { theme: settings.defaultTheme, minFontPx: settings.minFontPx }, { registry: themeStore.getMap(), themeKey: tryOn, plaintext: true, text });
+      const loaded = await loadDeck(app, file, { theme: settings.defaultTheme, minFontPx: settings.minFontPx }, { registry: themeStore.getMap(), themeKey: tryOn, plaintext: true, text: this.holdNewAddresses(file, text) });
       if (overtaken()) return;
       this.persistedTheme = loaded?.frontmatterTheme;
       if (!loaded || loaded.deck.slides.length === 0) { this.showMessage(t(loaded ? "preview.empty" : "preview.hint")); this.settle(file, text, tryOn); return; }
       const { deck, resolveEmbed } = loaded;
-      const built = await buildThemedDeck(doc, { deck: { ...deck, directives: { ...deck.directives, theme: this.effectiveTheme } }, resolveEmbed }, themeStore.getMap(), settings.customCss);
+      const built = await buildThemedDeck(doc, { deck: { ...deck, directives: { ...deck.directives, theme: this.wantedTheme } }, resolveEmbed }, themeStore.getMap(), settings.customCss);
       this.removeMermaidLeftovers();
       if (overtaken()) return;
       const bodyHtml = `<div class="sd-deck-inner">${built.slidesHtml.join("")}</div>`;
@@ -266,6 +316,8 @@ export class PreviewPanel implements HubPanel<HubTabId> {
       row.setAttribute("title", t("warn.severity.warn"));
     }
     for (const w of warnings) {
+      // Ein unbekanntes Theme meldet schon die Zeile der App oben (in der Sprache der Oberfläche); die des Kerns sagte es ein zweites Mal.
+      if (w.kind === "theme-unknown" && themeCssNotice !== null) continue;
       // Severity carries a colour, so it needs a second, non-colour channel: the glyphs
       // are three distinct SHAPES (triangle/disc/letter), and the title spells the word.
       // Colour alone would fail WCAG 1.4.1 — the same promise the callouts keep.
@@ -281,6 +333,9 @@ export class PreviewPanel implements HubPanel<HubTabId> {
 
   /** Write the effective theme into the note's frontmatter (explicit commit). */
   private async commitTheme(): Promise<void> {
+    const tried = this.ephemeralTheme;
+    this.dropGoneTryOn();
+    if (tried !== this.ephemeralTheme) { await this.redraw(); return; }
     if (!this.currentFile) return;
     const key = this.effectiveTheme;
     await setNoteTheme(this.plugin.app, this.currentFile, key);
@@ -294,25 +349,8 @@ export class PreviewPanel implements HubPanel<HubTabId> {
 
   private fitToWidth(): void {
     const frame = this.previewFrame?.iframe;
-    if (!frame) return;
-    const avail = this.deckEl.clientWidth - 16;
-    if (avail <= 0) return;
-    const factor = Math.min(1, avail / this.geoWidth);
-    if (Platform.isDesktopApp) {
-      // Chromium honours `zoom` and reflows, so the scrollbar stays correct.
-      frame.style.setProperty("zoom", String(factor));
-      return;
-    }
-    // iOS/iPadOS WebView ignores `zoom` on the iframe element → the 1280px deck
-    // overflows the pane. Use transform:scale and size the host to the scaled box
-    // so the parent lays out + scrolls correctly.
-    const h = frame.contentDocument?.documentElement.scrollHeight ?? 0;
-    // transform-origin is static (.sd-deck-iframe in styles.css); overflow:hidden is the
-    // .sd-deck-host-scaled modifier. Only the per-render scale + box size are inline.
-    frame.style.setProperty("transform", `scale(${factor})`);
-    this.deckHost.style.setProperty("width", `${this.geoWidth * factor}px`);
-    this.deckHost.style.setProperty("height", `${h * factor}px`);
-    this.deckHost.classList.add("sd-deck-host-scaled");
+    // clientWidth zählt den Innenabstand mit: `.sd-deck` hat 16 px auf beiden Seiten.
+    if (frame) fitDeckFrame(frame, this.deckHost, this.geoWidth, this.deckEl.clientWidth - 32);
   }
 
   private jumpTo(line: number): void {

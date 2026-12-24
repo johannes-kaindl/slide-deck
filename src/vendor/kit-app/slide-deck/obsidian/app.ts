@@ -1,30 +1,28 @@
-// vendored from obsidian-kit@0.163.0, src/apps/slide-deck/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.167.0, src/apps/slide-deck/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { Notice, normalizePath, type App, type MarkdownPostProcessorContext, type Plugin } from "obsidian";
 import { errorMessage } from "../../../kit/error-message";
 import { initPluginLanguage } from "../../../kit-obsidian/plugin-language";
 import { openNote } from "../../../kit-obsidian/open-note";
-import { openSidebarView } from "../../../kit-obsidian/sidebar-view";
+import { addOpenSidebarCommand, openSidebarView } from "../../../kit-obsidian/sidebar-view";
 import { watchFolder } from "../../../kit-obsidian/watch-folder";
 import { watchSharedSetting } from "../../../kit-obsidian/shared-settings";
-import { ThemeSourceStore } from "../../../kit-obsidian/theme-source-store";
-import { builtinThemeEntries } from "../../../deck-core/pure/deck-css";
-import { THEME_ALIASES } from "../../../deck-core/pure/presets";
-import { VENDOR_CSS } from "../core/vendor-css";
-import { exportPdf, exportImages } from "./export";
+import type { ThemeSourceStore } from "../../../kit-obsidian/theme-source-store";
+import { APPEARANCE_SETTLE_MS } from "../../../kit-obsidian/obsidian-themes";
+import { debounced } from "../../../kit/debounce";
+import { exportPdf, exportImages, exportHtml } from "./export";
 import { cliState, slideDeckCliActions } from "./cli";
 import { registerCliActions } from "../../../kit-obsidian/cli-actions";
 import { SlideDeckHubView, VIEW_TYPE_HUB } from "./hub-view";
-import { t } from "../strings";
-import { DEFAULT_SETTINGS, SlideDeckSettings, SlideDeckSettingTab, migrateLegacyThemeKeys, loadSettingsWithReport } from "./settings";
+import { getLang, t } from "../strings";
+import { SlideDeckSettings, SlideDeckSettingTab, migrateLegacyThemeKeys, loadSettingsWithReport } from "./settings";
 import { ThemeStore } from "./theme-registry";
-import { createNote } from "../../../kit-obsidian/create-note";
-import { sameNoteText, swappedText } from "../../../pure/note-edit";
 import { installFolderHide, type FolderHideHandle } from "../../../kit-obsidian/folder-hide";
-import { runGenerateDeck, type GenState, type GenerateResult, type GenerationHandle } from "../core/generate-deck";
-import { deckClient } from "./llm-client";
+import { DeckDesk, type DeckRunView } from "./desk";
 import { deckConnectionOptions } from "./llm/connection";
 import { createLlmConnection, type LlmConnection } from "../../../kit-obsidian/llm-connection";
 import { buildDeckPrompt } from "../../../deck-core/pure/llm/deck-prompt";
+import { contractToPrompt } from "../../../deck-core/pure/constraints/contract";
+import { fillPromptPlaceholders, isShippedPrompt, promptPlaceholder } from "../../../kit/prompt-override";
 import { getAuthoringContract } from "../../../deck-core/pure/constraints/contract";
 import { registerSlotCard } from "./image/slot-card";
 import type { CardState } from "../core/image/slot-card-model";
@@ -34,23 +32,19 @@ import { parseSlot, filledMarkdown, fenceSlot } from "../core/image/slot-format"
 import { buildRequest } from "../core/image/functions";
 import { insertImageSlotCommand } from "./image/insert-slot";
 import { occursOnce, replaceOnce } from "../../../kit/replace-span";
-import { noteName } from "../../../kit/rel-path";
-import { vaultDirname } from "../../../kit/vault-path";
-
-export interface DeckGenInput {
-  sourceBody: string; slideTarget: number | "auto"; hint: string;
-  themeKey: string; model: string; targetPath: string; replace: boolean;
-  sourceLink: string; // "[[Note]]" backlink to the origin note
-}
 
 /** Der Ablauf des Plugins slide-deck (Welle 42, aus dem Plugin-`main.ts` gehoben). Die Klasse `extends Plugin` bleibt im Plugin; was dort am Objekt stand, reicht `mountSlideDeck` als Naht durch (`../index`). */
 export class SlideDeckApp {
   public settings!: SlideDeckSettings;
   public themeStore!: ThemeStore;
-  /** Die Theme-Quelle des Kits, nur fuer die Zeilen „Themen-Ordner“ und „Eigenes CSS“ der Einstellungen (und den gemeinsamen Ordner); die Themes des Decks haelt weiter `themeStore` (deck-core). */
+  /** Die Theme-Quelle des Kits unter `themeStore`, auch fuer die Zeilen „Themen-Ordner“ und „Eigenes CSS“ der Einstellungen. */
   public themeSource!: ThemeSourceStore;
   private folderHide: FolderHideHandle | null = null;
-  public activeGeneration: GenerationHandle | null = null;
+  /** Sitzung, Lauf und Schreibwege des Tabs „Erzeugen“; überleben das Schließen der Ansicht. */
+  public desk!: DeckDesk;
+
+  /** Der laufende Lauf, wie ihn `status` am CLI liest. */
+  get activeGeneration(): DeckRunView | null { return this.desk.activeRun(); }
   /** Die ganze LLM-Anbindung: Endpunkt-Quelle, Modellliste, Anfrage-Parameter, Client, Settings-Abschnitte. */
   public llm!: LlmConnection;
   private settingTab: SlideDeckSettingTab | null = null;
@@ -100,13 +94,11 @@ export class SlideDeckApp {
       onResolved: () => this.settingTab?.onSourceResolved(),
     }));
 
-    this.themeSource = new ThemeSourceStore({
-      app: this.app,
-      builtins: builtinThemeEntries(VENDOR_CSS).map((e) => ({ key: e.key, label: e.label ?? e.key })),
-      defaultKey: DEFAULT_SETTINGS.defaultTheme, aliases: THEME_ALIASES, labelPrefix: "sd",
-      folder: () => this.settings.themesFolder, customCss: () => this.settings.customCss,
-    });
-    this.themeStore = new ThemeStore(this.app, () => this.themesFolder);
+    this.desk = new DeckDesk(this);
+
+    // Die Quelle wendet den gemeinsamen Ordner selbst an; sie bekommt deshalb die eigene Einstellung.
+    this.themeStore = new ThemeStore(this.app, () => this.settings.themesFolder, () => this.settings.customCss);
+    this.themeSource = this.themeStore.source;
     await this.themeStore.refresh();
     // After layout-ready, not here: the hide targets the file explorer and adopts into
     // `rootSplit.doc`, neither of which is guaranteed to exist this early in onload.
@@ -118,6 +110,7 @@ export class SlideDeckApp {
     registerSlotCard(this);
     this.plugin.addRibbonIcon("wand-2", t("cmd.generateDeck"), () => void this.activateGenerateView());
 
+    addOpenSidebarCommand(this.plugin, { id: "open-sidebar", lang: getLang(), open: () => void openSidebarView(this.app.workspace, VIEW_TYPE_HUB) });
     this.plugin.addCommand({ id: "open-preview", name: t("cmd.openPreview"), callback: () => void this.activatePreview() });
     this.plugin.addCommand({
       id: "export-pdf", name: t("cmd.exportPdf"),
@@ -126,6 +119,10 @@ export class SlideDeckApp {
     this.plugin.addCommand({
       id: "export-images", name: t("cmd.exportImages"),
       callback: () => void exportImages(this.app, activeDocument, this.app.workspace.getActiveFile(), this.themeStore.getMap(), { theme: this.settings.defaultTheme, minFontPx: this.settings.minFontPx }, this.settings.imageScale, this.settings.customCss, this.settings.exportFolder),
+    });
+    this.plugin.addCommand({
+      id: "export-html", name: t("cmd.exportHtml"),
+      callback: () => void exportHtml(this.app, activeDocument, this.app.workspace.getActiveFile(), this.themeStore.getMap(), { theme: this.settings.defaultTheme, minFontPx: this.settings.minFontPx }, this.settings.customCss, this.settings.exportFolder),
     });
     this.plugin.addCommand({
       id: "insert-image-slot", name: t("cmd.insertImageSlot"),
@@ -150,6 +147,13 @@ export class SlideDeckApp {
       () => { void this.refreshThemes(); });
     // The shared themes folder (Settings Assistant) can change while Obsidian runs: scan and hide the new one.
     watchSharedSetting(this.app, this.plugin, "themesFolder", () => { void this.refreshThemes(); this.applyFolderHide(); });
+    // Obsidian-Themes, Snippets, hell/dunkel: die Vorschau neu zeichnen, sobald `appearance.json` nachgezogen hat.
+    const restyled = debounced(() => { void this.refreshThemes(); }, APPEARANCE_SETTLE_MS, {
+      setTimeout: (cb: () => void, ms: number): number => window.setTimeout(cb, ms),
+      clearTimeout: (id: number): void => { window.clearTimeout(id); },
+    });
+    this.plugin.register(() => { restyled.dispose(); });
+    this.plugin.registerEvent(this.app.workspace.on("css-change", () => { restyled.schedule(); }));
   }
 
   /** Speichert und zieht das Ausblenden des Themen-Ordners nach (Ordner oder Schalter koennen sich geaendert haben); vor `onLayoutReady` gibt es noch keinen Griff, dort richtet `applyFolderHide` ihn ein. */
@@ -243,7 +247,7 @@ export class SlideDeckApp {
   async refreshThemes(): Promise<void> {
     await this.themeStore.refresh();
     for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_HUB)) {
-      if (leaf.view instanceof SlideDeckHubView) void leaf.view.refreshPreview();
+      if (leaf.view instanceof SlideDeckHubView) void leaf.view.redrawPreview();
     }
   }
 
@@ -274,6 +278,7 @@ export class SlideDeckApp {
   }
 
   unload(): void {
+    this.desk?.destroy();
     this.settingTab?.dispose();
     this.settingTab = null;
     this.folderHide?.remove();
@@ -292,11 +297,10 @@ export class SlideDeckApp {
   /** Open (or reveal) the hub on the generation tab. */
   async activateGenerateView(): Promise<void> { await this.activateHub("generate"); }
 
-  /** Befehl `generate-deck-now`: Hub auf „Erzeugen“ öffnen und den Lauf mit der aktiven Notiz starten. */
+  /** Befehl `generate-deck-now`: Hub auf „Erzeugen“ öffnen und einen Lauf mit der aktiven Notiz starten. */
   async generateNow(): Promise<void> {
     await this.activateHub("generate");
-    const view = this.app.workspace.getLeavesOfType(VIEW_TYPE_HUB)[0]?.view;
-    if (view instanceof SlideDeckHubView) await view.generateNow();
+    this.desk.generateNow();
   }
 
   /** Refresh the preview panel in every open hub leaf, regardless of which tab is active —
@@ -317,81 +321,20 @@ export class SlideDeckApp {
     await this.refreshActivePreview();
   }
 
-  /** Write the deck note, returning the path actually written. Replace overwrites in place, but only while the note still is what it was when
-   *  the run started (`before`): a run takes minutes, and an edit made meanwhile (or a note that appeared since) stays, the deck then goes into a copy.
-   *  A copy (or an occupied create target) goes through the kit's `createNote`: folder created on demand, name
-   *  through the filename policy, a fresh " N" suffix when taken. */
-  private async writeDeckNote(path: string, markdown: string, before: string | null): Promise<{ path: string; keptEdits: boolean }> {
-    const p = normalizePath(path);
-    const existing = this.app.vault.getFileByPath(p);
-    if (existing && before !== null) {
-      let replaced = false;
-      await this.app.vault.process(existing, (current) => {
-        // `vault.read` (before) delivers no BOM, `process` does: compare and write in the kit's note form, which keeps BOM and line endings.
-        replaced = sameNoteText(current, before);
-        return replaced ? swappedText(current, markdown) : current;
-      });
-      if (replaced) return { path: p, keptEdits: false };
-    }
-    const res = await createNote(this.app, { folder: vaultDirname(p), name: noteName(p), content: markdown, caller: this.plugin.manifest.id });
-    if (!res.ok) throw new Error(res.message);
-    return { path: res.path, keptEdits: existing !== null };
-  }
-
   /** The messages a generation sends: system prompt (contract and rules) and the source note. The sidebar view measures the context against exactly these. */
   deckMessages(sourceBody: string, slideTarget: number | "auto", hint: string): ReturnType<typeof buildDeckPrompt> {
     const contract = getAuthoringContract({ theme: this.settings.defaultTheme, aspect: "16:9", minFontPx: this.settings.minFontPx });
-    return buildDeckPrompt(sourceBody, { slideTarget, hint }, contract);
+    const [system, ...rest] = buildDeckPrompt(sourceBody, { slideTarget, hint }, contract);
+    const own = this.settings.systemPrompt;
+    if (system === undefined || isShippedPrompt(own)) return buildDeckPrompt(sourceBody, { slideTarget, hint }, contract);
+    const slides = system.content.slice(system.content.lastIndexOf("\n") + 1);
+    return [{ role: "system", content: fillPromptPlaceholders(own, { contract: contractToPrompt(contract, { includeTheme: false }), slides }) }, ...rest];
   }
 
-  /** Start a generation. Returns a handle the modal attaches to; the run survives modal close. */
-  startDeckGeneration(input: DeckGenInput): GenerationHandle {
-    const controller = new AbortController();
-    let state: GenState = { phase: "running", attempt: 1, content: "", reasoning: "" };
-    const subs = new Set<(s: GenState) => void>();
-    const notify = (s: GenState): void => { state = s; for (const fn of subs) fn(s); };
-
-    const messages = this.deckMessages(input.sourceBody, input.slideTarget, input.hint);
-    const client = deckClient(this.llm, input.model);
-
-    const done: Promise<GenerateResult> = (async () => {
-      // What "replace" may overwrite: the note as it stands now, before the model runs.
-      const target = input.replace ? this.app.vault.getFileByPath(normalizePath(input.targetPath)) : null;
-      const before = target ? await this.app.vault.read(target) : null;
-      const result = await runGenerateDeck({ client, messages, themeKey: input.themeKey, sourceLink: input.sourceLink, model: input.model, signal: controller.signal, onState: notify, parseHtml: (html) => new DOMParser().parseFromString(html, "text/html") });
-      if (result.status === "ok" && result.markdown != null) {
-        try {
-          const { path: writtenPath, keptEdits } = await this.writeDeckNote(input.targetPath, result.markdown, before);
-          if (keptEdits && input.replace) new Notice(t("deck.notice.keptEdits", writtenPath), 10000);
-          await this.openDeckNote(writtenPath);
-          if (result.usedFallback) new Notice(t("deck.error.cors"));
-          if (result.sanitizedSlides?.length) new Notice(t("deck.notice.sanitized", result.sanitizedSlides.join(", ")));
-          new Notice(result.incomplete ? t("deck.notice.incomplete") : t("deck.notice.done", writtenPath));
-        } catch (e) {
-          // A write/open failure (create race, folder collision, refresh error) must not reject `done`
-          // — surface it as an error state so the modal clears its timer and shows the reason.
-          const msg = (e as Error).message;
-          notify({ phase: "error", attempt: state.attempt, content: state.content, reasoning: state.reasoning, error: msg });
-          new Notice(t("deck.error.write", msg));
-          return { status: "fatal", error: msg, kind: "format" };
-        }
-      } else if (result.status === "fatal") {
-        notify({ phase: "error", attempt: state.attempt, content: state.content, reasoning: state.reasoning, error: result.error });
-        new Notice(result.kind === "server" ? t("deck.error.envelope", result.error ?? "") : result.kind === "remote" ? t("deck.error.remote", result.error ?? "") : t("deck.error.invalid", result.error ?? ""));
-      }
-      return result;
-    })();
-    void done.finally(() => { if (this.activeGeneration === handle) this.activeGeneration = null; });
-
-    const handle: GenerationHandle = {
-      snapshot: () => state,
-      subscribe: (fn) => { subs.add(fn); return () => { subs.delete(fn); }; },
-      abort: () => controller.abort(),
-      done,
-      targetLabel: input.targetPath,
-      startedAt: Date.now(),
-    };
-    this.activeGeneration = handle;
-    return handle;
+  /** Der ausgelieferte Systemprompt mit Platzhaltern, wie ihn das Feld der Einstellungen zeigt und zum Bearbeiten lädt. */
+  shippedSystemPrompt(): string {
+    const contract = getAuthoringContract({ theme: this.settings.defaultTheme, aspect: "16:9", minFontPx: this.settings.minFontPx });
+    const system = buildDeckPrompt("", { slideTarget: "auto", hint: "" }, contract)[0]?.content ?? "";
+    return `${system.slice(0, system.lastIndexOf("\n") + 1).replace(contractToPrompt(contract, { includeTheme: false }), promptPlaceholder("contract"))}${promptPlaceholder("slides")}`;
   }
 }

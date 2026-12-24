@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.163.0, src/apps/slide-deck/core/generate-deck.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.167.0, src/apps/slide-deck/core/generate-deck.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { extractDeckMarkdown, setDeckTheme, setDeckSource, setDeckModel, hoistDeckSlots } from "../../../deck-core/pure/llm/deck-sanitize";
 import { neutralizeRemoteResources } from "../../../kit/safe-markdown";
 import { secondPassDeck } from "./deck-second-pass";
@@ -68,7 +68,7 @@ export async function runGenerateDeck(deps: GenerateDeps): Promise<GenerateResul
     // Die Antwort traegt wiederhergestellte Originale (umkehrbare Schwaerzung): ein Platzhalter in einer
     // Bild-URL, einem `<img>` oder einem `url()` liesse das Geheimnis beim Rendern hinausgehen. Nur Fernquellen
     // und Prozessor-Fences werden entschaerft; Fences, Direktiven und lokale Embeds bleiben (text-basiert, keine Garantie).
-    let themed = hoistDeckSlots(setDeckTheme(neutralizeRemoteResources(extractDeckMarkdown(acc.content)), deps.themeKey));
+    let themed = hoistDeckSlots(quoteTheme(setDeckTheme(neutralizeRemoteResources(extractDeckMarkdown(acc.content)), deps.themeKey), deps.themeKey));
     if (deps.sourceLink) themed = setDeckSource(themed, deps.sourceLink);
     if (deps.model) themed = setDeckModel(themed, deps.model);
     // Zweite Schicht: die Regex-Schicht oben ist nie ganz dicht. Jede Folie wird inert gerendert und per DOM
@@ -93,12 +93,8 @@ export async function runGenerateDeck(deps: GenerateDeps): Promise<GenerateResul
   return { status: "fatal", error: lastReason, kind: "format" };
 }
 
-/** A live generation the modal can attach to. Survives modal close (Close ≠ Abort). */
-export interface GenerationHandle {
-  snapshot(): GenState;
-  subscribe(fn: (s: GenState) => void): () => void;
-  abort(): void;
-  readonly done: Promise<GenerateResult>;
-  readonly targetLabel: string;
-  readonly startedAt: number; // ms epoch of generation start (for a reattach-stable elapsed clock)
+/** `setDeckTheme` (deck-core) schreibt den Schlüssel roh; was YAML so nicht als diesen Text liest (Theme-Name mit „: “ oder „ #“), steht in Anführungszeichen. */
+function quoteTheme(md: string, key: string): string {
+  if (!/^[\s"'`[\]{}&*!|>%@#,?-]|:(\s|$)|\s#|\s$|^(true|false|null|~|[\d.+-]+)$|^\+?(\.(inf|nan)|0x[\da-f]+|0b[01]+|0o[0-7]+|(\d+\.?\d*|\.\d+)e[+-]?\d+|\.\d+)$|^\.(inf|nan)$/i.test(key)) return md;
+  return md.replace(`\ntheme: ${key}\n`, () => `\ntheme: ${JSON.stringify(key)}\n`);
 }

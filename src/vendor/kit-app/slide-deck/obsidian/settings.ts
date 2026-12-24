@@ -1,8 +1,10 @@
-// vendored from obsidian-kit@0.163.0, src/apps/slide-deck/obsidian/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.167.0, src/apps/slide-deck/obsidian/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { App, Notice, PluginSettingTab, Setting, type SettingDefinitionItem, type SettingDefinitionRender } from "obsidian";
 import type { SlideDeckApp } from "./app";
 import { t, getLang } from "../strings";
-import { revealFolder, writeThemeCss } from "./theme-source";
+import { revealFolder } from "./theme-source";
+import { isObsidianThemeKey } from "./theme-registry";
+import { writeThemeFile } from "../../../kit-obsidian/theme-scan";
 import { THEME_ALIASES } from "../../../deck-core/pure/presets";
 import { renderThinkingTestRow } from "./ai-settings-ui";
 import { deckResultOf } from "./llm-client";
@@ -10,15 +12,20 @@ import { DEFAULT_REQUEST_SETTINGS, type RequestSettings } from "../../../kit/sam
 import { loadRequestSettings } from "../core/llm/request-params";
 import { reasoningHappened } from "../../../kit/reasoning";
 import { folderHideSettingDefinition } from "../../../kit-obsidian/folder-hide";
+import { systemPromptSettingDefinition } from "../../../kit-obsidian/system-prompt-setting";
+import { statusBarEnabled, statusBarSettingDefinition } from "../../../kit-obsidian/status-bar-item";
+import { clampPromptHistoryKeep, promptHistorySettingDefinitions } from "../../../kit-obsidian/prompt-history";
+import { missingPromptPlaceholders } from "../../../kit/prompt-override";
 import { installSettingsOverviewRefresh, settingsOverviewDefinitions, type SettingsArea } from "../../../kit-obsidian/settings-overview";
 import { exportThemeSettingStrings } from "../../../kit-obsidian/theme-export";
-import { resolveThemeSettingStrings, themeSettingDefinitions } from "../../../kit-obsidian/theme-settings";
+import { themeSettingDefinitions } from "../../../kit-obsidian/theme-settings";
 import { writeClipboard } from "../../../kit/clipboard";
 import { parseNumberControl } from "../../../kit/num";
 import { mergeSettings } from "../../../kit/settings";
-import { fillMissingRowModels, migrateEndpointList, type EndpointConfig } from "../../../kit/endpoint_config";
-import { sanitizeChoice, type EndpointChoice } from "../../../kit/endpoint-source";
-import { settingBodyHost, installUpdateOnShow, refreshSettingsTab } from "../../../kit-obsidian/settings_walker";
+import type { EndpointConfig } from "../../../kit/endpoint_config";
+import type { EndpointChoice } from "../../../kit/endpoint-source";
+import { defaultLlmEndpoints, loadLlmSettings } from "../../../kit/llm-settings";
+import { settingBodyHost, refreshSettingsTab } from "../../../kit-obsidian/settings_walker";
 import { IMAGE_FUNCTIONS, DEFAULT_SUFFIXES, type ImageFunction } from "../core/image/functions";
 import { makeActivatable } from "../../../kit-obsidian/activatable";
 
@@ -41,18 +48,28 @@ export interface SlideDeckSettings {
   llmModel?: string;
   /** Plugin-Budget (`max_tokens`): geht als Budget in den Request-Bau, die Familien-Reserve kann es anheben. */
   llmMaxTokens: number;
+  /** Eigener Systemprompt der Deck-Erzeugung; `""` = ausgeliefert. Platzhalter `{{contract}}` und `{{slides}}`. */
+  systemPrompt: string;
   /** Anfrage-Einstellungen (Sampling-Profil, Modus `creative`): Denkstufe und Ueberschreibungen je
    *  Familie. Ersetzt die Altfelder `llmTemperature`/`llmSuppressThinking` (migriert in `llm/request-params.ts`). */
   request: RequestSettings;
   /** Per-Funktion editierter Baustein — ueberschreibt DEFAULT_SUFFIXES aus image/functions.ts.
    *  Leer bis Task 10 eine Bedienoberflaeche dafuer baut. */
   imageSuffixes: Partial<Record<ImageFunction, string>>;
+  /** Aufbau der Einstellungsseite (Kit `settings-overview`); ein gemeinsamer Wert des Settings Assistant geht vor. */
+  settingsLayout: string;
+  /** Eintrag in der Statusleiste, solange ein Lauf ohne offenes Fenster läuft oder sein Ergebnis wartet. */
+  showStatusBar: boolean;
+  /** Auftrags-Verlauf: Ordner (leer = Vorgabe) und Aufbewahrung (0 = aus). */
+  historyFolder: string;
+  historyKeep: number;
 }
 export const DEFAULT_SETTINGS: SlideDeckSettings = {
   defaultTheme: "kami", minFontPx: 24, imageScale: 2, customCss: "",
   exportFolder: "Slide-Deck-Export", themesFolder: "Slide-Deck-Themes", hideThemesFolder: true,
-  llmEndpoints: [{ url: "http://localhost:1234" }], choice: {}, llmMaxTokens: 8192, request: structuredClone(DEFAULT_REQUEST_SETTINGS),
+  llmEndpoints: defaultLlmEndpoints(), choice: {}, llmMaxTokens: 8192, systemPrompt: "", showStatusBar: true, historyFolder: "", historyKeep: 0, request: structuredClone(DEFAULT_REQUEST_SETTINGS),
   imageSuffixes: {},
+  settingsLayout: "jump",
 };
 
 /** Merge persisted data over defaults, then migrate `llmEndpoints`: pre-0.7 data.json files
@@ -69,18 +86,21 @@ export function loadSettings(raw: unknown): SlideDeckSettings {
  *  notice cannot repeat). */
 export function loadSettingsWithReport(raw: unknown): { settings: SlideDeckSettings; dropped: string[]; legacyTemperature: number | null; migrated: boolean } {
   const merged = mergeSettings(DEFAULT_SETTINGS, raw);
-  // Shallow, type-blind merge: llmEndpoints may still be string[] from an old data.json.
-  const rawList = merged.llmEndpoints as unknown as (string | EndpointConfig)[] | undefined;
-  const { request, dropped, legacyTemperature } = loadRequestSettings(raw);
+  // LLM-Block (Liste, Wahl, Anfrage) über den Kit-Lader mit den gespeicherten Namen dieses Plugins. Das Altfeld `llmModel` (globales Modell, bis Welle 17) geht einmal in
+  // die Zeilen ohne Modell und fällt danach weg; ein zweiter Lauf ändert nichts, eine vom Nutzer geleerte Zeile bleibt leer.
+  const llmRead = loadLlmSettings(raw, { endpoints: "llmEndpoints", legacyModel: "llmModel" });
+  const { llm } = llmRead;
+  const { request, dropped: requestDropped, legacyTemperature } = loadRequestSettings(raw);
+  // Verworfene Einträge der Endpunkt-Liste mitmelden (nie still verlieren); die Befunde zur Anfrage kommen aus ihrem eigenen Lader.
+  const dropped = [...llmRead.dropped.filter((d) => d === "llmEndpoints"), ...requestDropped];
   const legacy = merged as unknown as Record<string, unknown>;
   const migrated = "llmSuppressThinking" in legacy || "llmTemperature" in legacy || "llmModel" in legacy;
   delete legacy.llmSuppressThinking;
   delete legacy.llmTemperature;
-  // Globales Modell (bis Welle 17): einmal in die Zeilen ohne Modell, danach ist der Schluessel weg und ein
-  // zweiter Lauf aendert nichts — eine vom Nutzer geleerte Zeile bleibt leer.
-  const legacyModel = legacy.llmModel;
   delete legacy.llmModel;
-  const settings = { ...merged, llmEndpoints: fillMissingRowModels(migrateEndpointList(undefined, rawList), legacyModel), choice: sanitizeChoice(merged.choice), request };
+  const settings = { ...merged, llmEndpoints: llm.endpoints, choice: llm.choice, request, systemPrompt: typeof merged.systemPrompt === "string" ? merged.systemPrompt : "",
+    showStatusBar: statusBarEnabled(merged.showStatusBar), historyFolder: typeof merged.historyFolder === "string" ? merged.historyFolder : "", historyKeep: clampPromptHistoryKeep(merged.historyKeep),
+    defaultTheme: typeof merged.defaultTheme === "string" && merged.defaultTheme.trim() !== "" ? merged.defaultTheme : DEFAULT_SETTINGS.defaultTheme };
   return { settings, dropped, legacyTemperature, migrated };
 }
 
@@ -95,7 +115,6 @@ export function migrateLegacyThemeKeys(s: SlideDeckSettings): SlideDeckSettings 
 /** Declarative settings tab: the host draws from getSettingDefinitions(), which is the kit overview over the areas of `areas()`. Plain controls bind via key ↔ get/setControlValue; the pieces that need bespoke UI
  *  (the theme-key chip list, the export dropdown+button, the connection, the suffix rows) use render. The themes folder and the custom CSS are the rows of the kit (`themeSettingDefinitions`). */
 export class SlideDeckSettingTab extends PluginSettingTab {
-  private uninstallRefresh: () => void = () => {};
   private uninstallOverview: () => void = () => {};
   /** Ob der zuletzt gemeldete Endpunkt Claude war: `onSourceResolved` zeichnet nur bei einem Wechsel neu. */
   private lastClaude = false;
@@ -103,22 +122,19 @@ export class SlideDeckSettingTab extends PluginSettingTab {
   constructor(app: App, private plugin: SlideDeckApp) {
     super(app, plugin.plugin);
     // The list of rows (theme dropdown and chips, the thinking test row) depends on state outside the tab: the theme folder watcher
-    // and the endpoint family. Re-read the definitions whenever the tab is shown again.
-    this.uninstallRefresh = installUpdateOnShow(this);
-    this.uninstallOverview = installSettingsOverviewRefresh(this, () => this.areas());
+    // and the endpoint family. With an owner the kit re-reads the definitions whenever the tab is shown again; the hook ends with the plugin.
+    this.uninstallOverview = installSettingsOverviewRefresh(this, () => this.areas(), plugin.plugin);
   }
 
   private get lang(): "en" | "de" { return getLang() === "de" ? "de" : "en"; }
 
   /** Themes folder and custom CSS: the rows of the kit, the same in every export plugin. The folder shows the shared value of the Settings Assistant when there is one (the own setting stays untouched); the CSS check
-   *  of the kit warns under the field. **The theme row of the kit is left out:** the default theme of a deck is one of the deck-core themes (own dropdown, "Default theme"), not an Obsidian theme, and the kit offers no
-   *  option to omit the row (it is always drawn); its function never runs here, so it cannot touch anything. */
+   *  of the kit warns under the field. No theme row: the default theme of a deck is one of the deck-core themes (own dropdown, "Default theme"), not an Obsidian theme. */
   private themeRows(): { folder?: SettingDefinitionRender; css?: SettingDefinitionRender } {
     const s = this.plugin.settings;
     const kit = exportThemeSettingStrings(this.lang);
     const rows = themeSettingDefinitions({
       app: this.app, store: this.plugin.themeSource,
-      theme: { value: () => s.defaultTheme, onChange: () => {} }, // the row is dropped below
       folder: {
         value: () => s.themesFolder,
         // Empty falls back to the default folder, as before (the field stays as typed until the tab is drawn again).
@@ -129,8 +145,7 @@ export class SlideDeckSettingTab extends PluginSettingTab {
       onThemesChanged: () => { void this.plugin.refreshThemes(); },
       strings: { ...kit, cssDesc: `${kit.cssDesc ?? ""} ${t("settings.customCss.desc")}`.trim() },
     });
-    const strings = resolveThemeSettingStrings({ lang: this.lang });
-    const [folder, css] = rows.filter((r) => r.name !== strings.themeName);
+    const [folder, css] = rows;
     return { folder, css };
   }
 
@@ -164,10 +179,27 @@ export class SlideDeckSettingTab extends PluginSettingTab {
           key: "hideThemesFolder", defaultValue: DEFAULT_SETTINGS.hideThemesFolder,
           folder: this.lang === "de" ? "Themen-Ordner" : "themes folder", path: this.plugin.themesFolder, lang: this.lang,
         }),
+        ...promptHistorySettingDefinitions({
+          app: this.app, lang: this.lang, configDir: this.app.vault.configDir, defaultFolder: "Slide Deck/History",
+          folder: () => this.plugin.settings.historyFolder, keep: () => this.plugin.settings.historyKeep,
+          onChange: async (key, value) => {
+            if (key === "folder") this.plugin.settings.historyFolder = String(value); else this.plugin.settings.historyKeep = clampPromptHistoryKeep(Number(value));
+            await this.plugin.saveSettings();
+          },
+        }),
       ] },
       { kind: "appearance", items: [
         { name: t("settings.theme.name"), desc: t("settings.theme.desc"),
           control: { type: "dropdown", key: "defaultTheme", options: themeOptions } },
+        statusBarSettingDefinition({
+          value: () => this.plugin.settings.showStatusBar,
+          strings: { lang: this.lang },
+          onChange: async (value) => {
+            this.plugin.settings.showStatusBar = value;
+            this.plugin.desk.panelHost.setStatusBarVisible(value);
+            await this.plugin.saveSettings();
+          },
+        }),
         { name: t("settings.availableThemes.name"), desc: t("settings.availableThemes.desc"),
           render: (setting) => this.renderThemeChips(setting) },
         ...(folder ? [folder] : []),
@@ -185,6 +217,12 @@ export class SlideDeckSettingTab extends PluginSettingTab {
         { name: "", render: (setting) => this.renderConnection(setting) },
         { name: t("deck.settings.maxTokens.name"), desc: t("deck.settings.maxTokens.desc"),
           control: { type: "number", key: "llmMaxTokens", min: 256, defaultValue: DEFAULT_SETTINGS.llmMaxTokens } },
+        systemPromptSettingDefinition({
+          value: this.plugin.settings.systemPrompt, shipped: this.plugin.shippedSystemPrompt(), placeholders: ["contract", "slides"],
+          onChange: async (value) => { this.plugin.settings.systemPrompt = value; await this.plugin.saveSettings(); },
+          warnings: (effective) => missingPromptPlaceholders(effective, ["contract"]).length > 0 ? [t("settings.systemPrompt.noContract")] : [],
+          strings: { lang: this.lang },
+        }),
         ...(claude ? [] : [{ name: t("deck.settings.thinkingTest.name"), desc: t("deck.settings.thinkingTest.desc"),
           render: (setting: Setting) => this.renderThinkingTest(setting) }]),
       ] },
@@ -192,7 +230,15 @@ export class SlideDeckSettingTab extends PluginSettingTab {
   }
 
   getSettingDefinitions(): SettingDefinitionItem[] {
-    return settingsOverviewDefinitions({ help: { repo: "slide-deck" }, areas: this.areas(), lang: this.lang });
+    return settingsOverviewDefinitions({ help: { repo: "slide-deck" }, areas: this.areas(), lang: this.lang, layout: {
+      tab: this,
+      value: () => this.plugin.settings.settingsLayout,
+      onChange: async (value) => {
+        const before = this.plugin.settings.settingsLayout;
+        this.plugin.settings.settingsLayout = value;
+        try { await this.plugin.saveSettings(); } catch (e) { this.plugin.settings.settingsLayout = before; throw e; }
+      },
+    } });
   }
 
   /** The connection draws source, endpoint list and the "Request" section. It empties its container on
@@ -225,13 +271,12 @@ export class SlideDeckSettingTab extends PluginSettingTab {
    *  starting LM Studio and reopening the settings would change nothing. */
   hide(): void {
     this.plugin.llm.hideSettings();
-    // NICHT `uninstallRefresh()` hier: wer den Haken in `hide()` abbaut, bekommt nur beim ersten Oeffnen einen neuen Aufbau.
-    // Der Abbau steht in `dispose()` (Plugin `onunload`).
+    // Der Haken zum Neulesen beim Oeffnen bleibt hier stehen: er endet mit dem Plugin.
     super.hide();
   }
 
-  /** Haengt den Oeffnen-Haken aus (Plugin `onunload`). */
-  dispose(): void { this.uninstallOverview(); this.uninstallRefresh(); }
+  /** Baut die Huelle um `setControlValue` ab (Plugin `onunload`). */
+  dispose(): void { this.uninstallOverview(); }
 
   /** Die Verbindung hat aufgeloest (Endpunkt oder Modell geaendert): die Zeile "Thinking test" haengt an der Familie und folgt ihr.
    *  Das Kit zeichnet im offenen Tab nur seinen eigenen Behaelter neu; ohne diesen Haken bliebe die Zeile bis zum naechsten Oeffnen stehen.
@@ -292,12 +337,14 @@ export class SlideDeckSettingTab extends PluginSettingTab {
 
   /** Export any theme as an editable `.css` starting point (dropdown picks which). */
   private renderExportTheme(setting: Setting): void {
-    const themes = this.plugin.themeStore.getThemes();
+    // Obsidian-Themes haben keine Datei des Decks, die sich als Vorlage exportieren liesse.
+    const themes = this.plugin.themeStore.getThemes().filter((e) => e.source === "user" || !isObsidianThemeKey(e.key));
     let exportPick = themes[0]?.key ?? "default";
     setting.addDropdown((c) => { for (const e of themes) c.addOption(e.key, e.label ?? e.key); c.setValue(exportPick).onChange((v) => { exportPick = v; }); });
     setting.addButton((b) => b.setButtonText(t("settings.exportTheme.button")).onClick(async () => {
       const entry = this.plugin.themeStore.resolve(exportPick);
-      const path = await writeThemeCss(this.app, this.plugin.themesFolder, entry.key, entry.themeCss);
+      const header = `/* slide-deck theme: ${entry.key} — edit the --sd-* tokens below.\n   The frontmatter "theme:" value is this file's name without ".css". */\n`;
+      const path = await writeThemeFile(this.app, this.plugin.themesFolder, entry.key, entry.themeCss, header);
       new Notice(t("notice.themeExported", path));
       await this.plugin.refreshThemes();
       refreshSettingsTab(this); // a new theme file may have appeared → re-render definitions (dropdown + chips)

@@ -1,5 +1,5 @@
-// vendored from obsidian-kit@0.163.0, src/vendor/deck-core/pure/constraints/contract.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-// vendored from deck-core@0.16.1, src/pure/constraints/contract.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
+// vendored from obsidian-kit@0.167.0, src/vendor/deck-core/pure/constraints/contract.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from deck-core@0.19.0, src/pure/constraints/contract.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
 import type { DeckDirectives } from "../slide-model";
 import { geometryFor, type SlideGeometry } from "../geometry";
 import { PRESETS } from "../presets";
@@ -22,7 +22,7 @@ export function getAuthoringContract(d: DeckDirectives): AuthoringContract {
     minFontPx: d.minFontPx,
     aspect: d.aspect,
     slideSeparator: "---",
-    features: ["headings", "lists", "images (![[name]])", "inline & block math ($…$)", "fenced code", "callouts (> [!type])", "mermaid"],
+    features: ["headings", "lists", "images (![[name]])", "inline & block math ($…$)", "fenced code", "callouts (> [!type])", "mermaid", "bars (fenced code block ```bars for a simple bar chart)"],
     unsupported: ["dataview", "runtime queries", "transclusion of other notes"],
     layouts: Object.keys(LAYOUTS),
     themes: Object.keys(PRESETS),

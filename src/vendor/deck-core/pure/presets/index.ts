@@ -1,11 +1,15 @@
-// vendored from obsidian-kit@0.163.0, src/vendor/deck-core/pure/presets/index.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-// vendored from deck-core@0.16.1, src/pure/presets/index.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
+// vendored from obsidian-kit@0.167.0, src/vendor/deck-core/pure/presets/index.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from deck-core@0.19.0, src/pure/presets/index.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
 import { kamiPreset } from "./kami";
 import { koganePreset } from "./kogane";
 import { sumiPreset } from "./sumi";
 import { kairoPreset } from "./kairo";
 import { kurenaiPreset } from "./kurenai";
 import { crimsonDark, crimsonDarkLc, crimsonLight, crimsonLightLc } from "./crimson";
+import { listThemes as listEntries, resolveTheme as resolveEntry } from "../vendor/code-kit/theme-registry";
+
+/** The merge rule lives in code-kit; deck-core binds its own order, aliases and fallback below. */
+export { mergeThemes } from "../vendor/code-kit/theme-registry";
 
 export type MermaidTheme = "default" | "dark" | "neutral" | "forest";
 
@@ -35,7 +39,7 @@ export const THEME_ALIASES: Record<string, string> = {
 
 /** TOTAL — legacy keys alias, unknown ids fall back to kami. Never throws. */
 export function presetFor(id: string): Preset {
-  return PRESETS[id] ?? PRESETS[THEME_ALIASES[id] ?? ""] ?? PRESETS.kami;
+  return PRESETS[id] ?? PRESETS[THEME_ALIASES[id] ?? ""] ?? kamiPreset;
 }
 
 /** Emit the preset's tokens as a .sd-slide rule. --sd-base is derived from baseFontPx
@@ -140,28 +144,10 @@ export function mermaidConfig(
 
 /** TOTAL — exact key first (a user theme may shadow a legacy name), then alias, then kami. */
 export function resolveTheme(reg: ThemeRegistry, key: string): ThemeEntry {
-  return reg.get(key) ?? reg.get(THEME_ALIASES[key] ?? "") ?? reg.get("kami")!;
+  return resolveEntry(reg, key, { aliases: THEME_ALIASES, fallback: "kami" })!;
 }
 
 /** Built-ins first (in PRESETS order), then user themes alphabetically. */
 export function listThemes(reg: ThemeRegistry): ThemeEntry[] {
-  const all = [...reg.values()];
-  const order = Object.keys(PRESETS);
-  const builtins = all.filter((e) => e.source === "builtin").sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
-  const users = all.filter((e) => e.source === "user").sort((a, b) => a.key.localeCompare(b.key));
-  return [...builtins, ...users];
-}
-
-/** Merge built-in entries with user entries. A user key matching a builtin overrides it
- *  (overridesBuiltin); two user entries with the same key → first wins + a warning. */
-export function mergeThemes(builtins: ThemeEntry[], users: ThemeEntry[]): { map: ThemeRegistry; warnings: string[] } {
-  const map: ThemeRegistry = new Map();
-  const warnings: string[] = [];
-  for (const b of builtins) map.set(b.key, b);
-  for (const u of users) {
-    const existing = map.get(u.key);
-    if (existing && existing.source === "user") { warnings.push(`Duplicate theme "${u.key}" ignored.`); continue; }
-    map.set(u.key, { ...u, overridesBuiltin: existing?.source === "builtin" });
-  }
-  return { map, warnings };
+  return listEntries(reg, Object.keys(PRESETS));
 }

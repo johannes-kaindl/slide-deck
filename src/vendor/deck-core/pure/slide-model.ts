@@ -1,5 +1,5 @@
-// vendored from obsidian-kit@0.163.0, src/vendor/deck-core/pure/slide-model.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-// vendored from deck-core@0.16.1, src/pure/slide-model.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
+// vendored from obsidian-kit@0.167.0, src/vendor/deck-core/pure/slide-model.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from deck-core@0.19.0, src/pure/slide-model.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
 import { parseDirectives, type DirectiveWarning } from "./directives";
 import { inferLayout } from "./infer-layout";
 
@@ -35,11 +35,11 @@ function parseFrontmatter(lines: string[], base: DeckDirectives): { directives: 
   if (end === -1) return { directives: { ...base }, bodyStart: 0, hasFrontmatter: false };
   const d: DeckDirectives = { ...base };
   for (let i = 1; i < end; i++) {
-    const m = /^(\w+):\s*(.+?)\s*$/.exec(lines[i]);
+    const m = /^(\w+):\s*(.+?)\s*$/.exec(lines[i] ?? "");
     if (!m) continue;
     const key = m[1];
     // Enclosing matching quotes come off once for every key, as YAML would (`aspect: "4:3"`, `theme: 'kami'`).
-    const val = m[2].replace(/^(["'])(.*)\1$/, "$2");
+    const val = (m[2] ?? "").replace(/^(["'])(.*)\1$/, "$2");
     if (key === "theme") d.theme = val;
     else if (key === "aspect" && (val === "16:9" || val === "4:3")) d.aspect = val;
     else if (key === "minFontPx") { const n = Number(val); if (Number.isFinite(n) && n > 0) d.minFontPx = n; }
@@ -84,10 +84,10 @@ export function parseDeck(source: string, defaults?: Partial<DeckDirectives>, op
     }
   };
   for (let i = bodyStart; i < lines.length; i++) {
-    const line = lines[i];
+    const line = lines[i] ?? "";
     const fm = FENCE_RE.exec(line);
     if (fm) {
-      const marker = fm[1];
+      const marker = fm[1] ?? "";
       if (!inFence) { inFence = true; fenceMarker = marker; }
       else if (marker === fenceMarker) { inFence = false; fenceMarker = ""; }
       if (slideStart === null && line.trim() !== "") slideStart = i;

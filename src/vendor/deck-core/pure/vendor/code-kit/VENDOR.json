@@ -1,0 +1,8 @@
+// vendored from deck-core@0.19.0, src/pure/vendor/code-kit/VENDOR.json — do not hand-edit; re-vendor via tools/sync-deck-core.sh
+{
+  "source": "code-kit",
+  "version": "0.131.1",
+  "sha": "b8a9e18",
+  "vendored": "theme-registry.ts, regexp-escape.ts",
+  "license": "AGPL-3.0-or-later"
+}

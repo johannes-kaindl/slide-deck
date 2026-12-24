@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.163.0"
+      "ref": "0.167.0"
     },
     "code-kit": {
-      "ref": "0.131.1"
+      "ref": "0.145.0"
     }
   },
   "targets": [
@@ -276,7 +276,14 @@
         "pseudonymize-mode",
         "tasknotes-provider",
         "tool-provider",
-        "endpoint-origin"
+        "endpoint-origin",
+        "css-url-replace",
+        "llm-settings",
+        "link-retarget",
+        "link-sources",
+        "plugin-id",
+        "vault-write-guard",
+        "visible-path"
       ],
       "rewrite": [
         [
@@ -366,7 +373,31 @@
         "text-anchor",
         "text-window",
         "word-diff",
-        "fences"
+        "fences",
+        "html-escape",
+        "live-trigger",
+        "panel-host",
+        "panel-session",
+        "print-document",
+        "prompt-override",
+        "rounds",
+        "run-slot",
+        "screen-document",
+        "sha256",
+        "change-review",
+        "chat-archive",
+        "chat-archive-store",
+        "chat-archive-strings",
+        "chat-history",
+        "critic-compare",
+        "critic-proposal",
+        "diff",
+        "editor-span",
+        "format-bytes",
+        "json-value",
+        "local-stamp",
+        "rotation",
+        "run-manifest"
       ]
     },
     {
@@ -461,7 +492,39 @@
         "activatable",
         "external-settings",
         "main-markdown-view",
-        "insert-at-cursor"
+        "insert-at-cursor",
+        "change-review",
+        "change-review-strings",
+        "chat-archive-css",
+        "chat-archive-dialog",
+        "chat-archive-settings",
+        "chat-host",
+        "document-sheets",
+        "file-snapshot",
+        "non-utf8-linkers",
+        "number-setting",
+        "panel-accept",
+        "panel-accept-strings",
+        "prompt-history",
+        "prompt-history-types",
+        "prompt-images-types",
+        "prompt-panel",
+        "prompt-panel-host",
+        "prompt-panel-strings",
+        "prompt-text",
+        "redline",
+        "redline-strings",
+        "review-list",
+        "run-restore-modal",
+        "run-snapshot",
+        "safe-redirect-request",
+        "segmented-control",
+        "snapshot-browser",
+        "snapshot-strings",
+        "status-bar-item",
+        "system-prompt-setting",
+        "version-list",
+        "write-ports"
       ],
       "rewrite": [
         [
@@ -475,6 +538,14 @@
         [
           "../pure/",
           "../kit/"
+        ],
+        [
+          "../kit/block-writer",
+          "../pure/block-writer"
+        ],
+        [
+          "../kit/note-edit",
+          "../pure/note-edit"
         ]
       ]
     },
@@ -519,8 +590,18 @@
         [
           "../vendor/code-kit/pure/",
           "../kit/"
+        ],
+        [
+          "../vendor/code-kit/web/",
+          "../kit/"
         ]
       ]
+    },
+    {
+      "dir": "src/vendor/deck-core/pure/vendor/code-kit",
+      "source": "obsidian-kit",
+      "fromDir": "src/vendor/deck-core/pure/vendor/code-kit",
+      "vendorJson": "src/vendor/deck-core"
     }
   ]
 }

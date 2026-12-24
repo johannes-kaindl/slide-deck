@@ -1,5 +1,5 @@
-// vendored from obsidian-kit@0.163.0, src/vendor/deck-core/pure/deck-css.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-// vendored from deck-core@0.16.1, src/pure/deck-css.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
+// vendored from obsidian-kit@0.167.0, src/vendor/deck-core/pure/deck-css.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from deck-core@0.19.0, src/pure/deck-css.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
 import { PRESETS, presetFor, presetTokensCss, assembleDeckCss, mermaidVarsFor, type ThemeEntry } from "./presets";
 import { parseBaseFontPx, parseThemeMeta } from "./theme-key";
 import { STRUCTURE_CSS } from "./presets/structure.css";
@@ -15,7 +15,7 @@ export interface VendorCss {
 }
 
 function hljsFor(vendor: VendorCss, name: string | undefined): string {
-  return vendor.hljs[name ?? ""] ?? vendor.hljs["github-dark"];
+  return vendor.hljs[name ?? ""] ?? vendor.hljs["github-dark"] ?? "";
 }
 
 /** The built-in themes as registry entries (token block + extraCss + their hljs + mermaid). */

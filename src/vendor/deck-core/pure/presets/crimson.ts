@@ -1,9 +1,10 @@
-// vendored from obsidian-kit@0.163.0, src/vendor/deck-core/pure/presets/crimson.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-// vendored from deck-core@0.16.1, src/pure/presets/crimson.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
+// vendored from obsidian-kit@0.167.0, src/vendor/deck-core/pure/presets/crimson.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from deck-core@0.19.0, src/pure/presets/crimson.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
 // Umgezogen aus markdown-presentation/src/core/presets/ (Branch feat/marp-theme-import,
 // 2026-07-11) — Presets leben seit dem deck-core-Schnitt 2026-08-03 hier.
 import type { Preset } from "./index";
 import { MARP_FONT_TOKENS, marpAtmosphere } from "./_marp-shared";
+import { HLJS_FIX_GITHUB, HLJS_FIX_GRUVBOX } from "./hljs-contrast";
 
 /* Ebene A = colours + fonts (incl. the Mono body) + atmosphere ONLY. The Marp
  * type scale / spacing are deliberately NOT set here: the prototype showed a
@@ -24,14 +25,14 @@ function crimson(id: string, label: string, baseFontPx: number,
       "--sd-display-style": "italic", "--sd-display-weight": "500",
       "--sd-eyebrow-font": "var(--sd-mono)",
     },
-    extraCss: marpAtmosphere({ scanlineOpacity: c.scanline, glowRem: c.glow, accent: c.accent, scanlineInk: c.ink }),
+    extraCss: `${marpAtmosphere({ scanlineOpacity: c.scanline, glowRem: c.glow, accent: c.accent, scanlineInk: c.ink })}\n${mermaid === "dark" ? HLJS_FIX_GRUVBOX : HLJS_FIX_GITHUB}`,
     hljs: mermaid === "dark" ? "gruvbox-dark-hard" : "github", mermaid,
   };
 }
 export const crimsonDark = crimson("crimson-dark", "Crimson · 紅 — dark", 28,
-  { bg: "#0f0808", surface: "#130b0b", fg: "#e8e4d8", muted: "#8a8478", accent: "#d4203a", scanline: 0.035, glow: 1.0, ink: "232,228,216" }, "dark");
+  { bg: "#0f0808", surface: "#130b0b", fg: "#e8e4d8", muted: "#8a8478", accent: "#e8455c", scanline: 0.035, glow: 1.0, ink: "232,228,216" }, "dark");
 export const crimsonDarkLc = crimson("crimson-dark-lc", "Crimson · 紅 — dark (low-contrast)", 28,
-  { bg: "#180e0e", surface: "#130b0b", fg: "#a8a49a", muted: "#6a6760", accent: "#d4203a", scanline: 0.020, glow: 0.6, ink: "168,164,154" }, "dark");
+  { bg: "#180e0e", surface: "#130b0b", fg: "#a8a49a", muted: "#85817a", accent: "#e8455c", scanline: 0.020, glow: 0.6, ink: "168,164,154" }, "dark");
 export const crimsonLight = crimson("crimson-light", "Crimson · 紅 — light", 28,
   { bg: "#faf5f5", surface: "#f2eaea", fg: "#1a1814", muted: "#4a4640", accent: "#B54545", scanline: 0, glow: 0, ink: "26,24,20" }, "default");
 export const crimsonLightLc = crimson("crimson-light-lc", "Crimson · 紅 — light (low-contrast)", 28,

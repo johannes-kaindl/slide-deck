@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.163.0, src/obsidian/print-to-pdf.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.167.0, src/obsidian/print-to-pdf.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { Platform } from "obsidian";
 import { withTimeout } from "../kit/timeout";
 import { errorMessage } from "../kit/error-message";

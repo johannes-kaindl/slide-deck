@@ -1,5 +1,5 @@
-// vendored from obsidian-kit@0.163.0, src/vendor/deck-core/pure/render/md2html.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-// vendored from deck-core@0.16.1, src/pure/render/md2html.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
+// vendored from obsidian-kit@0.167.0, src/vendor/deck-core/pure/render/md2html.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from deck-core@0.19.0, src/pure/render/md2html.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
 import MarkdownIt from "markdown-it";
 import type { RenderRule } from "markdown-it/lib/renderer.mjs";
 import katexImport from "@vscode/markdown-it-katex";
@@ -80,6 +80,7 @@ function buildMd(): MarkdownIt {
   const defaultFence = md.renderer.rules.fence!;
   const mermaidFence: RenderRule = (tokens, idx, opts, env, self) => {
     const token = tokens[idx];
+    if (token === undefined) return "";
     if (token.info.trim() === "mermaid") {
       // token.content includes a trailing newline added by markdown-it; strip it
       const b64 = toBase64Utf8(token.content.replace(/\n$/, ""));
@@ -112,6 +113,7 @@ function buildMd(): MarkdownIt {
   const defaultImage = md.renderer.rules.image!;
   md.renderer.rules.image = (tokens, idx, opts, env, self) => {
     const token = tokens[idx];
+    if (token === undefined) return "";
     if (token.attrIndex("class") < 0) token.attrPush(["class", "sd-embed"]);
     return defaultImage(tokens, idx, opts, env, self);
   };
@@ -130,12 +132,19 @@ interface EmbedRef {
  *  the pipe is written `\|`; the backslash belongs to the table syntax, not to the path. */
 function splitEmbedRef(ref: string): EmbedRef {
   const bar = ref.indexOf("|");
-  if (bar < 0) return { path: ref.trim(), size: null, alt: null };
-  const path = ref.slice(0, bar).replace(/\\$/, "").trim();
+  if (bar < 0) return { path: withoutSubpath(ref.trim()), size: null, alt: null };
+  const path = withoutSubpath(ref.slice(0, bar).replace(/\\$/, "").trim());
   const rest = ref.slice(bar + 1).trim();
   const wh = /^(\d+)(?:x(\d+))?$/.exec(rest);
   if (wh) return { path, size: { width: Number(wh[1]), height: wh[2] !== undefined ? Number(wh[2]) : null }, alt: null };
   return { path, size: null, alt: rest === "" ? null : rest };
+}
+
+/** `bild.png#x` -> `bild.png`: the subpath belongs to the embed, not to the file. A reference that
+ *  starts with `#` (same note) has no file part and stays as written. */
+function withoutSubpath(path: string): string {
+  const hash = path.indexOf("#");
+  return hash > 0 ? path.slice(0, hash).trimEnd() : path;
 }
 
 const EMBED_RE = /!\[\[([^\]]+?)\]\]/g;
@@ -166,7 +175,7 @@ function replaceEmbedsOutsideCode(
     run = [];
   };
   for (let i = 0; i < parts.length; i += 2) {
-    const line = parts[i];
+    const line = parts[i] ?? "";
     const sep = parts[i + 1] ?? "";
     if (codeLines.has(i / 2)) {
       flush();
@@ -234,6 +243,18 @@ function replaceOutsideCodeSpans(
   }
   flushPlain(text.length);
   return out;
+}
+
+/** The file paths of every `![[…]]` in `markdown` that `renderMarkdown` would resolve: code left out,
+ *  size/alt text and `#subpath` cut off, each once, in order of appearance. A host that loads files
+ *  ahead of the synchronous `resolveEmbed` uses this so its cache keys are the ones asked for. */
+export function embedPaths(markdown: string): string[] {
+  const paths = new Set<string>();
+  replaceEmbedsOutsideCode(buildMd(), markdown, (m, ref: string) => {
+    paths.add(splitEmbedRef(ref).path);
+    return m;
+  });
+  return [...paths];
 }
 
 /** How far to lift the headings of a whole deck: 0 if any region holds an h1 (or no heading at

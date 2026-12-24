@@ -1,7 +1,18 @@
-// vendored from obsidian-kit@0.163.0, src/apps/slide-deck/styles.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.167.0, src/apps/slide-deck/styles.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Der Stil der App (Welle 42, aus slide-deck `styles.css`; nur die Backticks in den Kommentaren sind entfallen, `tests/kit-css-literal.test.ts`): eigene Regeln (Präfix sd-) und die Kopien der Kit-Konstanten. Das Kit injiziert kein CSS:
 // `styles.css` im Plugin ist die Kopie dieser Konstante. Reines Literal; nicht über den Index exportiert (sonst läge es doppelt in main.js).
-export const SLIDE_DECK_CSS = `/* Preview chrome — minimal host styles for the Obsidian leaf view.
+import { CHAT_ARCHIVE_CSS } from "../../kit-obsidian/chat-archive-css";
+import { CHANGE_REVIEW_CSS } from "../../kit-obsidian/change-review";
+import { PROMPT_TEXT_CSS } from "../../kit-obsidian/prompt-text";
+import { REVIEW_LIST_CSS } from "../../kit-obsidian/review-list";
+import { SEGMENTED_CONTROL_CSS } from "../../kit-obsidian/segmented-control";
+import { CHAT_HOST_CSS } from "../../kit-obsidian/chat-host";
+import { PROMPT_HISTORY_CSS } from "../../kit-obsidian/prompt-history";
+import { PROMPT_PANEL_CSS } from "../../kit-obsidian/prompt-panel";
+import { REDLINE_CSS } from "../../kit-obsidian/redline";
+import { SNAPSHOT_BROWSER_CSS } from "../../kit-obsidian/snapshot-browser";
+import { VERSION_LIST_CSS } from "../../kit-obsidian/version-list";
+const OWN_CSS = `/* Preview chrome — minimal host styles for the Obsidian leaf view.
    Slide/callout/katex/hljs styles are injected per-render via deckCss(). */
 
 /* Hub-Tab-Leiste (obsidian-kit: buildHubInto). Die vier nummerierten Zutaten gehören
@@ -14,10 +25,9 @@ export const SLIDE_DECK_CSS = `/* Preview chrome — minimal host styles for the
   flex: 0 0 auto;
   border-bottom: 1px solid var(--background-modifier-border);
 }
-/* box-shadow: none nimmt dem nativen <button> nur seinen Ruhe-Schatten. Obsidians
-   Fokusring bleibt: button:focus-visible { box-shadow: 0 0 0 3px … } hat mit (0,1,1) die
-   höhere Spezifität als .okit-hub-tab (0,1,0) — geprüft in Obsidians app.css. */
-.okit-hub-tab {
+/* Selektor button.okit-hub-tab (0,1,1) statt .okit-hub-tab (0,1,0): Obsidians 'button'-Regel (0,1,1) malte sonst den Knopfgrund in die Leiste. So stark wie Obsidians 'button:focus-visible'
+   und später im Stylesheet, hebt box-shadow: none auch dessen Fokusring auf; darum setzt die Regel 'button.okit-hub-tab:focus-visible' ihn unten selbst. */
+button.okit-hub-tab {
   display: flex;
   flex: 1 1 auto;                  /* (2) Basis = Inhaltsbreite, sonst bricht nichts um */
   min-width: 0;                    /* (3) hebt min-width:auto auf, sonst sprengt ein langes Label die Zeile */
@@ -42,8 +52,9 @@ export const SLIDE_DECK_CSS = `/* Preview chrome — minimal host styles for the
 /* Option iconOnlyBelow (seit Welle 40): unter der Breite zeigt jeder Tab nur das Icon; das Label-Element ist weg, der Name steht im aria-label am Tab. */
 .okit-hub-tabs.is-icon-only .okit-hub-tab-label { display: none; }
 .okit-hub-tabs.is-icon-only .okit-hub-tab { min-width: calc(var(--size-4-10) + var(--size-4-1)); padding-inline: var(--size-4-2); }   /* 44 px Tippfläche */
-.okit-hub-tab:hover { color: var(--text-normal); background: var(--background-modifier-hover); }
-.okit-hub-tab.is-active { color: var(--text-normal); border-bottom-color: var(--interactive-accent); }
+button.okit-hub-tab:hover { color: var(--text-normal); background: var(--background-modifier-hover); }
+button.okit-hub-tab:focus-visible { box-shadow: 0 0 0 3px var(--background-modifier-border-focus); }
+button.okit-hub-tab.is-active { color: var(--text-normal); border-bottom-color: var(--interactive-accent); }
 /* Menü-Modus (Option overflow "menu", seit 0.107.0): die Leiste bleibt einzeilig, was nicht passt, liegt hinter dem Knopf.
    Die Tabs behalten Flex-Basis auto und dürfen nur schrumpfen, wenn ein einzelner Tab breiter ist als die Zeile (dann kürzt das Label-Span). is-measuring
    zwingt die natürliche Breite, mit der das Skript misst; is-overflow nimmt einen Tab aus der Zeile, er bleibt über das Menü erreichbar. */
@@ -103,7 +114,7 @@ button.okit-hub-more.is-hidden { display: none; }
 .sd-tb-row { display: flex; align-items: center; gap: 6px; }
 .sd-tb-theme-row .sd-toolbar-theme { flex: 1; min-width: 0; }
 .sd-tb-source-row { justify-content: space-between; min-height: 24px; }
-.sd-tb-export-row { gap: 8px; }
+.sd-tb-export-row { flex-wrap: wrap; gap: 8px; }
 .sd-tb-label { font-size: 12px; color: var(--text-muted); flex: none; }
 .sd-tb-iconbtn { padding: 4px 8px; flex: none; }
 .sd-tb-divider { border: none; border-top: 1px solid var(--background-modifier-border); margin: 2px 0; width: 100%; }
@@ -227,11 +238,8 @@ button.okit-hub-more.is-hidden { display: none; }
 .sd-gen-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0; }
 .sd-gen-row label { min-width: 120px; }
 /* Eingaben und Auswahlfelder behalten ihre natuerliche Breite, schrumpfen aber bis zur Breite des Panels und rutschen in einer schmalen Seitenleiste unter das Label, statt rechts herauszulaufen.
-   Kind-Selektor: die Modellzeile (.sd-gen-model) traegt ihr Auswahlfeld im Kit-Baustein, das hier nicht ueberschrieben werden darf. */
+   Kind-Selektor, weil Kit-Bausteine ihre Felder selbst setzen. */
 .sd-gen-row > input, .sd-gen-row > select { flex: 0 1 auto; min-width: 0; max-width: 100%; }
-/* Modellzeile des Kits in einer Zeile des Fensters: die Beschriftung fluchtet mit den Labels darueber, die Zeile nimmt den Rest. */
-.sd-gen-model .okit-model-bar { flex: 1 1 auto; }
-.sd-gen-model .okit-model-bar-label { min-width: 120px; font-size: inherit; color: inherit; }
 /* Status-Indikator des Kits (§8, STATUS_INDICATOR_CSS, wortgleich kopiert) — die Statuszeile des Erzeugen-Fensters; die eigene Zeile hier legt nur den Abstand fest. */
 .okit-status { display: flex; gap: var(--size-2-2); align-items: center; font-size: var(--font-ui-small); color: var(--text-muted); }
 .okit-status-icon { display: inline-flex; align-items: center; }
@@ -242,14 +250,8 @@ button.okit-hub-more.is-hidden { display: none; }
 .okit-status.is-checking .okit-status-icon svg { animation: okit-status-spin 1.2s linear infinite; }
 @keyframes okit-status-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .okit-status.is-checking .okit-status-icon svg { animation: none; } }
-.sd-gen-status { margin-bottom: 10px; opacity: 0.9; }
 .sd-gen-hint { margin: 8px 0; font-size: 0.9em; opacity: 0.8; }
-.sd-gen-exists { margin: 8px 0; display: flex; flex-direction: column; gap: var(--size-4-2); }
-.sd-collide-opt { display: flex; align-items: center; gap: var(--size-4-1); }
-.sd-gen-cta { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
 .sd-gen-view { padding: 10px; }
-.sd-gen-stream { max-height: 320px; }
-.sd-gen-source-label { font-weight: 600; margin: 6px 0 10px; }
 
 /* --- AI settings: endpoint row editor (UI-STANDARD §8) ---
    Verbatim from obsidian-kit@0.100.0 ENDPOINT_LIST_CSS. The kit ships its rules as an
@@ -441,7 +443,8 @@ button.okit-hub-more.is-hidden { display: none; }
   flex: 0 0 auto;
   font-size: var(--font-ui-smaller); color: var(--text-muted);
 }
-.okit-stream-reasoning > summary { cursor: var(--cursor); color: var(--text-faint); }
+.okit-stream-reasoning > summary { cursor: var(--cursor); color: var(--text-muted); }
+.is-mobile .okit-stream-reasoning > summary { min-height: calc(var(--size-4-10) + var(--size-4-1)); box-sizing: border-box; padding-block: var(--size-4-3); }
 /* Der Kopier-Knopf sitzt IN der Zusammenfassung, bleibt inline und nimmt der Zeile keine Höhe. Sein Aussehen steht in COPY_BUTTON_CSS (Baustein createCopyButton), die der Konsument einmal selbst kopiert. */
 .okit-stream-reasoning-copy { display: inline-flex; vertical-align: middle; margin-inline-start: var(--size-4-2); }
 .okit-stream-reasoning > pre {
@@ -453,7 +456,7 @@ button.okit-hub-more.is-hidden { display: none; }
 .okit-stream-status:empty, .okit-stream-reasoning-slot:empty { display: none; }
 
 /* COPY_BUTTON_CSS (obsidian-kit copy-button.ts) — verbatim aus dem Kit, nicht von Hand aendern; nach einem Re-Vendoring neu uebernehmen. */
-.okit-copy-button { color: var(--text-faint); height: auto; padding: var(--size-2-1) var(--size-2-2); }
+.okit-copy-button { color: var(--text-faint); height: auto; min-width: var(--size-4-6); min-height: var(--size-4-6); padding: var(--size-2-1) var(--size-2-2); }
 .okit-copy-button.is-copied { color: var(--text-success); }
 .okit-copy-button .svg-icon { width: var(--icon-xs); height: var(--icon-xs); }
 .is-mobile .okit-copy-button { position: relative; }
@@ -581,7 +584,8 @@ button.okit-hub-more.is-hidden { display: none; }
 
 /* Vorschau des Dateinamen-Schemas in den Einstellungen (Kit: SETTING_STATUS_CSS, src/obsidian/setting-status.ts) */
 .okit-setting-status-host { flex-wrap: wrap; }
-.okit-setting-status-host > .setting-item-info { flex: 1 1 0; }
+.okit-setting-status-host > .setting-item-info { flex: 1 1 12em; }
+.okit-setting-status-host > .setting-item-control { flex: 0 1 auto; margin-inline-start: auto; }
 .okit-setting-status { flex: 1 1 100%; display: flex; flex-direction: column; gap: var(--size-4-1); margin-top: var(--size-4-1); }
 .okit-setting-status:empty { display: none; }
 .okit-setting-status .okit-status-label { overflow-wrap: anywhere; }
@@ -595,4 +599,30 @@ button.okit-hub-more.is-hidden { display: none; }
   height: 1px;
   border: 0;
 }
+/* Kit: MODAL_TITLE_CSS (src/obsidian/confirm.ts). */
+body:not(.is-phone) .okit-titled-modal .modal-title { padding-inline-end: var(--size-4-8); }
+body.is-phone .okit-titled-modal .modal-title { padding-inline: var(--size-4-16); white-space: normal; text-overflow: clip; overflow-wrap: anywhere; }
+
+
+/* Kit: system-prompt-setting (SYSTEM_PROMPT_SETTING_CSS, wortgleich kopiert). */
+.okit-sysprompt-setting { flex-wrap: wrap; }
+.okit-sysprompt-setting > .setting-item-control { flex: 1 1 100%; flex-wrap: wrap; justify-content: flex-start; }
+.okit-sysprompt-textarea { width: 100%; min-height: 8em; font-family: var(--font-monospace); }
+.okit-sysprompt-warnings { flex: 1 1 100%; display: flex; flex-direction: column; gap: var(--size-4-1); margin-top: var(--size-4-1); }
+.okit-sysprompt-warnings:empty { display: none; }
+
+/* Kit: dropdown-measure (DROPDOWN_MEASURE_CSS, wortgleich kopiert) — Obsidians unsichtbares Messfeld neben Dropdowns macht die Einstellungsseite am Telefon sonst seitlich verschiebbar. */
+.setting-item .dropdown.is-measuring {
+  left: -10000px;
+  top: 0;
+}
 `;
+/** Kit-Bausteine des Auftrags-Fensters und des Verlaufs, hinter den eigenen Regeln. */
+export const SLIDE_DECK_CSS = [
+  OWN_CSS,
+  PROMPT_PANEL_CSS, CHAT_HOST_CSS, SNAPSHOT_BROWSER_CSS, VERSION_LIST_CSS, REDLINE_CSS, CHAT_ARCHIVE_CSS, PROMPT_HISTORY_CSS,
+  CHANGE_REVIEW_CSS, PROMPT_TEXT_CSS, REVIEW_LIST_CSS, SEGMENTED_CONTROL_CSS,
+  `/* Ergebnis-Vorschau im Auftrags-Fenster */
+.sd-gen-preview { max-height: 360px; overflow: auto; }
+`,
+].join("\n");
