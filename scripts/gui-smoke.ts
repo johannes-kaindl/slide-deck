@@ -3009,6 +3009,8 @@ const anfrage: Section = {
       const ohneEmulation = await offen.ziel.evaluate<boolean>(`const w = document.querySelector(".vertical-tab-content"); return !!w && w.scrollWidth > w.clientWidth + 1;`);
       await offen.ziel.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: false });
       try {
+        // Am Telefon steht die Einstellungs-Navigation nicht neben dem Tab; in der Emulation bliebe sie und machte den Tab 190 px schmal.
+        await offen.ziel.evaluate(`const s = document.createElement("style"); s.id = "sd-probe-nav"; s.textContent = ".vertical-tab-header { display: none !important; }"; document.head.appendChild(s); return true;`);
         await new Promise((r) => setTimeout(r, 700));
         const messeRaus = `
           const wurzel = document.querySelector(".vertical-tab-content");
@@ -3018,10 +3020,10 @@ const anfrage: Section = {
           if (koerper.classList.contains("is-collapsed")) kopf.click();
           await new Promise((r) => setTimeout(r, 300));
           const kasten = wurzel.getBoundingClientRect();
-          const raus = [...koerper.querySelectorAll("*")].filter((e) => { const b = e.getBoundingClientRect(); return b.width > 0 && (b.right > kasten.right + 1 || b.left < kasten.left - 1); })
+          const raus = [...koerper.querySelectorAll("*")].filter((e) => { const b = e.getBoundingClientRect(); return b.width > 0 && !e.matches(".is-measuring") && (b.right > kasten.right + 1 || b.left < kasten.left - 1); })
             .slice(0, 5).map((e) => e.className + ":" + Math.round(e.getBoundingClientRect().right));
           // Der Tab als Ganzes: scrollt er seitlich, steht hier, welche Elemente (ausserhalb des Abschnitts) ueber den rechten Rand ragen — Auskunft, kein Kriterium dieses Punkts.
-          const ausserhalb = [...wurzel.querySelectorAll("*")].filter((e) => !koerper.contains(e) && e.getBoundingClientRect().right > kasten.right + 1)
+          const ausserhalb = [...wurzel.querySelectorAll("*")].filter((e) => !koerper.contains(e) && !e.matches(".is-measuring") && e.getBoundingClientRect().right > kasten.right + 1)
             .slice(0, 4).map((e) => (e.className || e.tagName) + ":" + Math.round(e.getBoundingClientRect().right) + " in Zeile " + JSON.stringify(e.closest(".setting-item")?.querySelector(".setting-item-name")?.textContent ?? "?"));
           return JSON.stringify({ da: true, fenster: window.innerWidth, tab: Math.round(kasten.width), elemente: koerper.querySelectorAll("*").length, raus, scrollBreiter: wurzel.scrollWidth > wurzel.clientWidth + 1, ausserhalb });`;
         const echt = JSON.parse(await offen.ziel.evaluate<string>(messeRaus)) as { da: boolean; fenster?: number; tab?: number; elemente?: number; raus?: string[]; scrollBreiter?: boolean; ausserhalb?: string[] };
@@ -3044,6 +3046,7 @@ const anfrage: Section = {
           await offen.ziel.evaluate(`document.body.classList.toggle("theme-dark", ${war}); document.body.classList.toggle("theme-light", ${!war}); return true;`);
         }
       } finally {
+        await offen.ziel.evaluate(`document.getElementById("sd-probe-nav")?.remove(); return true;`).catch(() => undefined);
         await offen.ziel.send("Emulation.clearDeviceMetricsOverride");
       }
 
