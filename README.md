@@ -6,7 +6,9 @@ Turn a Markdown note into a slide deck and export it to PDF or a PNG image serie
 
 [![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-blue.svg)](https://github.com/johannes-kaindl/slide-deck/blob/main/LICENSE) [![Release](https://img.shields.io/github/v/release/johannes-kaindl/slide-deck?label=release)](https://github.com/johannes-kaindl/slide-deck/releases) [![Docs: CC BY-SA 4.0](https://img.shields.io/badge/docs-CC%20BY--SA%204.0-lightgrey.svg)](https://github.com/johannes-kaindl/slide-deck/blob/main/LICENSE-DOCS) [![Platform: Desktop + Mobile](https://img.shields.io/badge/Platform-Desktop%20%2B%20Mobile-blue.svg)](https://github.com/johannes-kaindl/slide-deck/blob/main/manifest.json)
 
-<img width="820" alt="A two-column slide in the kami theme: a bullet list with inline code and KaTeX math on the left, a bar chart filling the right column" src="https://raw.githubusercontent.com/johannes-kaindl/slide-deck/main/docs/images/hero.png">
+<p align="center"><img src="https://raw.githubusercontent.com/johannes-kaindl/slide-deck/main/docs/images/hero-clip.webp" width="800" alt="The heading “Project Stratos” is typed into a note, and the title appears letter by letter on the cover slide in the preview beside it."></p>
+
+<p align="center">Type a title in your note and it appears on the cover slide, without a click on Refresh. The picture in the example is AI-generated.</p>
 
 
 ## Features

@@ -25,11 +25,6 @@ const LAYOUTS = ["title", "section", "quote", "image-focus", "two-column", "colu
 /** Ein Eintrag = ein ausgeliefertes Bild. `cells` ist (Theme × Folienindex); die Reihenfolge
  *  füllt das Raster zeilenweise. */
 const SHOTS = {
-  hero: {
-    deck: "hero.md",
-    cells: [{ theme: "kami", slide: 0 }],
-    columns: 1, cellWidth: 1280, pad: 0, gap: 0, deviceScale: 2, bg: "#ffffff", frame: false,
-  },
   callouts: {
     deck: "callouts.md",
     cells: [{ theme: "kami", slide: 0 }],

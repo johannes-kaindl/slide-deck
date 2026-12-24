@@ -6,7 +6,9 @@ Eine Markdown-Notiz in eine Präsentation verwandeln und als PDF oder PNG-Bilder
 
 [![Lizenz: AGPL-3.0](https://img.shields.io/badge/Lizenz-AGPL--3.0-blue.svg)](https://github.com/johannes-kaindl/slide-deck/blob/main/LICENSE) [![Release](https://img.shields.io/github/v/release/johannes-kaindl/slide-deck?label=release)](https://github.com/johannes-kaindl/slide-deck/releases) [![Doku: CC BY-SA 4.0](https://img.shields.io/badge/docs-CC%20BY--SA%204.0-lightgrey.svg)](https://github.com/johannes-kaindl/slide-deck/blob/main/LICENSE-DOCS) [![Plattform: Desktop + Mobile](https://img.shields.io/badge/Plattform-Desktop%20%2B%20Mobile-blue.svg)](https://github.com/johannes-kaindl/slide-deck/blob/main/manifest.json)
 
-<img width="820" alt="Eine Zwei-Spalten-Folie im Theme kami: links eine Aufzählung mit Inline-Code und KaTeX-Mathe, rechts ein Balkendiagramm, das die Spalte füllt" src="https://raw.githubusercontent.com/johannes-kaindl/slide-deck/main/docs/images/hero.png">
+<p align="center"><img src="https://raw.githubusercontent.com/johannes-kaindl/slide-deck/main/docs/images/hero-clip.webp" width="800" alt="In einer Notiz wird die Überschrift „Project Stratos“ getippt, und der Titel erscheint daneben Buchstabe für Buchstabe auf der Titelfolie der Vorschau."></p>
+
+<p align="center">Titel in die Notiz tippen, und er erscheint auf der Titelfolie, ohne Klick auf Aktualisieren. Das Bild im Beispiel ist KI-erzeugt.</p>
 
 ## Funktionen
 

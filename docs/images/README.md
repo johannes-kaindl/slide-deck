@@ -19,7 +19,7 @@ Weg A rendert durch **dieselbe Pipeline wie das Plugin** (`parseDeck` → `build
 
 | Datei | Klasse | referenziert von | muss zeigen |
 |---|---|---|---|
-| `hero.png` | hero | `README.md`, `README.de.md` | Eine `two-column`-Folie im Default-Theme `kami`: Aufzählung, Inline-Code, KaTeX-Mathe und ein Bild, das seine Region füllt. Das Bild, an dem man in fünf Sekunden sieht, was das Plugin macht. |
+| `hero-clip.webp` | hero-video | `README.md`, `README.de.md` | Der README-Clip aus clipwerk (`plugins/slide-deck`, gebaut mit `bin/plugin-stueck slide-deck`) aus der Aufnahme `tippen-zu-folie` (§ Store listing; Aufnahme-Commit `7c27a90`, Slide Deck 0.32.1, Obsidian 1.16.2): `## Project Stratos` wird getippt, der Titel erscheint auf der Folie, 528 ms nach der letzten Taste vollständig. Das Bild ist KI-erzeugt, die Unterschrift sagt es. 12 s. Jede Handlung wird angesagt, bevor sie geschieht. 1280 px breit, animiertes WebP. Nicht von `npm run shots` aufgenommen. |
 | `preview-pane.png` | feature | `README.md`, `README.de.md` | Obsidian mit der Notiz links und dem Hub rechts: Tab-Leiste (Vorschau · Erzeugen), Theme-Dropdown, Herkunftszeile, Refresh, Export-Knöpfe, Kopfzeile und Paginierung `1 / 5` auf den Folien. |
 | `themes.png` | feature | `README.md`, `README.de.md` | Alle **neun** eingebauten Themes als 3×3-Raster mit Namen: `kami`, `kogane`, `sumi`, `kairo`, `kurenai` und die vier `crimson`-Modi. Dieselbe Folie in jedem — nur Farbe, Schrift und Akzent unterscheiden sich. |
 | `layouts.png` | feature | `README.md`, `README.de.md` | Alle **neun** Templates als 3×3-Raster mit Namen: `title`, `section`, `quote`, `image-focus`, `two-column`, `columns-3`, `stat`, `cover-image`, `default`. |
@@ -39,7 +39,7 @@ npm run shots                 # alle vier Bilder
 npm run shots layouts         # nur eines
 ```
 
-Quelle sind die Decks in `fixture/` (`hero.md`, `callouts.md`, `theme-sample.md`, `layouts.md`) und `fixture/assets/demo-chart.svg`. Das Rezept — welches Bild aus welchem Deck in welchen Themes entsteht — steht in `scripts/shots.mjs` unter `SHOTS`.
+Quelle sind die Decks in `fixture/` (`callouts.md`, `theme-sample.md`, `layouts.md`) und `fixture/assets/demo-chart.svg`. Das Rezept — welches Bild aus welchem Deck in welchen Themes entsteht — steht in `scripts/shots.mjs` unter `SHOTS`.
 
 Einträge mit Präfix `_` sind **Diagnose**, keine Auslieferung; sie laufen nur, wenn man sie ausdrücklich nennt (`npm run shots _cover-check`).
 
