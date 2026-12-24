@@ -57,6 +57,7 @@ import {
   releaseAlwaysOnTop,
   requireVisible,
   setPluginSetting,
+  schliesseDialog,
   schliesseEinstellungen,
 } from "../../../tools/obsidian-cdp/cdp.js";
 import { messeFolge, zeichneFolge } from "../../../tools/obsidian-cdp/folge.js";
@@ -274,6 +275,19 @@ const HT2_NAME = "HT2 Knopf „HTML“ der Werkzeugleiste schreibt dieselbe Date
 const HT_NOTE = "smoke-html.md";
 const HT_BILD = "smoke-html-rot.png";
 const HT_MD = `---\ntheme: kami\n---\n\n# Bild\n\n![[${HT_BILD}]]\n\n---\n\n# Ablauf\n\n\`\`\`mermaid\ngraph TD\n  SdStart --> SdEnde\n\`\`\`\n`;
+/** FO — Formel und Diagramm mit Formel: Vorschau, HTML-Datei und PNG (seit 2432462 steckt KaTeX nur noch einmal im Bundle, Mermaid und markdown-it teilen es sich). */
+const FO1_NAME = "FO1 Formel und Mermaid-Diagramm mit Formel in der Vorschau: gesetzt, KaTeX-Schrift geladen, kein Fehler, im Diagramm nichts abgeschnitten";
+const FO2_NAME = "FO2 Dieselben Folien in der HTML-Datei: Formel gesetzt, KaTeX-Schriften als data:, Diagramm mit Formel als SVG, kein Rohtext";
+const FO3_NAME = "FO3 Dieselben Folien im Bilder-Export: zwei PNG, keines leer";
+const FO_NOTE = "smoke-formel.md";
+const FO_MD = "---\ntheme: kami\n---\n\n# Formel\n\n$$\n\\int_0^1 x^2 \\, dx = \\frac{1}{3}\n$$\n\nIm Satz: $a^2 + b^2 = c^2$\n\n---\n\n# Diagramm mit Formel\n\n```mermaid\nflowchart LR\n  A[\"$$x^2 + y^2$$\"] --> B[\"$$\\\\frac{a}{b}$$\"]\n```\n";
+/** ER — „Deck-Notiz ersetzen“ mit den Ständen der Datei (Kit `note-edit`, `file-snapshot`, `snapshot-browser`). */
+const ER1_NAME = "ER1 „Replace deck note“ schreibt das neue Deck in die vorhandene Notiz, der alte Text liegt als Stand daneben, eine zweite Notiz entsteht nicht";
+const ER2_NAME = "ER2 „Versions“ zeigt den Stand, „Restore this version“ holt den alten Text zurueck und sichert vorher das neue Deck";
+const ER3_NAME = "ER3 Wurde das Deck seit dem Start des Laufs bearbeitet, ersetzt der Knopf nichts und nennt den Grund";
+/** Knopf im Verlaufs-Dialog (`PROMPT_HISTORY_STRINGS_EN.useResult`); nicht importiert, die Datei zieht zur Laufzeit `obsidian` mit. */
+const VERLAUF_KNOPF = "Use result as starting point";
+const ER4_NAME = "ER4 Ergebnis aus dem Verlauf als Ausgangslage: eine Handaenderung danach bleibt beim Ersetzen stehen (Gegenprobe: ohne sie wird ersetzt)";
 /** PS1 — Platzhalter des Pseudonymizers in Vorschau (ein Fake der API v1 im Plugin-Register; das Plugin selbst ist nicht installiert). */
 const A9_NAME = "A9 Tippen in der offenen Notiz: die Folie zeigt es von selbst, ohne Refresh, der Fokus bleibt im Editor und kein Bild ist leer";
 const A10_NAME = "A10 Die Scrollstelle der Vorschau bleibt beim Mitlaufen stehen";
@@ -382,6 +396,9 @@ const ABSCHNITT_PUNKTE: Record<string, readonly string[]> = {
     PD1_NAME,
     HT1_NAME,
     HT2_NAME,
+    FO1_NAME,
+    FO2_NAME,
+    FO3_NAME,
     PS1_NAME,
     BE1_NAME,
   ],
@@ -411,6 +428,7 @@ const ABSCHNITT_PUNKTE: Record<string, readonly string[]> = {
     "G15 Pflicht (b): auch im kurzen Panel (420 px) ist jedes Bedienelement erreichbar",
     "G16 Pflicht (b), Gegenprobe: ohne Rollbalken wird etwas unerreichbar",
   ],
+  ersetzen: [ER1_NAME, ER2_NAME, ER3_NAME, ER4_NAME],
   anfrage: [
     "R1 Abschnitt „Anfrage“ klappt auf und wieder zu",
     "R2 Wert ueberschreiben, dann zuruecksetzen — der Abschnitt bleibt aufgeklappt (zwei Edits hintereinander)",
@@ -1736,6 +1754,98 @@ const schriftSektion: Section = {
   },
 };
 
+/** Eine exportierte Datei fuer die Probe ausserhalb des Vaults (Browser, Bildvergleich) neben die Bilder legen. */
+function legeAb(name: string, inhalt: string | Buffer): void {
+  const dir = process.env.SMOKE_PDF_DIR ?? process.env.SMOKE_SHOT_DIR;
+  if (!dir) return;
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, name), inhalt);
+}
+
+/** FO1 bis FO3: eine Notiz mit einer Formel-Folie und einem Diagramm, dessen Knoten Formeln tragen. */
+async function pruefeFormeln(cdp: Cdp, zielOrdner: string, leere: (ordner: string) => Promise<void>): Promise<void> {
+  const stamm = FO_NOTE.replace(/\.md$/, "");
+  await cdp.evaluate(`
+    const da = app.vault.getAbstractFileByPath(${JSON.stringify(FO_NOTE)});
+    if (da) await app.vault.modify(da, ${JSON.stringify(FO_MD)}); else await app.vault.create(${JSON.stringify(FO_NOTE)}, ${JSON.stringify(FO_MD)});
+    await new Promise((r) => setTimeout(r, 600));
+    return true;
+  `);
+  erzeugtePfade.push(FO_NOTE);
+  if (!(await openExisting(cdp, FO_NOTE, "source"))) throw new Error(`Notiz fehlt im Vault: ${FO_NOTE}`);
+  await openPreview(cdp, FO_NOTE);
+  const lies = `
+    const doc = document.querySelector("iframe.sd-deck-iframe")?.contentDocument;
+    if (!doc) return null;
+    const folien = [...doc.querySelectorAll(".sd-slide")];
+    if (folien.length !== 2 || !folien[1].querySelector("svg .katex")) return null;
+    await doc.fonts.ready;
+    const satz = [...folien[0].querySelectorAll(".katex-html")].map((e) => { const r = e.getBoundingClientRect(); return Math.round(Math.min(r.width, r.height)); });
+    const knoten = [...folien[1].querySelectorAll("svg foreignObject")].filter((f) => f.querySelector("math")).map((f) => {
+      // Mermaid setzt Formeln als MathML, nicht mit den KaTeX-Spans der uebrigen Folie.
+      const a = f.getBoundingClientRect(), b = f.querySelector("math").getBoundingClientRect();
+      return Math.round(Math.max(b.right - a.right, b.bottom - a.bottom, a.left - b.left, a.top - b.top) * 10) / 10;
+    });
+    const schriften = [...doc.fonts].filter((f) => /KaTeX/.test(f.family) && f.status === "loaded").length;
+    return { satz, knoten, schriften, fehler: doc.querySelectorAll(".katex-error, .sd-mermaid-error").length, roh: /\\$\\$/.test(folien.map((f) => f.innerText).join(" ")) };
+  `;
+  const vor = await pollUntil<{ satz: number[]; knoten: number[]; schriften: number; fehler: number; roh: boolean }>(cdp, lies, 40_000, 500);
+  record(FO1_NAME,
+    vor !== null && vor.satz.length === 2 && vor.satz.every((n) => n > 8) && vor.knoten.length === 2 && vor.knoten.every((n) => n <= 1) && vor.schriften > 0 && vor.fehler === 0 && !vor.roh,
+    vor === null ? `keine zwei Folien mit Formel im Diagramm · ${await diagnose(cdp)}`
+      : `Formeln ${vor.satz.length} (kleinste Kante ${vor.satz.join("/")} px) · Diagramm-Knoten mit Formel ${vor.knoten.length}, Ueberstand ${vor.knoten.join("/")} px · KaTeX-Schriften geladen ${vor.schriften} · Fehler ${vor.fehler} · Rohtext ${vor.roh}`);
+  if (process.env.SMOKE_SHOT_DIR) {
+    const box = await boxOf(cdp, "iframe.sd-deck-iframe", 4);
+    if (box) await capture(cdp, box).then((b) => { legeAb("fo1-vorschau.png", b); }).catch(() => undefined);
+  }
+
+  const htPfad = `${zielOrdner}/${stamm}.html`;
+  await cdp.evaluate(`if (await app.vault.adapter.exists(${JSON.stringify(htPfad)})) await app.vault.adapter.remove(${JSON.stringify(htPfad)}); await app.commands.executeCommandById("${PLUGIN_ID}:export-html"); return true;`);
+  const html = await pollUntil<string>(cdp, `
+    const a = app.vault.adapter;
+    if (!(await a.exists(${JSON.stringify(htPfad)}))) return null;
+    const s = await a.read(${JSON.stringify(htPfad)});
+    return s.includes("</html>") ? s : null;
+  `, 60_000, 1000);
+  if (html !== null) { legeAb("fo-export.html", html); if (!erzeugtePfade.includes(zielOrdner)) erzeugtePfade.push(zielOrdner); }
+  const formeln = (html?.match(/class="katex-html"/g) ?? []).length;
+  const imDiagramm = (html?.match(/<foreignObject(?:(?!<\/foreignObject>)[\s\S])*?<math[\s>]/g) ?? []).length;
+  // Der Kasten einer Formel ist in Obsidian gemessen, ein anderer Browser setzt sie hoeher: ohne sichtbaren Ueberlauf schneidet er sie ab (gemessen 2026-12-24, Chrome, Bruch 34 px im Kasten von 29 px).
+  const ueberlauf = /foreignObject[^{}]*\{[^}]*overflow:\s*visible/.test(html ?? "");
+  const schriftDaten = (html?.match(/@font-face\s*\{[^}]*KaTeX[^}]*url\(["']?data:/g) ?? []).length;
+  const fern = /\b(?:src|href)="(?:https?:)?\/\//i.test(html ?? "");
+  record(FO2_NAME, html !== null && formeln === 2 && imDiagramm === 2 && schriftDaten > 0 && !fern && !(html ?? "").includes("```mermaid"),
+    html === null ? `keine Datei "${htPfad}" · ${await notices(cdp) || "keine Meldung"}` : `${html.length} Zeichen · Formeln ${formeln} (erwartet 2) · im Diagramm ${imDiagramm} (erwartet 2), Ueberlauf der Kaesten sichtbar: ${ueberlauf} · KaTeX-Schriften als data: ${schriftDaten} · Fernverweis ${fern}`);
+
+  const ordner = `${zielOrdner}/${stamm}`;
+  await leere(ordner);
+  await cdp.evaluate(`await app.commands.executeCommandById("${PLUGIN_ID}:export-images"); return true;`);
+  const png = await pollUntil<{ name: string; b64: string; farben: number }[]>(cdp, `
+    const a = app.vault.adapter;
+    if (!(await a.exists(${JSON.stringify(ordner)}))) return null;
+    const dateien = (await a.list(${JSON.stringify(ordner)})).files.filter((f) => f.endsWith(".png")).sort();
+    if (dateien.length < 2) return null;
+    const out = [];
+    for (const f of dateien) {
+      const u8 = new Uint8Array(await a.readBinary(f));
+      if (u8.length < 1024) return null;
+      const bmp = await createImageBitmap(new Blob([u8], { type: "image/png" })).catch(() => null);
+      if (!bmp) return null;
+      const c = document.createElement("canvas"); c.width = 320; c.height = 180;
+      const x = c.getContext("2d"); x.drawImage(bmp, 0, 0, 320, 180);
+      // Nur die Mitte: der Titel oben steht auch auf einer Folie, deren Formel fehlt.
+      const d = x.getImageData(0, 70, 320, 80).data; const farben = new Set();
+      for (let i = 0; i < d.length; i += 4) farben.add((d[i] >> 4) * 256 + (d[i + 1] >> 4) * 16 + (d[i + 2] >> 4));
+      let s = ""; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode(...u8.subarray(i, i + 0x8000));
+      out.push({ name: f.split("/").pop(), b64: btoa(s), farben: farben.size });
+    }
+    return out;
+  `, 90_000, 1500);
+  for (const [i, p] of (png ?? []).entries()) legeAb(`fo3-bild-${i + 1}.png`, Buffer.from(p.b64, "base64"));
+  record(FO3_NAME, png !== null && png.length === 2 && png.every((p) => p.farben >= 4),
+    png === null ? `keine zwei PNG unter "${ordner}" · ${await notices(cdp) || "keine Meldung"}` : png.map((p) => `${p.name}: ${Math.round(p.b64.length * 0.75)} Bytes, ${p.farben} Farbstufen in der Mitte`).join(" · "));
+}
+
 const exportSektion: Section = {
   key: "export",
   title: "D · Bilder-Export",
@@ -2012,6 +2122,7 @@ const exportSektion: Section = {
         `, 60_000, 1000);
         if (roh !== null && !erzeugtePfade.includes(zielOrdner)) erzeugtePfade.push(zielOrdner);
         const html = roh ?? "";
+        if (roh !== null) legeAb("ht-export.html", roh);
         const bild = /<img\b[^>]*\bsrc="data:image\/png;base64,/.test(html);
         const svg = /class="[^"]*sd-mermaid[^"]*"[\s\S]{0,400}?<svg/.test(html) || /<svg\b[^>]*id="[^"]*mermaid/i.test(html);
         const quelltext = html.includes("SdStart --&gt; SdEnde") || html.includes("SdStart --> SdEnde");
@@ -2034,6 +2145,8 @@ const exportSektion: Section = {
       if (geklickt) await pruefe(HT2_NAME);
       else record(HT2_NAME, false, "kein Knopf „HTML“ in der Werkzeugleiste der Vorschau");
     }
+
+    await pruefeFormeln(cdp, zielOrdner, leereExport);
 
     // PS1: Fake der Pseudonymizer-API v1 im Plugin-Register, Schalter an und aus; die Vorschau liest `restore` ueber den Kit-Aufruf.
     const ps1Md = "---\ntheme: kami\n---\n\n# Termin mit Person_k3x9m2ab7q\n";
@@ -2429,6 +2542,18 @@ async function leereHalter(cdp: Cdp): Promise<void> {
   `);
 }
 
+/** Alles schliessen, was ueber dem Fenster liegt: Dialoge (`.modal`) ueber ihren Knopf, Auswahllisten (`.prompt`, etwa der Verlauf) mit Escape. Liefert den Text des Offenen, "" ohne. */
+async function schliesseUeberlagerungen(cdp: Cdp): Promise<string> {
+  const offen = (): Promise<string[]> => cdp.evaluate<string[]>(`return [...document.querySelectorAll(".modal, .prompt")].map((m) => (m.matches(".prompt") ? "Liste: " : "Dialog: ") + (m.textContent ?? "").trim().slice(0, 80));`);
+  const zuerst = await offen();
+  for (let i = 0, rest = zuerst; i < 4 && rest.length > 0; i++, rest = await offen()) {
+    if (rest.some((t) => t.startsWith("Dialog"))) await schliesseDialog(cdp);
+    else for (const type of ["keyDown", "keyUp"]) await cdp.send("Input.dispatchKeyEvent", { type, key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+    await new Promise((r) => setTimeout(r, 300));
+  }
+  return zuerst.join(" | ");
+}
+
 /** Die Deck-Notiz zu einer Quellnotiz (`deckPathFor` der App). */
 const deckVon = (quelle: string): string => quelle.replace(/\.md$/, " — Deck.md");
 
@@ -2765,6 +2890,8 @@ const chatSektion: Section = {
       const vorher9 = await cdp.evaluate<string>(`const p = app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}]; return JSON.stringify(p.settings.llmEndpoints);`);
       try {
         erzeugtePfade.push(STREAM_QUELLE);
+        // G4/G8 lassen eine fertige Runde stehen. Schliesst der Treiber die Ansicht damit, fragt das Fenster nach, und der Dialog liegt ueber allen folgenden Punkten.
+        await leereHalter(cdp);
         await cdp.evaluate(`
           const p = app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}];
           p.settings.llmEndpoints = [];
@@ -3836,7 +3963,135 @@ const verbindung: Section = {
 /** M steht VOR dem Export, nicht dahinter: der Export-Abschnitt setzt eine Probe-Regel ins
  *  `customCss` und raeumt sie erst im `finally` des Laufs weg. Liefe M danach, faerbte diese
  *  Regel in die Messung hinein. N steht aus demselben Grund davor. */
-const SECTIONS: Section[] = [vorschau, mermaid, bildplaetze, einstellungen, anfrage, verbindung, endpunktQuelle, explorer, schriftSektion, exportSektion, chatSektion];
+/** ER1 bis ER4: ein vorhandenes Deck ersetzen, den Stand zurueckholen, und die Sperre bei einem inzwischen bearbeiteten Deck. Gegenstelle ist der LLM-Stub. */
+const ersetzenSektion: Section = {
+  key: "ersetzen",
+  title: "ER · Deck-Notiz ersetzen und Staende",
+  async run(cdp) {
+    const P = `app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}]`;
+    const DECK = deckVon(STREAM_QUELLE);
+    const ALT = "---\ntheme: kami\n---\n\n# Altes Deck\n\nVon Hand geschrieben.\n";
+    const HAND = "---\ntheme: kami\n---\n\n# Altes Deck\n\nWaehrend des Laufs von Hand geaendert.\n";
+    let nr = 0;
+    const stub = await startLlmStub({ models: ["er-modell"], takt: 20, antwort: () => { nr++; return { text: `---\ntheme: kami\n---\n# Neues Deck ${nr}\n\nErste Folie.\n\n---\n\n# Zweite Folie\n\n- Punkt`, laenge: 24, model: "er-modell" }; } });
+    const vorherEndpoints = await cdp.evaluate<string>(`return JSON.stringify(${P}.settings.llmEndpoints);`);
+    const vorherKeep = await cdp.evaluate<number>(`return ${P}.settings.historyKeep;`);
+    erzeugtePfade.push(STREAM_QUELLE, DECK);
+    const liesDeck = (): Promise<string> => cdp.evaluate<string>(`const f = app.vault.getAbstractFileByPath(${JSON.stringify(DECK)}); return f ? await app.vault.read(f) : "";`);
+    const staende = (): Promise<string[]> => cdp.evaluate<string[]>(`
+      const a = app.vault.adapter, d = app.vault.configDir + "/plugins/${PLUGIN_ID}/snapshots/by-file/" + ${JSON.stringify(DECK)};
+      if (!(await a.exists(d))) return [];
+      const out = [];
+      for (const f of (await a.list(d)).files.sort()) out.push(await a.read(f));
+      return out;
+    `);
+    const decks = (): Promise<number> => cdp.evaluate<number>(`return app.vault.getMarkdownFiles().filter((f) => f.path.startsWith("smoke-stream-quelle — Deck")).length;`);
+    /** Fenster oeffnen, das Deck mit `vorher` anlegen, einen Lauf fahren; am Ende steht das Ergebnis im Fenster. */
+    const lauf = async (vorher: string): Promise<void> => {
+      const grund = await oeffneErzeugenPanel(cdp, stub, { modell: "er-modell" });
+      if (grund !== null) throw new Error(grund);
+      await cdp.evaluate(`await app.vault.create(${JSON.stringify(DECK)}, ${JSON.stringify(vorher)}); await new Promise((r) => setTimeout(r, 400)); document.querySelector(${JSON.stringify(SENDEN)}).click(); return true;`);
+      const runden = await pollUntil<number>(cdp, `const h = ${P}.desk.panelHost; const n = h.session().rounds.rounds.length; return !h.busy() && n > 0 ? n : null;`, 30_000, 250);
+      if (runden === null) throw new Error("der Lauf kam nicht zu einem Ergebnis");
+    };
+    const klickErsetzen = (): Promise<string> => cdp.evaluate<string>(`
+      const alle = [...document.querySelectorAll(${JSON.stringify(UEBERNEHMEN)})];
+      const b = alle.find((x) => x.textContent === ${JSON.stringify(STRINGS_EN["deck.accept.replace"])});
+      if (!b || b.disabled || b.getBoundingClientRect().height === 0) return "FEHLT: " + alle.map((x) => x.textContent).join(" | ");
+      b.click(); return "ok";
+    `);
+    try {
+      await cdp.evaluate(`const a = app.vault.adapter, d = app.vault.configDir + "/plugins/${PLUGIN_ID}/snapshots/by-file/" + ${JSON.stringify(DECK)}; if (await a.exists(d)) await a.rmdir(d, true); return true;`);
+      // ER1 — ersetzen
+      await lauf(ALT);
+      const unberuehrt = (await liesDeck()) === ALT;
+      const klick = await klickErsetzen();
+      const neu = await pollUntil<string>(cdp, `const f = app.vault.getAbstractFileByPath(${JSON.stringify(DECK)}); const t = f ? await app.vault.read(f) : ""; return t.includes("# Neues Deck 1") ? t : null;`, 15_000, 200);
+      const nachErsetzen = await staende();
+      const anzahl = await decks();
+      record(ER1_NAME,
+        unberuehrt && klick === "ok" && neu !== null && !neu.includes("Altes Deck") && nachErsetzen.length === 1 && nachErsetzen[0] === ALT && anzahl === 1,
+        `vor dem Klick unberuehrt ${unberuehrt} · Knopf ${klick} · Notiz ${neu === null ? "OHNE neues Deck" : "mit neuem Deck"} · Staende ${nachErsetzen.length}, der alte Text darin ${nachErsetzen[0] === ALT} · Deck-Notizen ${anzahl} · ${await notices(cdp) || "keine Meldung"}`);
+
+      // ER2 — zurueckholen ueber den Knopf des Fensters: die ersetzte Notiz ist offen, das Fenster zeigt auf sie
+      if (!(await openExisting(cdp, DECK, "source"))) throw new Error(`Notiz fehlt im Vault: ${DECK}`);
+      await cdp.evaluate(`await app.commands.executeCommandById("${PLUGIN_ID}:generate-deck"); return true;`);
+      const knopf = await pollUntil<string>(cdp, `
+        const b = document.querySelector(".sd-gen-view .okit-prompt-panel-stands");
+        const ziel = ${P}.desk.panelHost.session().target;
+        if (!b || ziel.path !== ${JSON.stringify(DECK)}) return null;
+        b.click(); return b.textContent;
+      `, 10_000, 250);
+      const eintrag = await pollUntil<string>(cdp, `const b = document.querySelector(".okit-snap-modal .okit-snap-body button"); if (!b) return null; const t = b.textContent; b.click(); return t;`, 10_000, 250);
+      const redline = await pollUntil<string>(cdp, `const e = document.querySelector(".okit-snap-modal .okit-snap-text"); return e && document.querySelector(".okit-snap-modal .okit-snap-action") ? e.textContent : null;`, 10_000, 250);
+      if (process.env.SMOKE_SHOT_DIR) {
+        const box = await boxOf(cdp, ".okit-snap-modal", 8);
+        if (box) await capture(cdp, box).then((b) => { legeAb("er2-staende.png", b); }).catch(() => undefined);
+      }
+      await cdp.evaluate(`document.querySelector(".okit-snap-modal .okit-snap-action")?.click(); return true;`);
+      await pollUntil<boolean>(cdp, `const f = app.vault.getAbstractFileByPath(${JSON.stringify(DECK)}); return f && (await app.vault.read(f)) === ${JSON.stringify(ALT)} ? true : null;`, 10_000, 200);
+      const zurueck = await liesDeck();
+      const danach = await staende();
+      // Nach dem Zurueckholen zeigt der Dialog wieder die Liste; offen gelassen laege er ueber allen folgenden Punkten.
+      const zu = await schliesseDialog(cdp);
+      record(ER2_NAME,
+        knopf !== null && eintrag !== null && (redline ?? "").includes("Altes") && (redline ?? "").includes("Neues") && zurueck === ALT && danach.length === 2 && danach.some((t) => t.includes("# Neues Deck 1")) && zu.geschlossen,
+        `Knopf ${JSON.stringify(knopf)} · Eintrag ${JSON.stringify(eintrag)} · Vergleich ${(redline ?? "FEHLT").length} Zeichen · alter Text ${zurueck === ALT ? "zurueck" : "NICHT zurueck"} · Staende ${danach.length}, das neue Deck gesichert ${danach.some((t) => t.includes("# Neues Deck 1"))} · Dialog ${zu.geschlossen ? "geschlossen" : "NICHT geschlossen"}`);
+
+      // ER3 — das Deck aendert sich, waehrend das Ergebnis wartet
+      await lauf(ALT);
+      await cdp.evaluate(`await app.vault.modify(app.vault.getAbstractFileByPath(${JSON.stringify(DECK)}), ${JSON.stringify(HAND)}); await new Promise((r) => setTimeout(r, 400)); return true;`);
+      await clearNotices(cdp);
+      const klick3 = await klickErsetzen();
+      const grundText = STRINGS_EN["deck.accept.changed"];
+      const gemeldet = await pollUntil<boolean>(cdp, `return (document.querySelector(".sd-gen-view")?.textContent ?? "").includes(${JSON.stringify(grundText)}) || [...document.querySelectorAll(".notice")].some((n) => (n.textContent ?? "").includes(${JSON.stringify(grundText)})) ? true : null;`, 8000, 200);
+      const stehen = await liesDeck();
+      record(ER3_NAME, klick3 === "ok" && stehen === HAND && gemeldet === true,
+        `Knopf ${klick3} · Handaenderung ${stehen === HAND ? "steht" : "UEBERSCHRIEBEN"} · Grund ${gemeldet === true ? `genannt („${grundText}“)` : "NICHT genannt"}`);
+
+      // ER4 — dieselbe Sperre fuer eine Runde aus dem Verlauf: sie hat keinen Lauf, der den Stand des Decks gemerkt haette
+      await cdp.evaluate(`${P}.settings.historyKeep = 10; return true;`);
+      await lauf(ALT);
+      await cdp.evaluate(`await ${P}.desk.history.archive.list?.().catch(() => undefined); await new Promise((r) => setTimeout(r, 1500)); return true;`);
+      const ausVerlauf = async (): Promise<string> => {
+        await cdp.evaluate(`${P}.desk.panelHost.discard(); const f = app.vault.getAbstractFileByPath(${JSON.stringify(DECK)}); await app.vault.modify(f, ${JSON.stringify(ALT)}); await new Promise((r) => setTimeout(r, 400)); return true;`);
+        if (!(await openExisting(cdp, STREAM_QUELLE, "source"))) return "Quelle fehlt";
+        await cdp.evaluate(`await app.commands.executeCommandById("${PLUGIN_ID}:generate-deck"); return true;`);
+        const offen = await pollUntil<boolean>(cdp, `const b = document.querySelector(".sd-gen-view .okit-prompt-history:not(.is-hidden)"); const z = ${P}.desk.panelHost.session().target; if (!b || z.path !== ${JSON.stringify(STREAM_QUELLE)}) return null; b.click(); return true;`, 10_000, 250);
+        if (offen === null) return "Knopf „History“ fehlt";
+        const genommen = await pollUntil<boolean>(cdp, `const b = [...document.querySelectorAll(".prompt .okit-chat-archive-actions button")].find((x) => x.getAttribute("aria-label") === ${JSON.stringify(VERLAUF_KNOPF)}); if (!b) return null; b.click(); return true;`, 10_000, 250);
+        if (genommen === null) return `„${VERLAUF_KNOPF}“ fehlt: ${(await schliesseUeberlagerungen(cdp)) || "keine Verlaufsliste offen"}`;
+        const runde = await pollUntil<boolean>(cdp, `const r = ${P}.desk.panelHost.session().rounds.rounds; return r.length === 1 && r[0].before !== null ? true : null;`, 10_000, 200);
+        return runde === null ? "keine Runde aus dem Verlauf" : "ok";
+      };
+      const ohne = await ausVerlauf();
+      const klickOhne = ohne === "ok" ? await klickErsetzen() : ohne;
+      const ersetzt = await pollUntil<boolean>(cdp, `const f = app.vault.getAbstractFileByPath(${JSON.stringify(DECK)}); return (await app.vault.read(f)).includes("# Neues Deck") ? true : null;`, 8000, 200);
+      const mit = await ausVerlauf();
+      await cdp.evaluate(`await app.vault.modify(app.vault.getAbstractFileByPath(${JSON.stringify(DECK)}), ${JSON.stringify(HAND)}); await new Promise((r) => setTimeout(r, 400)); return true;`);
+      const klickMit = mit === "ok" ? await klickErsetzen() : mit;
+      await new Promise((r) => setTimeout(r, 2500));
+      const danachHand = await liesDeck();
+      record(ER4_NAME, klickOhne === "ok" && ersetzt === true && klickMit === "ok" && danachHand === HAND,
+        `ohne Handaenderung: Knopf ${klickOhne}, ${ersetzt === true ? "ersetzt" : "NICHT ersetzt"} · mit: Knopf ${klickMit}, Handaenderung ${danachHand === HAND ? "steht" : "UEBERSCHRIEBEN"}`);
+    } catch (e) {
+      const schon = new Set(bilanz.eintraege().map((x) => x.name));
+      for (const n of [ER1_NAME, ER2_NAME, ER3_NAME, ER4_NAME]) if (!schon.has(n)) bilanz.unmeasured(n, `Messung abgebrochen: ${(e as Error).message}`);
+    } finally {
+      await leereHalter(cdp).catch(() => undefined);
+      await cdp.evaluate(`
+        const a = app.vault.adapter, d = app.vault.configDir + "/plugins/${PLUGIN_ID}/snapshots/by-file/" + ${JSON.stringify(DECK)};
+        if (await a.exists(d)) await a.rmdir(d, true);
+        ${P}.settings.llmEndpoints = ${vorherEndpoints}; ${P}.settings.historyKeep = ${String(vorherKeep)}; ${P}.llm.invalidate();
+        app.workspace.detachLeavesOfType("slide-deck-hub");
+        return true;
+      `).catch(() => undefined);
+      await stub.stop();
+    }
+  },
+};
+
+const SECTIONS: Section[] = [vorschau, mermaid, bildplaetze, einstellungen, anfrage, verbindung, endpunktQuelle, explorer, schriftSektion, exportSektion, ersetzenSektion, chatSektion];
 
 // --- Lauf --------------------------------------------------------------------
 
@@ -3997,6 +4252,9 @@ async function main(): Promise<void> {
         const da = new Set(bilanz.eintraege().map((x) => x.name));
         for (const n of ABSCHNITT_PUNKTE[section.key] ?? []) if (!da.has(n)) bilanz.unmeasured(n, `Abschnitt „${section.key}" abgebrochen: ${grund}`);
       }
+      // Ein offen gebliebener Dialog liegt ueber dem naechsten Abschnitt und macht dort Fokus- und Erreichbarkeitspunkte rot, ohne dass das Plugin etwas dafuer kann (2026-12-24, G12/G14/G15).
+      const rest = await schliesseUeberlagerungen(cdp).catch(() => "");
+      if (rest !== "") console.log(`  Hinweis: nach diesem Abschnitt stand noch etwas offen und wurde geschlossen: „${rest}“`);
       console.log("");
     }
   } finally {
