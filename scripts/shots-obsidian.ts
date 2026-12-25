@@ -29,6 +29,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { Cdp, attachTo, bereiteInstanzVor, closeExtraLeaves, openExisting, pollUntil, schliesseEinstellungen } from "../../../tools/obsidian-cdp/cdp.js";
+import { startLlmStub } from "../../../tools/obsidian-cdp/llm-stub.js";
 import { boxAround, boxOf, capture, setWindowSize, withMetrics, writeShot } from "../../../tools/obsidian-cdp/shot.js";
 import { buildVault, stagingVaultDir } from "../../../tools/obsidian-cdp/vault.js";
 
@@ -189,25 +190,17 @@ const SHOTS: Record<string, (cdp: Cdp) => Promise<string>> = {
 // lokalisiert) — deshalb ueber die Sache waehlen, nicht ueber den Titel: das Fenster
 // OHNE Workspace ist das Einstellungsfenster.
 async function settingsShot(workspace: Cdp): Promise<string> {
-  // Die Kontextzeile (obsidian-kit 0.56.0) steht nur unter einer Zeile MIT Modell. Fuer die Aufnahme bekommt die
-  // erste Zeile ohne Modell das erste GELADENE Modell ihres Servers; danach wird der Vorzustand zurueckgeschrieben
-  // (ein Rezept setzt seinen Zustand VOR und NACH dem Lauf zurueck). Ohne geladenes Modell bleibt das Bild ohne Zeile.
+  // Die Kontextzeile (obsidian-kit 0.56.0) steht nur unter einer Zeile MIT Modell. Modell und Kontext liefert der Stub, nicht der LM Studio
+  // des Rechners: sonst haengt das Bild daran, was dort gerade geladen ist. Danach wird der Vorzustand zurueckgeschrieben.
   // Ein offenes Einstellungsfenster (Rest eines abgebrochenen Laufs) haelt seinen alten Aufbau — erst schliessen.
   await schliesseEinstellungen(workspace);
   await new Promise((r) => setTimeout(r, 500));
-  const vorher = await workspace.evaluate<string | null>(`
+  const stub = await startLlmStub({ models: ["qwen2.5-coder-7b"], kontext: { geladen: 32768 } });
+  const stubUrl = `http://127.0.0.1:${stub.port}`;
+  const vorher = await workspace.evaluate<string>(`
     const plugin = app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}];
-    const rows = plugin.settings.llmEndpoints;
-    const vorher = JSON.stringify(rows);
-    const row = rows.find((r) => r && r.url && !r.model);
-    if (!row) return null;
-    try {
-      const base = row.url.replace(new RegExp("/v1/?$"), "").replace(new RegExp("/$"), "");
-      const res = await fetch(base + "/api/v0/models");
-      const geladen = (await res.json()).data.find((m) => m.state === "loaded");
-      if (!geladen) return null;
-      row.model = geladen.id;
-    } catch { return null; }
+    const vorher = JSON.stringify(plugin.settings.llmEndpoints);
+    plugin.settings.llmEndpoints = [{ url: ${JSON.stringify(stubUrl)}, model: "qwen2.5-coder-7b" }];
     plugin.llm.invalidate();
     return vorher;
   `);
@@ -221,28 +214,33 @@ async function settingsShot(workspace: Cdp): Promise<string> {
   // Bild mitten in den Einstellungen — vollstaendig aussehend, weil unten sauber abgesetzt,
   // und trotzdem ohne die halbe Seite (hier fehlten Themes-Ordner oeffnen, Theme
   // exportieren, Ordner ausblenden, eigenes CSS).
-  // Hoehe 1900 reichte bis 2026-09-19; mit dem Abschnitt „Bildfunktionen" ist der Tab
-  // laenger geworden und der Ausschnitt lief unter den simulierten Viewport — sichtbar
-  // als schwarzer Streifen unter dem letzten Feld. Die Zahl ist ein Fenster, kein Mass:
-  // sie muss groesser sein als der Tab, sonst rendert alles darunter leer.
-  const png = await withMetrics(settings, 1100, 3400, async () => {
+  // Die Hoehe wird gemessen: eine feste Zahl war zweimal zu klein (1900 bis 2026-09-19, 3400 bis 2026-12-25), der Tab waechst, und
+  // was unter dem simulierten Fenster liegt, wird ohne Fehler schwarz.
+  const tabEnde = async (): Promise<number> => { const b = await cdpBoxOfLast(settings, ".vertical-tab-content"); return b ? Math.ceil(b.y + b.height) : 0; };
+  const hoehe = (await withMetrics(settings, 1100, 1000, async () => { await new Promise((r) => setTimeout(r, 700)); return tabEnde(); })) + 40;
+  const png = await withMetrics(settings, 1100, hoehe, async () => {
     await new Promise((r) => setTimeout(r, 700));
+    // Nur die Anzeige: im Bild steht die Vorgabe des Plugins, nicht der Zufallsport des Stubs.
+    await settings.evaluate(`
+      for (const i of document.querySelectorAll("input")) if (i.value.startsWith(${JSON.stringify(stubUrl)})) i.value = "http://localhost:1234";
+      return true;
+    `);
     // Bis zum LETZTEN Kind klippen, nicht auf den Container: dessen Box endet am
     // sichtbaren Bereich, der Inhalt geht darueber hinaus.
     const box = await cdpBoxOfLast(settings, ".vertical-tab-content");
-    return capture(settings, box ?? undefined);
+    if (!box || box.y + box.height > hoehe) throw new Error(`Einstellungen passen nicht ins simulierte Fenster: Ende bei ${await tabEnde()} px, Fenster ${hoehe} px`);
+    return capture(settings, box);
   });
   const hinweis = await writeShot(settings, "settings.png", png, { ...SHOT_OPTS, thumb: true });
   if (settings !== workspace) settings.close();
   await schliesseEinstellungen(workspace);
-  if (vorher !== null) {
-    await workspace.evaluate(`
-      const plugin = app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}];
-      plugin.settings.llmEndpoints = JSON.parse(${JSON.stringify(vorher)});
-      plugin.llm.invalidate();
-      return true;
-    `);
-  }
+  await workspace.evaluate(`
+    const plugin = app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}];
+    plugin.settings.llmEndpoints = JSON.parse(${JSON.stringify(vorher)});
+    plugin.llm.invalidate();
+    return true;
+  `);
+  await stub.stop();
   return hinweis;
 }
 
