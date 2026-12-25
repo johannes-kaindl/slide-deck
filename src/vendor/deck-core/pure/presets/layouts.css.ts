@@ -1,5 +1,5 @@
-// vendored from obsidian-kit@0.167.0, src/vendor/deck-core/pure/presets/layouts.css.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-// vendored from deck-core@0.19.0, src/pure/presets/layouts.css.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
+// vendored from obsidian-kit@0.168.0, src/vendor/deck-core/pure/presets/layouts.css.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from deck-core@0.20.2, src/pure/presets/layouts.css.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
 // src/core/presets/layouts.css.ts
 export interface LayoutSpec { id: string; regions: number; }
 
@@ -60,15 +60,19 @@ export const LAYOUTS_CSS = `
   text-align:start; width:fit-content; margin-inline:auto; max-width:100%; }
 .sd-layout-title .sd-region :is(pre,.sd-callout),.sd-layout-section .sd-region :is(pre,.sd-callout),.sd-layout-quote .sd-region :is(pre,.sd-callout){ text-align:start; }
 
+/* divider slide in its own colours: --sd-section-bg/-fg; without them it looks like every other slide */
+.sd-layout-section{ background-color:var(--sd-section-bg,var(--sd-bg)); color:var(--sd-section-fg,var(--sd-fg)); }
+
 /* display role on hero titles */
 .sd-layout-title h1,.sd-layout-section h1,.sd-layout-cover-image h1{ font-size:var(--sd-size-display,2.44em); }
 
 /* eyebrow: h2 in hero context is a small tracked kicker, not a heading */
 .sd-layout-title h2,.sd-layout-section h2,.sd-layout-cover-image h2{
   font-family:var(--sd-eyebrow-font,var(--sd-font)); font-size:var(--sd-size-eyebrow,.68em);
-  font-weight:600; font-style:normal; text-transform:uppercase;
+  font-weight:var(--sd-eyebrow-weight,600); font-style:var(--sd-eyebrow-style,normal); text-transform:var(--sd-eyebrow-transform,uppercase);
   letter-spacing:var(--sd-eyebrow-tracking,.14em); color:var(--sd-eyebrow-fg,var(--sd-accent));
-  line-height:var(--sd-lh-heading,1.2); }
+  line-height:var(--sd-lh-heading,1.2); text-align:var(--sd-title-align,inherit); }
+.sd-layout-section h2{ color:var(--sd-section-fg,var(--sd-eyebrow-fg,var(--sd-accent))); }
 
 /* quote keeps its serif voice on the scale. The whole region is a centered,
    start-aligned fit-content block — quote and attribution share a left edge. */
@@ -114,9 +118,9 @@ export const LAYOUTS_CSS = `
 .sd-layout-agenda .sd-region > h2,.sd-layout-threads .sd-region > h2,.sd-layout-closing .sd-region > h2{
   order:-1; margin:0 0 var(--sd-space-xs,.5em);
   font-family:var(--sd-eyebrow-font,var(--sd-font)); font-size:var(--sd-size-eyebrow,.68em);
-  font-weight:600; font-style:normal; text-transform:uppercase;
+  font-weight:var(--sd-eyebrow-weight,600); font-style:var(--sd-eyebrow-style,normal); text-transform:var(--sd-eyebrow-transform,uppercase);
   letter-spacing:var(--sd-eyebrow-tracking,.14em); color:var(--sd-eyebrow-fg,var(--sd-accent));
-  line-height:var(--sd-lh-heading,1.2); }
+  line-height:var(--sd-lh-heading,1.2); text-align:var(--sd-title-align,inherit); }
 .sd-layout-agenda .sd-region > h1,.sd-layout-threads .sd-region > h1{ margin:0 0 .7em; }
 .sd-layout-agenda ol,.sd-layout-threads ol,.sd-layout-closing ul{ list-style:none; margin:0; padding:0; }
 .sd-layout-agenda ol{ border-bottom:1px solid color-mix(in srgb,var(--sd-accent) 14%,transparent); }
@@ -129,7 +133,7 @@ export const LAYOUTS_CSS = `
 .sd-layout-threads ol{ display:grid; grid-template-columns:repeat(2, 1fr); gap:.7em; }
 .sd-layout-threads ol > li{ margin:0; padding:.9em 1em;
   background:var(--sd-surface,var(--sd-code-bg)); border:1px solid color-mix(in srgb,var(--sd-accent) 14%,transparent);
-  border-radius:14px; font-size:.58em; line-height:1.5; color:var(--sd-muted,var(--sd-fg)); }
+  border-radius:var(--sd-radius,14px); font-size:var(--sd-card-size,.58em); line-height:1.5; color:var(--sd-muted,var(--sd-fg)); }
 .sd-layout-threads ol > li > .sd-item-num{ display:block;
   font-family:var(--sd-mono,monospace); font-size:.94em; letter-spacing:.1em; color:var(--sd-accent); }
 .sd-layout-threads ol > li > .sd-item-num + strong,.sd-layout-threads ol > li > p > strong:first-child{

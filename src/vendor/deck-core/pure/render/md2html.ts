@@ -1,5 +1,5 @@
-// vendored from obsidian-kit@0.167.0, src/vendor/deck-core/pure/render/md2html.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-// vendored from deck-core@0.19.0, src/pure/render/md2html.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
+// vendored from obsidian-kit@0.168.0, src/vendor/deck-core/pure/render/md2html.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from deck-core@0.20.2, src/pure/render/md2html.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
 import MarkdownIt from "markdown-it";
 import type { RenderRule } from "markdown-it/lib/renderer.mjs";
 import katexImport from "@vscode/markdown-it-katex";

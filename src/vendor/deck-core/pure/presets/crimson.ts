@@ -1,5 +1,5 @@
-// vendored from obsidian-kit@0.167.0, src/vendor/deck-core/pure/presets/crimson.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-// vendored from deck-core@0.19.0, src/pure/presets/crimson.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
+// vendored from obsidian-kit@0.168.0, src/vendor/deck-core/pure/presets/crimson.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from deck-core@0.20.2, src/pure/presets/crimson.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
 // Umgezogen aus markdown-presentation/src/core/presets/ (Branch feat/marp-theme-import,
 // 2026-07-11) — Presets leben seit dem deck-core-Schnitt 2026-08-03 hier.
 import type { Preset } from "./index";

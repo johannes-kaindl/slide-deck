@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.167.0, src/apps/slide-deck/obsidian/generate-deck-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.168.0, src/apps/slide-deck/obsidian/generate-deck-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Tab „Erzeugen“ im Hub: das Auftrags-Fenster des Kits. Hier steht nur, was fachlich zum Deck gehört (Folienzahl, Theme, Hinweise zur Quelle, Vorschau der Folien); Lauf und Schreiben liegen im Halter (`./desk`).
 import type { TFile } from "obsidian";
 import { buildPromptPanel, type PromptPanel, type PromptPanelSlots } from "../../../kit-obsidian/prompt-panel";

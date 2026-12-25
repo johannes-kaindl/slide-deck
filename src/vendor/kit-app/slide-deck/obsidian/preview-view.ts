@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.167.0, src/apps/slide-deck/obsidian/preview-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.168.0, src/apps/slide-deck/obsidian/preview-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { MarkdownView, Notice, setIcon, type TFile } from "obsidian";
 import { fitDeckFrame } from "./fit-frame";
 import { openNote } from "../../../kit-obsidian/open-note";
@@ -6,6 +6,7 @@ import { loadDeck } from "./adapter";
 import { createIsolatedDeckIframe, type IsolatedIframe } from "../../../deck-core/dom/iframe-host";
 import { PREVIEW_CHROME_CSS } from "../../../deck-core/dom/chrome-css";
 import { exportPdf, exportImages, exportHtml, buildThemedDeck } from "./export";
+import { errorMessage } from "../../../kit/error-message";
 import { setNoteTheme } from "./frontmatter-writer";
 import { activeDoc, activeWin } from "./dom-safe";
 import { noteText } from "./note-text";
@@ -338,7 +339,8 @@ export class PreviewPanel implements HubPanel<HubTabId> {
     if (tried !== this.ephemeralTheme) { await this.redraw(); return; }
     if (!this.currentFile) return;
     const key = this.effectiveTheme;
-    await setNoteTheme(this.plugin.app, this.currentFile, key);
+    try { await setNoteTheme(this.plugin.app, this.currentFile, key); }
+    catch (error) { new Notice(t("notice.themeNotSet", errorMessage(error))); return; }
     this.persistedTheme = key;       // optimistic — metadataCache updates async
     this.ephemeralTheme = undefined;
     new Notice(t("notice.themeSet", key));

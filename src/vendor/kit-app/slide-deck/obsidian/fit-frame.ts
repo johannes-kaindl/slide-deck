@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.167.0, src/apps/slide-deck/obsidian/fit-frame.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.168.0, src/apps/slide-deck/obsidian/fit-frame.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { Platform } from "obsidian";
 
 /** Passt einen Deck-Rahmen an die Breite `avail` an (Vorschau-Tab und Ergebnis-Vorschau im Auftrags-Fenster). */

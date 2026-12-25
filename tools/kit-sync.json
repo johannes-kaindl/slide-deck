@@ -1,7 +1,7 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.167.0"
+      "ref": "0.168.0"
     },
     "code-kit": {
       "ref": "0.145.0"
@@ -245,6 +245,18 @@
       "vendorJson": "src/vendor/deck-core"
     },
     {
+      "dir": "src/vendor/deck-core/pure/presets/fonts",
+      "source": "obsidian-kit",
+      "fromDir": "src/vendor/deck-core/pure/presets/fonts",
+      "vendorJson": "src/vendor/deck-core"
+    },
+    {
+      "dir": "src/vendor/deck-core/pure/presets/styles",
+      "source": "obsidian-kit",
+      "fromDir": "src/vendor/deck-core/pure/presets/styles",
+      "vendorJson": "src/vendor/deck-core"
+    },
+    {
       "dir": "src/vendor/deck-core/pure/render",
       "source": "obsidian-kit",
       "fromDir": "src/vendor/deck-core/pure/render",
@@ -255,6 +267,7 @@
       "source": "obsidian-kit",
       "from": "src/pure",
       "modules": [
+        "note-fields",
         "endpoint-secret-hook",
         "endpoint-source",
         "filename-sanitizer-source",
@@ -301,6 +314,7 @@
       "source": "code-kit",
       "from": "src/ts/pure",
       "modules": [
+        "visible-line",
         "answer-retry",
         "backend-probe",
         "capabilities",
@@ -423,6 +437,7 @@
       "source": "obsidian-kit",
       "from": "src/obsidian",
       "modules": [
+        "trash-path",
         "backend-probe",
         "chat-client",
         "chat-transport",

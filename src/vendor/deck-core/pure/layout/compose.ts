@@ -1,5 +1,5 @@
-// vendored from obsidian-kit@0.167.0, src/vendor/deck-core/pure/layout/compose.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-// vendored from deck-core@0.19.0, src/pure/layout/compose.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
+// vendored from obsidian-kit@0.168.0, src/vendor/deck-core/pure/layout/compose.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from deck-core@0.20.2, src/pure/layout/compose.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
 import type { FitResult } from "./fit";
 
 /** Below this vertical fill ratio, a non-overflowing slide is vertically centered

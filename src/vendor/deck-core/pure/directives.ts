@@ -1,5 +1,5 @@
-// vendored from obsidian-kit@0.167.0, src/vendor/deck-core/pure/directives.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-// vendored from deck-core@0.19.0, src/pure/directives.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
+// vendored from obsidian-kit@0.168.0, src/vendor/deck-core/pure/directives.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from deck-core@0.20.2, src/pure/directives.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
 // src/core/directives.ts
 export interface DirectiveWarning { kind: string; message: string; }
 export interface DirectiveResult { layout: string; layoutExplicit: boolean; modifiers: string[]; regions: string[]; warnings: DirectiveWarning[]; }

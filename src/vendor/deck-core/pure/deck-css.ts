@@ -1,5 +1,5 @@
-// vendored from obsidian-kit@0.167.0, src/vendor/deck-core/pure/deck-css.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-// vendored from deck-core@0.19.0, src/pure/deck-css.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
+// vendored from obsidian-kit@0.168.0, src/vendor/deck-core/pure/deck-css.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from deck-core@0.20.2, src/pure/deck-css.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
 import { PRESETS, presetFor, presetTokensCss, assembleDeckCss, mermaidVarsFor, type ThemeEntry } from "./presets";
 import { parseBaseFontPx, parseThemeMeta } from "./theme-key";
 import { STRUCTURE_CSS } from "./presets/structure.css";
@@ -24,7 +24,7 @@ export function builtinThemeEntries(vendor: VendorCss): ThemeEntry[] {
     key: p.id,
     label: p.label,
     source: "builtin" as const,
-    themeCss: presetTokensCss(p) + (p.extraCss ? "\n" + p.extraCss : ""),
+    themeCss: (p.fontCss ? p.fontCss + "\n" : "") + presetTokensCss(p) + (p.extraCss ? "\n" + p.extraCss : ""),
     hljs: hljsFor(vendor, p.hljs),
     katex: vendor.katex,
     mermaid: p.mermaid,

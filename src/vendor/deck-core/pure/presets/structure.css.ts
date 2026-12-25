@@ -1,5 +1,5 @@
-// vendored from obsidian-kit@0.167.0, src/vendor/deck-core/pure/presets/structure.css.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-// vendored from deck-core@0.19.0, src/pure/presets/structure.css.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
+// vendored from obsidian-kit@0.168.0, src/vendor/deck-core/pure/presets/structure.css.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from deck-core@0.20.2, src/pure/presets/structure.css.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
 // src/core/presets/structure.css.ts
 /** Shared, theme-independent structural CSS. References only var(--sd-*) tokens.
  *  Holds the fit-critical invariants (fixed box, .sd-content fills the padded area).
@@ -21,11 +21,12 @@ export const STRUCTURE_CSS = `
 
 /* ── Type roles — modular scale, ratio 1.25 (the guide travelled with the consumer:
    markdown-presentation/docs/themes/THEMING-GUIDE.md — there is no docs/themes/ here).
-   Themes override token VALUES only; the display treatment (italic serif etc.)
+   Colour presets override token VALUES only (the style presets in styles/ also shape layouts); the display treatment (italic serif etc.)
    comes from --sd-display-* treatment tokens, never from theme h1/h2 rules. ── */
 .sd-slide h1{ font-family:var(--sd-heading-font); font-size:var(--sd-size-h1,1.95em);
   line-height:var(--sd-lh-display,1.08); font-style:var(--sd-display-style,normal);
-  font-weight:var(--sd-display-weight,700); letter-spacing:var(--sd-display-tracking,normal); }
+  font-weight:var(--sd-display-weight,700); letter-spacing:var(--sd-display-tracking,normal);
+  text-align:var(--sd-title-align,inherit); text-transform:var(--sd-title-transform,inherit); text-wrap:var(--sd-title-wrap,inherit); }
 .sd-slide h2{ font-family:var(--sd-heading-font); font-size:var(--sd-size-h2,1.25em);
   line-height:var(--sd-lh-heading,1.2); font-weight:600; }
 .sd-slide a{ color:var(--sd-accent); text-decoration:underline; text-underline-offset:2px; }
@@ -54,9 +55,9 @@ export const STRUCTURE_CSS = `
    ::before glyphs hanging into the list padding. Ordered lists keep ::marker. */
 .sd-slide ul{ list-style:none; }
 .sd-slide ul > li{ position:relative; }
-.sd-slide ul > li::before{ content:"•"; position:absolute; left:-1em; color:var(--sd-accent);
+.sd-slide ul > li::before{ content:var(--sd-bullet,"•"); position:absolute; left:-1em; color:var(--sd-bullet-fg,var(--sd-accent));
   transform:scale(1.4); transform-origin:center; }
-.sd-slide li li::before{ content:"◦"; }
+.sd-slide li li::before{ content:var(--sd-bullet-nested,"◦"); }
 .sd-slide ol > li::marker{ color:var(--sd-accent); }
 /* List items read as units: compact within (tighter line-height than body
    prose), clear air between — otherwise a wrapped item merges with its
@@ -73,11 +74,11 @@ export const STRUCTURE_CSS = `
 .sd-content{ width:100%; height:100%; transform-origin:top left; }
 
 /* ── Code ── */
-.sd-slide pre.hljs{ font-size:.8em; padding:var(--sd-space-xs,.5em) var(--sd-space-s,.75em); border-radius:8px;
+.sd-slide pre.hljs{ font-size:.8em; padding:var(--sd-space-xs,.5em) var(--sd-space-s,.75em); border-radius:var(--sd-radius,8px);
   background:var(--sd-code-bg); overflow:hidden;
   font-family:var(--sd-mono,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace); }
 .sd-slide :not(pre) > code{ font-family:var(--sd-mono,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace);
-  font-size:.88em; background:var(--sd-code-bg); padding:.08em .2em; border-radius:4px;
+  font-size:.88em; background:var(--sd-code-bg); padding:.08em .2em; border-radius:min(4px,var(--sd-radius,4px));
   white-space:nowrap; }
 
 /* ── Tables — container-type:inline-size on the table itself, so the column
@@ -128,6 +129,9 @@ export const STRUCTURE_CSS = `
 .sd-embed-sized{ display:inline-block; vertical-align:middle; max-width:100%; }
 .sd-mermaid{ text-align:center; }
 .sd-mermaid svg{ display:block; margin-inline:auto; max-width:100%; max-height:100%; }
+/* Mermaid fixes the size of a label box in the program that draws the slide. Another browser sets the
+   same formula taller (measured: a fraction of 34px in a box of 29px), and foreignObject clips by default. */
+.sd-mermaid foreignObject{ overflow:visible; }
 .sd-content.sd-has-media{ display:flex; flex-direction:column; }
 .sd-content.sd-has-media > .sd-region{ flex:1 1 auto; min-height:0; display:flex; flex-direction:column; }
 .sd-content.sd-has-media .sd-region > p:has(> img.sd-embed:not(.sd-embed-sized):only-child),
@@ -158,7 +162,7 @@ export const STRUCTURE_CSS = `
 /* Callouts: Bedeutung redundant — Rahmenfarbe + Form (::before) + Label-Wort.
    Surface/Text sind tokenisiert; dunkle Themes setzen --sd-surface/--sd-callout-fg. */
 .sd-callout{ border-left:3px solid var(--sd-callout-base,#5b6470); background:var(--sd-surface,#f4f6f8);
-  padding:var(--sd-space-xs,.5em) var(--sd-space-s,.75em); border-radius:8px; color:var(--sd-callout-fg,#16181d); }
+  padding:var(--sd-space-xs,.5em) var(--sd-space-s,.75em); border-radius:var(--sd-radius,8px); color:var(--sd-callout-fg,#16181d); }
 .sd-callout-title{ display:flex; align-items:center; gap:var(--sd-space-xs,.5em); font-weight:600; }
 .sd-callout-icon::before{ font-size:1em; }
 .sd-callout-note{ border-left-color:var(--sd-callout-note,#3b6db5); } .sd-callout-note .sd-callout-icon::before{ content:"ℹ"; }
@@ -166,6 +170,12 @@ export const STRUCTURE_CSS = `
 .sd-callout-danger{ border-left-color:var(--sd-callout-danger,#b5443b); } .sd-callout-danger .sd-callout-icon::before{ content:"✕"; }
 .sd-callout-tip{ border-left-color:var(--sd-callout-tip,#2e8b6f); } .sd-callout-tip .sd-callout-icon::before{ content:"★"; }
 .sd-callout-info{ border-left-color:var(--sd-callout-info,#3b6db5); } .sd-callout-info .sd-callout-icon::before{ content:"ℹ"; }
+/* Ground and ink per type; without a token every type keeps the common surface. */
+.sd-callout-note{ background:var(--sd-callout-note-bg,var(--sd-surface,#f4f6f8)); color:var(--sd-callout-note-fg,var(--sd-callout-fg,#16181d)); }
+.sd-callout-info{ background:var(--sd-callout-info-bg,var(--sd-surface,#f4f6f8)); color:var(--sd-callout-info-fg,var(--sd-callout-fg,#16181d)); }
+.sd-callout-tip{ background:var(--sd-callout-tip-bg,var(--sd-surface,#f4f6f8)); color:var(--sd-callout-tip-fg,var(--sd-callout-fg,#16181d)); }
+.sd-callout-warning{ background:var(--sd-callout-warning-bg,var(--sd-surface,#f4f6f8)); color:var(--sd-callout-warning-fg,var(--sd-callout-fg,#16181d)); }
+.sd-callout-danger{ background:var(--sd-callout-danger-bg,var(--sd-surface,#f4f6f8)); color:var(--sd-callout-danger-fg,var(--sd-callout-fg,#16181d)); }
 
 /* Floating slots — live in the padding margin, outside the scaled .sd-content.
    They speak the deck's metadata voice (the eyebrow register): small, mono,
@@ -187,6 +197,9 @@ export const STRUCTURE_CSS = `
   font-size:var(--sd-slot-size,var(--sd-size-eyebrow,.68em));
   font-family:var(--sd-heading-font,var(--sd-font,inherit));
   color:var(--sd-slot-fg,var(--sd-fg,#111827)); }
+/* On a divider slide in its own colours the slots follow them. */
+.sd-layout-section :is(.sd-slide-header,.sd-slide-footer,.sd-slide-pagination){ color:var(--sd-section-fg,var(--sd-slot-fg,var(--sd-muted,#6b7280))); }
+.sd-layout-section .sd-slide-sender{ color:var(--sd-section-fg,var(--sd-slot-fg,var(--sd-fg,#111827))); }
 
 /* cover-image: full-bleed background + readability scrim behind the content. */
 .sd-layout-cover-image{ --sd-cover-fg:${COVER_FG_DEFAULT}; }
@@ -205,15 +218,25 @@ export const STRUCTURE_CSS = `
 /* Slots over a full-bleed image carry their own shadow (the top scrim is gone).
    One soft shadow, not two — a tight second shadow doubled the glyph edge into a
    faint "ghost" ring over bright sky. */
-.sd-layout-cover-image :is(.sd-slide-header,.sd-slide-footer,.sd-slide-pagination,.sd-slide-sender){
-  text-shadow:0 2px 16px rgba(0,0,0,.8); }
+.sd-layout-cover-image:not(.sd-cover-empty) :is(.sd-slide-header,.sd-slide-footer,.sd-slide-pagination,.sd-slide-sender){
+  /* … and the cover ink: in the theme's own colour they vanished on a bright picture (kami sender 1:1, measured 2026-12-24). */
+  color:var(--sd-cover-fg); text-shadow:0 2px 16px rgba(0,0,0,.8); }
+/* The scrim is anchored to the slide, the title block to its own height: a kicker or a two-line title stands
+   above the dark end. The block therefore brings its own soft shade, painted as one border image that reaches
+   past the box: it never counts as overflow, and one surface has no seam (background plus box-shadow printed a
+   hairline around the block). The header, small text on the bare picture, gets its own ground: a shadow alone
+   measured 1.7:1 on a bright one. */
+.sd-layout-cover-image:not(.sd-cover-empty) .sd-region{
+  border-image:linear-gradient(180deg,transparent,rgba(0,0,0,.12) 60px,rgba(0,0,0,.34) 130px,rgba(0,0,0,.48) 200px) fill 0 / 0 / 200px 200px 200px; }
+.sd-layout-cover-image:not(.sd-cover-empty) .sd-slide-header{ background:rgba(0,0,0,.62); padding:.25em .8em; border-radius:min(99px,var(--sd-radius,99px)); text-shadow:none; }
+.sd-layout-cover-image:not(.sd-cover-empty) h2{ text-shadow:0 0 10px rgba(0,0,0,.6); }
 .sd-layout-cover-image .sd-content{ position:relative; z-index:3; }
 
 /* Bildplatz — ein DEKLARIERTER Mangel, nicht ein Fehler: gestrichelter Rahmen, der Rohtext
    klein und ruhig. Bewusst ohne Beschriftung: der Kern kennt keine i18n, und ein englisches
    Wort auf einer deutschen Folie waere schlimmer als gar keins. */
 .sd-slide .sd-image-slot{ display:flex; align-items:center; justify-content:center;
-  border:2px dashed currentColor; border-radius:8px; opacity:.55;
+  border:2px dashed color-mix(in srgb,currentColor 55%,transparent); border-radius:var(--sd-radius,8px);
   padding:var(--sd-space-s,.75em); min-height:3em; }
 .sd-slide .sd-image-slot pre{ font-family:var(--sd-mono,ui-monospace,SFMono-Regular,Menlo,monospace);
   font-size:.7em; white-space:pre-wrap; margin:0; background:none; padding:0; }

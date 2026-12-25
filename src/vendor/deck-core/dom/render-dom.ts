@@ -1,5 +1,5 @@
-// vendored from obsidian-kit@0.167.0, src/vendor/deck-core/dom/render-dom.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-// vendored from deck-core@0.19.0, src/dom/render-dom.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
+// vendored from obsidian-kit@0.168.0, src/vendor/deck-core/dom/render-dom.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from deck-core@0.20.2, src/dom/render-dom.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
 import mermaid from "mermaid";
 import type { HostDocument } from "./host-document";
 import { renderMarkdown, deckHeadingShift, fromBase64Utf8 } from "../pure/render/md2html";
@@ -48,6 +48,33 @@ export function addItemNumbers(doc: HostDocument, scope: HTMLElement, layout: st
       num.textContent = String(n).padStart(2, "0");
       li.insertBefore(num, li.firstChild);
     }
+  }
+}
+
+const INITIAL = /^\s*(\p{P}*[\p{L}\p{N}]\p{M}*)/u;
+
+/** Der erste Buchstabe jeder Spalte in `two-column` als eigenes Element (`span.sd-initial`) statt über
+ *  `::first-letter`: der PNG-Export klont nur `::before` und `::after`, die Initiale fehlte im Bild.
+ *  Wie `::first-letter` nimmt sie Satzzeichen davor mit und geht in eine Hervorhebung oder einen Link hinein;
+ *  beginnt der Absatz mit einem Bild, Code oder einer Formel, gibt es keine. */
+export function addInitials(doc: HostDocument, scope: HTMLElement, layout: string): void {
+  if (layout !== "two-column") return;
+  for (const p of Array.from(scope.querySelectorAll(".sd-region > p:first-child"))) {
+    let parent: Element = p;
+    let node = p.firstChild;
+    while (node !== null && node.nodeType === 1 && /^(?:STRONG|EM|A|MARK|S|DEL)$/.test((node as Element).tagName)) {
+      parent = node as Element;
+      node = parent.firstChild;
+    }
+    if (node === null || node.nodeType !== 3) continue;
+    const text = node.textContent ?? "";
+    const found = INITIAL.exec(text);
+    if (found === null) continue;
+    const initial = doc.createElement("span");
+    initial.className = "sd-initial";
+    initial.textContent = found[1] ?? "";
+    node.textContent = text.slice(found[0].length);
+    parent.insertBefore(initial, node);
   }
 }
 
@@ -256,6 +283,8 @@ export async function renderDeckToContainer(
       }
     }
     addItemNumbers(doc, inner, slide.layout);
+    // Nur wenn das Theme die Initiale gestaltet; sonst bleibt der Absatz ein Textknoten.
+    if (entry.themeCss.includes(".sd-initial")) addInitials(doc, inner, slide.layout);
     markSteps(slide, inner);
     markCounts(slide, inner);
     appendSlots(doc, box, deck, slide.index);

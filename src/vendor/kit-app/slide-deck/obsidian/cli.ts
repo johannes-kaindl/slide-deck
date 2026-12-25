@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.167.0, src/apps/slide-deck/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.168.0, src/apps/slide-deck/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // The plugin's actions at the Obsidian CLI (`slide-deck:<name>`), under the contract of the kit (`cli-actions`).
 // Each action translates parameters into the call the surface makes and the result into an answer; the work itself is in
 // `export.ts`, `frontmatter-writer.ts` and `theme-registry.ts`. The answers are English and do not go through the plugin's i18n.
@@ -9,7 +9,7 @@ import { CliActionError, cliCount, cliStateText, type CliOutcome } from "../../.
 import { THEME_ALIASES, type ThemeEntry } from "../../../deck-core/pure/presets";
 import { buildThemedDeck, guardCustomCss, loadThemedDeck } from "./export";
 import { setNoteTheme } from "./frontmatter-writer";
-import { statedTheme } from "./theme-registry";
+import { statedTheme, themePropertyToSet } from "./theme-registry";
 import type { DeckRunView } from "./desk";
 import type { SlideDeckSettings } from "./settings";
 import type { ThemeStore } from "./theme-registry";
@@ -129,7 +129,7 @@ async function planThemeChange(host: CliHost, call: CliCall): Promise<ThemeChang
   }
   const stated = statedTheme(frontmatter);
   const previous = stated?.key ?? null;
-  return { file, key, previous, property: stated?.property ?? "theme", changes: previous !== key };
+  return { file, key, previous, property: themePropertyToSet(frontmatter), changes: previous !== key };
 }
 
 function themeOutcome(plan: ThemeChange, preview: boolean): CliOutcome {
@@ -161,7 +161,7 @@ export function slideDeckCliActions(host: CliHost): CliAction[] {
     },
     {
       name: "set-theme",
-      description: "Write the theme into the frontmatter of a note (into deck-theme: when the note takes its theme from there, else into theme:), as the Set button of the preview does; Obsidian rewrites the frontmatter block. A legacy alias is written as the theme it stands for.",
+      description: "Write the theme into the frontmatter of a note (into deck-theme: when the note takes its theme from there or its theme: holds something other than text, else into theme:), as the Set button of the preview does; Obsidian rewrites the frontmatter block. A legacy alias is written as the theme it stands for.",
       writes: true,
       dryRun: true,
       scope: ["path", "file"],

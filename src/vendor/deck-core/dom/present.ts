@@ -1,5 +1,5 @@
-// vendored from obsidian-kit@0.167.0, src/vendor/deck-core/dom/present.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-// vendored from deck-core@0.19.0, src/dom/present.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
+// vendored from obsidian-kit@0.168.0, src/vendor/deck-core/dom/present.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from deck-core@0.20.2, src/dom/present.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
 // The presentation export: what a host needs to write rendered slides into ONE self-contained HTML file that steps through them.
 // The host builds the document itself, with a Content-Security-Policy that names the digest of PRESENT_SCRIPT and of the style
 // block (code-kit `screen-document`). Without the script, and in print, every slide is there in its end state.

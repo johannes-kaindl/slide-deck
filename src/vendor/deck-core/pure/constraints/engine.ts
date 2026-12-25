@@ -1,5 +1,5 @@
-// vendored from obsidian-kit@0.167.0, src/vendor/deck-core/pure/constraints/engine.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-// vendored from deck-core@0.19.0, src/pure/constraints/engine.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
+// vendored from obsidian-kit@0.168.0, src/vendor/deck-core/pure/constraints/engine.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from deck-core@0.20.2, src/pure/constraints/engine.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
 // src/core/constraints/engine.ts
 import type { FitResult } from "../layout/fit";
 import type { Slide, SlideDeck } from "../slide-model";

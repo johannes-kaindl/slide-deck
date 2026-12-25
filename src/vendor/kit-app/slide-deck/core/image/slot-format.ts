@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.167.0, src/apps/slide-deck/core/image/slot-format.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.168.0, src/apps/slide-deck/core/image/slot-format.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { isImageFunction, type ImageFunction } from "./functions";
 
 export interface SlotBlock { funktion: ImageFunction | null; prompt: string }
@@ -22,14 +22,15 @@ const KEY_RE = /^([a-z][a-z0-9_-]*):\s*(.*)$/;
 export function parseSlot(body: string): SlotBlock {
   const lines = body.replace(/\r\n/g, "\n").split("\n");
   let funktion: ImageFunction | null = null;
-  const zurueck: string[] = [];   // unbekannte Kopfzeilen — sie gehen NICHT verloren
+  const zurueck: string[] = [];   // unbekannte Kopfzeilen und `funktion:` mit unbekanntem Wert — sie gehen NICHT verloren
   let i = 0;
   for (; i < lines.length; i++) {
     const m = KEY_RE.exec(lines[i] ?? "");
     if (!m) break;
     if (m[1] === "funktion") {
       const v = (m[2] ?? "").trim();
-      funktion = isImageFunction(v) ? v : null;
+      if (isImageFunction(v)) funktion = v;
+      else if (v !== "") zurueck.push(lines[i] ?? "");
     } else {
       zurueck.push(lines[i] ?? "");
     }

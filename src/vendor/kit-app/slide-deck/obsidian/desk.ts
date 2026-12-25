@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.167.0, src/apps/slide-deck/obsidian/desk.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.168.0, src/apps/slide-deck/obsidian/desk.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Der Stand hinter dem Tab „Erzeugen“ (Auftrags-Fenster des Kits): Sitzung, Lauf und Schreibwege leben im Halter (`createPromptPanelHost`) und überstehen das Schließen der Ansicht.
 //
 // Ziel der Sitzung ist die Quell-Notiz; eine Runde ist ein fertiger Foliensatz. Geschrieben wird erst auf Knopfdruck: „Ersetzen“ (mit Schnappschuss des Rahmens, nur wenn das Deck noch so
@@ -41,6 +41,8 @@ export interface DeckRound {
   sourcePath: string;
   /** Die Deck-Notiz beim Start des Laufs (`null`: gab es nicht). `undefined`: aus dem Verlauf, ohne Vergleichsstand. */
   before?: string | null;
+  /** Aus dem Verlauf, und das vorhandene Deck ist (noch) nicht gelesen: `before` ist dann `null`, ohne dass das Deck gefehlt hätte. */
+  unread?: boolean;
   incomplete: boolean;
   sanitized: number[];
 }
@@ -64,10 +66,12 @@ export interface DeckDeskOwner {
 
 const uiLang = (): "en" | "de" => (getLang() === "de" ? "de" : "en");
 
+const DECK_SUFFIX = " — Deck.md";
+
 /** Die Deck-Notiz zu einer Quell-Notiz: daneben, „<Name> — Deck.md“. */
 export function deckPathFor(sourcePath: string): string {
   const dir = vaultDirname(sourcePath);
-  return `${dir ? `${dir}/` : ""}${noteName(sourcePath)} — Deck.md`;
+  return `${dir ? `${dir}/` : ""}${noteName(sourcePath)}${DECK_SUFFIX}`;
 }
 
 export const noteTarget = (file: TFile | null): Target =>
@@ -117,7 +121,8 @@ export class DeckDesk {
         const checked = secondPassDeck(neutralizeRemoteResources(entry.text), { parseHtml: (html) => new DOMParser().parseFromString(html, "text/html") });
         if (checked.remaining.length > 0) return null;
         const theme = typeof data?.theme === "string" ? data.theme : o.settings.defaultTheme;
-        const previous = activeRound(session.rounds)?.before;
+        const active = activeRound(session.rounds);
+        const previous = active?.unread === true ? undefined : active?.before;
         const round: DeckRound = { markdown: checked.markdown, instruction: entry.instruction, theme, sourcePath: session.target.path, before: previous ?? null, incomplete: false, sanitized: checked.replaced };
         if (previous === undefined) this.rememberDeck(round);
         return round;
@@ -161,8 +166,9 @@ export class DeckDesk {
   private rememberDeck(round: DeckRound): void {
     const path = normalizePath(deckPathFor(round.sourcePath));
     if (!this.o.app.vault.getFileByPath(path)) return;
+    round.unread = true;
     void readNoteText(obsidianWritePorts(this.o.app), path)
-      .then((text) => { round.before = text; })
+      .then((text) => { round.before = text; round.unread = false; })
       .catch((error: unknown) => { console.warn("slide-deck: deck could not be read", error); });
   }
 
@@ -225,6 +231,8 @@ export class DeckDesk {
       messages.push({ role: "assistant", content: previous.markdown }, { role: "user", content: `Revise the deck: ${instruction.trim()}\nOutput ONLY the full deck markdown, starting with the frontmatter block.` });
     }
     // Womit „Ersetzen“ vergleicht: das Deck, wie es vor dem ersten Lauf dastand (Nachschärfen behält den Stand der Vorrunde), sonst wie es jetzt dasteht, Editorstand inbegriffen.
+    // Bei einer Runde aus dem Verlauf, deren Deck noch gelesen wird, steht der Stand erst später in der Vorrunde.
+    const waiting = previous?.unread === true;
     let before = previous?.before;
     if (before === undefined) {
       const deckPath = normalizePath(deckPathFor(source.path));
@@ -260,7 +268,7 @@ export class DeckDesk {
       }
       if (result.usedFallback) new Notice(t("deck.error.cors"));
       const sanitized = result.sanitizedSlides ?? [];
-      const round: DeckRound = { markdown: result.markdown, instruction, theme, sourcePath: source.path, before, incomplete: result.incomplete === true, sanitized };
+      const round: DeckRound = { markdown: result.markdown, instruction, theme, sourcePath: source.path, before: waiting ? previous.before : before, unread: previous?.unread, incomplete: result.incomplete === true, sanitized };
       return { ok: true, session: { ...session, rounds: pushRound(session.rounds, round) }, message: result.incomplete ? t("deck.result.incomplete") : t("deck.result.done") };
     } finally {
       if (this.run_ === run) this.run_ = null;
@@ -298,6 +306,7 @@ export class DeckDesk {
         compute: (current) => {
           const now = activeRound(this.panelHost.session().rounds);
           if (!now || current === null) return { ok: false, problem: t("deck.accept.gone") };
+          if (now.unread === true) return { ok: false, problem: t("deck.accept.unread") };
           if (now.before !== undefined && (now.before === null || !sameNoteText(current, now.before))) return { ok: false, problem: t("deck.accept.changed") };
           this.written = deckPath();
           return { ok: true, text: swappedText(current, now.markdown) };
@@ -332,6 +341,14 @@ export class DeckDesk {
       },
       openSettings: () => { openPluginSettings(app, this.o.plugin.manifest.id); },
       pluginId: this.o.plugin.manifest.id,
+      // Geschrieben wird die Deck-Notiz, also zeigt der Knopf deren Stände, auch wenn der Tab auf der Quelle steht. Eine Deck-Notiz ohne eigenes Deck steht für sich selbst.
+      snapshots: {
+        target: (target) => {
+          if (target.kind !== "file") return null;
+          const deck = normalizePath(deckPathFor(target.path));
+          return { path: target.path.endsWith(DECK_SUFFIX) && app.vault.getFileByPath(deck) === null ? target.path : deck };
+        },
+      },
       accept: { app, ports: obsidianWritePorts(app), lastEditor: () => mainMarkdownView(app)?.view ?? null, strings: resolveAcceptStrings({ lang: uiLang() }), readingMode: "refuse" },
       strings: { ...deckPanelStrings(), thinkingOn: () => t("deck.thinking.on") },
     } satisfies PromptPanelDeps;

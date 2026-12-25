@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.167.0, src/apps/slide-deck/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.168.0, src/apps/slide-deck/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Sprachwahl und Platzhalter kommen aus der code-kit-Engine (PROF-OBS-07); die Texte sind plugin-eigen.
 import { defineStrings, getLang, pickLang, setLang, t as kitT, type Lang } from "../../kit/i18n";
 export { getLang, pickLang, setLang, type Lang };
@@ -49,6 +49,7 @@ const EN: Dict = {
   "source.default": "from default",
   "source.unsaved": "unsaved",
   "notice.themeSet": "Set theme \"{0}\" for this note",
+  "notice.themeNotSet": "The theme could not be set for this note: {0}",
   "notice.themeExported": "Exported theme to {0}",
   "settings.openFolder.name": "Open themes folder",
   "settings.openFolder.desc": "Reveal the folder in your system file manager, then drop .css files in",
@@ -78,6 +79,7 @@ const EN: Dict = {
   "deck.accept.replace": "Replace deck note",
   "deck.accept.changed": "the deck note has changed in the meantime",
   "deck.accept.gone": "the deck note is gone",
+  "deck.accept.unread": "the deck note could not be read when this version came back; bring it back again or save it as a new note",
   "cmd.insertImageSlot": "Insert image slot",
   "deck.modal.model": "Model",
   "deck.modal.slideCount": "Target slides",
@@ -202,6 +204,7 @@ const DE: Dict = {
   "source.default": "aus Standard",
   "source.unsaved": "ungespeichert",
   "notice.themeSet": 'Theme „{0}" für diese Notiz gesetzt',
+  "notice.themeNotSet": "Das Theme ließ sich für diese Notiz nicht setzen: {0}",
   "notice.themeExported": "Theme nach {0} exportiert",
   "settings.openFolder.name": "Themen-Ordner öffnen",
   "settings.openFolder.desc": "Öffnet den Ordner im System-Dateimanager; dort .css-Dateien reinlegen",
@@ -231,6 +234,7 @@ const DE: Dict = {
   "deck.accept.replace": "Deck-Notiz ersetzen",
   "deck.accept.changed": "die Deck-Notiz wurde inzwischen geändert",
   "deck.accept.gone": "die Deck-Notiz ist weg",
+  "deck.accept.unread": "die Deck-Notiz ließ sich beim Zurückholen dieser Fassung nicht lesen; hol sie noch einmal zurück oder speichere sie als neue Notiz",
   "cmd.insertImageSlot": "Bildplatz einfügen",
   "deck.modal.model": "Modell",
   "deck.modal.slideCount": "Zielfolienzahl",

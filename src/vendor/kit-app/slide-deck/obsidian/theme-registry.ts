@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.167.0, src/apps/slide-deck/obsidian/theme-registry.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.168.0, src/apps/slide-deck/obsidian/theme-registry.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { type App } from "obsidian";
 import { mergeThemes, listThemes, resolveTheme, type ThemeEntry, type ThemeRegistry } from "../../../deck-core/pure/presets";
 import { builtinThemeEntries, userThemeEntry } from "../../../deck-core/pure/deck-css";
@@ -48,6 +48,12 @@ export function statedTheme(fm: Record<string, unknown> | null | undefined): { k
     if (typeof key === "string" && key.trim() !== "") return { key, property };
   }
   return null;
+}
+
+/** Wohin „Theme setzen“ schreibt: dorthin, woher gelesen wird, sonst nach `theme`. Eine Liste, ein Objekt oder eine Zahl in `theme` ist eine eigene Eigenschaft der Notiz und bleibt stehen. */
+export function themePropertyToSet(fm: Record<string, unknown> | null | undefined): string {
+  const own = fm?.theme;
+  return statedTheme(fm)?.property ?? (own === undefined || own === null || typeof own === "string" ? "theme" : DECK_THEME_FRONTMATTER);
 }
 
 /** Ein Obsidian-Theme (aktiv oder installiert); seine Werte werden erst beim Bauen gelesen. */

@@ -1,11 +1,17 @@
-// vendored from obsidian-kit@0.167.0, src/vendor/deck-core/pure/presets/index.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-// vendored from deck-core@0.19.0, src/pure/presets/index.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
+// vendored from obsidian-kit@0.168.0, src/vendor/deck-core/pure/presets/index.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from deck-core@0.20.2, src/pure/presets/index.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
 import { kamiPreset } from "./kami";
 import { koganePreset } from "./kogane";
 import { sumiPreset } from "./sumi";
 import { kairoPreset } from "./kairo";
 import { kurenaiPreset } from "./kurenai";
 import { crimsonDark, crimsonDarkLc, crimsonLight, crimsonLightLc } from "./crimson";
+import { swissGridPreset } from "./styles/swiss-grid";
+import { broadsheetPreset } from "./styles/broadsheet";
+import { workshopPreset } from "./styles/workshop";
+import { blueprintPreset } from "./styles/blueprint";
+import { stagePreset } from "./styles/stage";
+import { posterPreset } from "./styles/poster";
 import { listThemes as listEntries, resolveTheme as resolveEntry } from "../vendor/code-kit/theme-registry";
 
 /** The merge rule lives in code-kit; deck-core binds its own order, aliases and fallback below. */
@@ -18,8 +24,11 @@ export interface Preset {
   label: string;
   baseFontPx: number;
   tokens: Record<string, string>;
-  /** Optional character/atmosphere CSS appended after the token block.
-   *  MUST NOT set font-size/font-family/letter-spacing/margins — the scale is token-only. */
+  /** Optional `@font-face` rules (data: URLs) in front of the tokens: a title font that travels with the preset. */
+  fontCss?: string;
+  /** Optional CSS appended after the token block. In the colour presets it carries character and atmosphere only and
+   *  MUST NOT set font-size/font-family/letter-spacing/margins — the scale is token-only. The style presets in
+   *  `styles/` differ in layout, not just in colour, and shape single layouts here. */
   extraCss?: string;
   hljs: string;
   mermaid: MermaidTheme;
@@ -30,6 +39,9 @@ export const PRESETS: Record<string, Preset> = {
   // Crimson (Marp-Import, Ebene A: Farben/Fonts/Atmosphäre — Skala/Rhythmus bleibt global).
   "crimson-dark": crimsonDark, "crimson-dark-lc": crimsonDarkLc,
   "crimson-light": crimsonLight, "crimson-light-lc": crimsonLightLc,
+  // Style presets: own type and layout, not another colour of the same page.
+  "swiss-grid": swissGridPreset, broadsheet: broadsheetPreset, workshop: workshopPreset,
+  blueprint: blueprintPreset, stage: stagePreset, poster: posterPreset,
 };
 
 /** Legacy 0.4.x keys resolve silently to their nordstern successor. */
@@ -95,7 +107,7 @@ export type ThemeRegistry = Map<string, ThemeEntry>;
  *  and something has to tell the DOM probe which names to resolve. Kept in step with the
  *  function by a test, not by memory. */
 export const MERMAID_TOKENS = [
-  "--sd-font", "--sd-fg", "--sd-muted", "--sd-surface", "--sd-code-bg", "--sd-bg",
+  "--sd-font", "--sd-diagram-font", "--sd-fg", "--sd-muted", "--sd-surface", "--sd-code-bg", "--sd-bg",
 ] as const;
 
 /** Map preset tokens onto mermaid themeVariables so diagrams speak the theme
@@ -106,7 +118,9 @@ export function mermaidVarsFor(tokens: Record<string, string>): Record<string, s
   const surface = tokens["--sd-surface"] ?? tokens["--sd-code-bg"] ?? "#f4f6f8";
   const bg = tokens["--sd-bg"] ?? surface;
   return {
-    fontFamily: tokens["--sd-font"] ?? "sans-serif",
+    // Mermaid measures its labels in the host document, where an embedded preset font is not loaded:
+    // such a preset names a system font for diagrams.
+    fontFamily: tokens["--sd-diagram-font"] ?? tokens["--sd-font"] ?? "sans-serif",
     primaryColor: surface, primaryTextColor: fg, primaryBorderColor: muted,
     lineColor: muted, textColor: fg,
     secondaryColor: surface, tertiaryColor: bg,

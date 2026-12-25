@@ -1,5 +1,5 @@
-// vendored from obsidian-kit@0.167.0, src/vendor/deck-core/pure/geometry.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-// vendored from deck-core@0.19.0, src/pure/geometry.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
+// vendored from obsidian-kit@0.168.0, src/vendor/deck-core/pure/geometry.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from deck-core@0.20.2, src/pure/geometry.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
 import type { Aspect } from "./slide-model";
 export interface SlideGeometry { width: number; height: number; }
 export function geometryFor(aspect: Aspect): SlideGeometry {
