@@ -4,6 +4,38 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 ## [Unreleased]
 
+### Added
+
+- Six new built-in themes with a typeface and layout of their own: `swiss-grid`, `broadsheet`, `workshop`, `blueprint`, `stage` and `poster`. Fonts are embedded, nothing is loaded from the web.
+- Your own themes can set more: title alignment and case, bullets, corner radius, section slides, callout colours and the diagram font. The first letter of a column can be styled with `.sd-initial`.
+- Export a presentation as one self-contained HTML file: step through the slides with keys or taps. It loads nothing from outside, and comments in the note are not written into the file.
+- Use the active or any installed Obsidian theme for a deck. A note's `deck-theme` property goes before `theme`, and an unknown theme name is reported.
+- The “Generate” tab shows the new deck as a result with a slide preview first and writes it only when you press a button. You can ask for changes to a result, and a run survives closing the sidebar.
+- Before a deck is replaced, the old one is saved. To bring it back, open the deck note and select “Versions” in the “Generate” tab.
+- Request history, off by default: keeps earlier requests and results as files in a vault folder.
+- The system prompt of the deck generator can be replaced in the settings, and the layout of the settings can be chosen.
+- Command “Open sidebar”.
+
+### Changed
+
+- Slides with a cover image look different: the lower half of the picture is darker and the header has a dark background, so that title, header and footer stay readable.
+- If the deck note was edited since the run started, “Replace deck note” writes nothing and says why. Before, the new deck went into a copy.
+- Generated decks can contain bar charts (`bars`).
+- While you type, the preview waits before it loads a new web address.
+- All built-in themes reach a contrast of 4.5:1 for normal text and at least 3:1 for large text.
+
+### Fixed
+
+- The raw text of an empty image slot is no longer translucent.
+- Images embedded as `![[image.png#x]]` are found, and images in columns load even if stray backticks stand before them.
+- Formulas inside Mermaid nodes are no longer cut off in the preview, in exported images and in the HTML file.
+- The export buttons wrap in a narrow sidebar, and the settings page no longer scrolls sideways on phones.
+
+### Security
+
+- Requests to a model server no longer follow a redirect to another address. Before, your text and the API key could be sent on to that address. A server entered as `http://` that redirects to `https://` is now refused: enter the `https://` address.
+- On phones and tablets, a server that needs an API key must now allow CORS. Without a key nothing changes there.
+
 ## [0.32.1] — 2026-12-23
 
 ### Changed
