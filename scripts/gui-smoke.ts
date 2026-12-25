@@ -279,6 +279,8 @@ const HT_MD = `---\ntheme: kami\n---\n\n# Bild\n\n![[${HT_BILD}]]\n\n---\n\n# Ab
 const FO1_NAME = "FO1 Formel und Mermaid-Diagramm mit Formel in der Vorschau: gesetzt, KaTeX-Schrift geladen, kein Fehler, im Diagramm nichts abgeschnitten";
 const FO2_NAME = "FO2 Dieselben Folien in der HTML-Datei: Formel gesetzt, KaTeX-Schriften als data:, Diagramm mit Formel als SVG, kein Rohtext";
 const FO3_NAME = "FO3 Dieselben Folien im Bilder-Export: zwei PNG, keines leer";
+const FO4_NAME = "FO4 In der HTML-Datei schneidet kein Kasten eine Formel im Diagramm ab, auch wenn der Browser sie um ein Fuenftel groesser setzt";
+const FO5_NAME = "FO5 Im PDF stehen die Formeln im Diagramm so vollstaendig wie im Bilder-Export: gleich viele Zeichen, jedes gleich gross (auf 3 px bei 2560 px Breite)";
 const FO_NOTE = "smoke-formel.md";
 const FO_MD = "---\ntheme: kami\n---\n\n# Formel\n\n$$\n\\int_0^1 x^2 \\, dx = \\frac{1}{3}\n$$\n\nIm Satz: $a^2 + b^2 = c^2$\n\n---\n\n# Diagramm mit Formel\n\n```mermaid\nflowchart LR\n  A[\"$$x^2 + y^2$$\"] --> B[\"$$\\\\frac{a}{b}$$\"]\n```\n";
 /** ER — „Deck-Notiz ersetzen“ mit den Ständen der Datei (Kit `note-edit`, `file-snapshot`, `snapshot-browser`). */
@@ -399,6 +401,8 @@ const ABSCHNITT_PUNKTE: Record<string, readonly string[]> = {
     FO1_NAME,
     FO2_NAME,
     FO3_NAME,
+    FO4_NAME,
+    FO5_NAME,
     PS1_NAME,
     BE1_NAME,
   ],
@@ -1762,7 +1766,26 @@ function legeAb(name: string, inhalt: string | Buffer): void {
   writeFileSync(join(dir, name), inhalt);
 }
 
-/** FO1 bis FO3: eine Notiz mit einer Formel-Folie und einem Diagramm, dessen Knoten Formeln tragen. */
+/** Scheitert das Druckmodul (bis zu 60 s Frist), faellt der PDF-Export auf `window.print()` zurueck: der modale Dialog friert den Renderer ein und
+ *  reisst alle folgenden Abschnitte mit (Testreihe 195: G3 bis G16 ungemessen). `print` wird deshalb in jedem Rahmen nur gezaehlt; der Aufruf
+ *  des Exports bekommt eine Frist ueber der des Moduls. Zurueckgestellt wird am Ende des Laufs. */
+async function zaehleDruckdialoge(cdp: Cdp): Promise<void> {
+  await cdp.evaluate(`
+    if (!globalThis.__sdDruckOrig) {
+      const d = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, "contentWindow");
+      globalThis.__sdDruckOrig = d;
+      globalThis.__sdDruck = 0;
+      Object.defineProperty(HTMLIFrameElement.prototype, "contentWindow", { configurable: true, enumerable: d.enumerable, get() {
+        const w = d.get.call(this);
+        if (w) { try { w.print = () => { globalThis.__sdDruck++; }; } catch {} }
+        return w;
+      } });
+    }
+    return true;
+  `);
+}
+
+/** FO1 bis FO5: eine Notiz mit einer Formel-Folie und einem Diagramm, dessen Knoten Formeln tragen. */
 async function pruefeFormeln(cdp: Cdp, zielOrdner: string, leere: (ordner: string) => Promise<void>): Promise<void> {
   const stamm = FO_NOTE.replace(/\.md$/, "");
   await cdp.evaluate(`
@@ -1786,10 +1809,15 @@ async function pruefeFormeln(cdp: Cdp, zielOrdner: string, leere: (ordner: strin
       const a = f.getBoundingClientRect(), b = f.querySelector("math").getBoundingClientRect();
       return Math.round(Math.max(b.right - a.right, b.bottom - a.bottom, a.left - b.left, a.top - b.top) * 10) / 10;
     });
+    const s = folien[1].getBoundingClientRect();
+    const orte = [...folien[1].querySelectorAll("svg foreignObject")].filter((f) => f.querySelector("math")).map((f) => {
+      const r = f.getBoundingClientRect();
+      return { l: (r.left - s.left) / s.width, t: (r.top - s.top) / s.height, b: r.width / s.width, h: r.height / s.height };
+    });
     const schriften = [...doc.fonts].filter((f) => /KaTeX/.test(f.family) && f.status === "loaded").length;
-    return { satz, knoten, schriften, fehler: doc.querySelectorAll(".katex-error, .sd-mermaid-error").length, roh: /\\$\\$/.test(folien.map((f) => f.innerText).join(" ")) };
+    return { satz, knoten, orte, schriften, fehler: doc.querySelectorAll(".katex-error, .sd-mermaid-error").length, roh: /\\$\\$/.test(folien.map((f) => f.innerText).join(" ")) };
   `;
-  const vor = await pollUntil<{ satz: number[]; knoten: number[]; schriften: number; fehler: number; roh: boolean }>(cdp, lies, 40_000, 500);
+  const vor = await pollUntil<{ satz: number[]; knoten: number[]; orte: { l: number; t: number; b: number; h: number }[]; schriften: number; fehler: number; roh: boolean }>(cdp, lies, 40_000, 500);
   record(FO1_NAME,
     vor !== null && vor.satz.length === 2 && vor.satz.every((n) => n > 8) && vor.knoten.length === 2 && vor.knoten.every((n) => n <= 1) && vor.schriften > 0 && vor.fehler === 0 && !vor.roh,
     vor === null ? `keine zwei Folien mit Formel im Diagramm · ${await diagnose(cdp)}`
@@ -1797,6 +1825,8 @@ async function pruefeFormeln(cdp: Cdp, zielOrdner: string, leere: (ordner: strin
   if (process.env.SMOKE_SHOT_DIR) {
     const box = await boxOf(cdp, "iframe.sd-deck-iframe", 4);
     if (box) await capture(cdp, box).then((b) => { legeAb("fo1-vorschau.png", b); }).catch(() => undefined);
+    await cdp.evaluate(`document.querySelector("iframe.sd-deck-iframe")?.contentDocument?.querySelectorAll(".sd-slide")[1]?.scrollIntoView({ block: "start" }); await new Promise((r) => setTimeout(r, 400)); return true;`);
+    if (box) await capture(cdp, box).then((b) => { legeAb("fo1-diagramm.png", b); }).catch(() => undefined);
   }
 
   const htPfad = `${zielOrdner}/${stamm}.html`;
@@ -1816,6 +1846,37 @@ async function pruefeFormeln(cdp: Cdp, zielOrdner: string, leere: (ordner: strin
   const fern = /\b(?:src|href)="(?:https?:)?\/\//i.test(html ?? "");
   record(FO2_NAME, html !== null && formeln === 2 && imDiagramm === 2 && schriftDaten > 0 && !fern && !(html ?? "").includes("```mermaid"),
     html === null ? `keine Datei "${htPfad}" · ${await notices(cdp) || "keine Meldung"}` : `${html.length} Zeichen · Formeln ${formeln} (erwartet 2) · im Diagramm ${imDiagramm} (erwartet 2), Ueberlauf der Kaesten sichtbar: ${ueberlauf} · KaTeX-Schriften als data: ${schriftDaten} · Fernverweis ${fern}`);
+
+  // FO4 — der Kasten ist in Obsidian gemessen und steht fest in der Datei. Ein anderer Browser setzt dieselbe Formel hoeher; das stellt der Punkt nach, statt einen zweiten Browser zu starten.
+  if (html === null) bilanz.unmeasured(FO4_NAME, "keine HTML-Datei");
+  else {
+    const kaesten = await cdp.evaluate<{ hoch: number; ab: number; gross: number; schneidet: boolean }[]>(`
+      const f = document.createElement("iframe");
+      f.setAttribute("sandbox", "allow-same-origin");
+      f.style.cssText = "position:fixed;left:0;top:0;width:1280px;height:720px;border:0;visibility:hidden";
+      document.body.appendChild(f);
+      try {
+        const text = await app.vault.adapter.read(${JSON.stringify(htPfad)});
+        await new Promise((r) => { f.addEventListener("load", r, { once: true }); f.srcdoc = text; setTimeout(r, 8000); });
+        const doc = f.contentDocument, stil = (e) => f.contentWindow.getComputedStyle(e);
+        await doc.fonts.ready;
+        const alle = [...doc.querySelectorAll(".sd-mermaid foreignObject")].filter((k) => k.querySelector("math"));
+        // Die Datei zeigt eine Folie zur Zeit: die mit dem Diagramm sichtbar machen, sonst hat der Kasten keine Groesse.
+        for (let e = alle[0]; e && e !== doc.documentElement; e = e.parentElement) if (stil(e).display === "none") e.style.setProperty("display", "block", "important");
+        return alle.map((k) => {
+          const m = k.querySelector("math"), hoch = Number(k.getAttribute("height"));
+          const mass = () => { const a = k.getBoundingClientRect(), b = m.getBoundingClientRect(); return Math.round(Math.max(b.right - a.right, b.bottom - a.bottom) / (a.height / hoch) * 10) / 10; };
+          const ab = mass();
+          m.style.setProperty("font-size", "1.2em", "important");
+          return { hoch: Math.round(hoch * 10) / 10, ab, gross: mass(), schneidet: stil(k).overflow !== "visible" };
+        });
+      } finally { f.remove(); }
+    `);
+    const detail = kaesten.map((k) => `Kasten ${k.hoch} px hoch, Formel ${k.ab} px darueber, vergroessert ${k.gross} px, ${k.schneidet ? "SCHNEIDET AB" : "zeigt den Ueberstand"}`).join(" · ");
+    // Ragt die vergroesserte Formel nicht heraus, hat der Punkt nichts gemessen.
+    if (kaesten.length !== 2 || !kaesten.every((k) => k.gross > 1)) bilanz.unmeasured(FO4_NAME, `Vorbedingung verfehlt: ${kaesten.length} Kaesten mit Formel (erwartet 2) · ${detail}`);
+    else record(FO4_NAME, kaesten.every((k) => !k.schneidet), detail);
+  }
 
   const ordner = `${zielOrdner}/${stamm}`;
   await leere(ordner);
@@ -1844,6 +1905,70 @@ async function pruefeFormeln(cdp: Cdp, zielOrdner: string, leere: (ordner: strin
   for (const [i, p] of (png ?? []).entries()) legeAb(`fo3-bild-${i + 1}.png`, Buffer.from(p.b64, "base64"));
   record(FO3_NAME, png !== null && png.length === 2 && png.every((p) => p.farben >= 4),
     png === null ? `keine zwei PNG unter "${ordner}" · ${await notices(cdp) || "keine Meldung"}` : png.map((p) => `${p.name}: ${Math.round(p.b64.length * 0.75)} Bytes, ${p.farben} Farbstufen in der Mitte`).join(" · "));
+
+  // FO5 — dieselbe Folie aus dem PDF gerastert und Zeichen fuer Zeichen gegen das PNG gehalten: ist eines abgeschnitten, ist es kleiner oder fehlt.
+  // Die Lage zaehlt nicht: der Druck setzt die Zeichen ohne Rundung auf ganze Pixel, ihr Abstand wandert um einige Pixel (gemessen 2026-12-25: 5 px bei 2560).
+  const pdfPfad = `${zielOrdner}/${stamm}.pdf`;
+  await cdp.evaluate(`if (await app.vault.adapter.exists(${JSON.stringify(pdfPfad)})) await app.vault.adapter.remove(${JSON.stringify(pdfPfad)}); return true;`);
+  await clearNotices(cdp);
+  await openPreview(cdp, FO_NOTE);
+  await zaehleDruckdialoge(cdp);
+  await cdp.evaluate(`await app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}].exportPdf(); return true;`, { timeoutMs: 150_000 });
+  const pdf64 = await pollUntil<string | null>(cdp, `
+    const a = app.vault.adapter;
+    if (!(await a.exists(${JSON.stringify(pdfPfad)}))) return null;
+    const u8 = new Uint8Array(await a.readBinary(${JSON.stringify(pdfPfad)}));
+    if (u8.length < 4096) return null;
+    let s = ""; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode(...u8.subarray(i, i + 0x8000));
+    return btoa(s);
+  `, 60_000, 1000);
+  if (!pdf64) { record(FO5_NAME, false, `keine Datei "${pdfPfad}" · ${await notices(cdp) || "keine Meldung"}`); return; }
+  if (!erzeugtePfade.includes(zielOrdner)) erzeugtePfade.push(zielOrdner);
+  legeAb("fo5-export.pdf", Buffer.from(pdf64, "base64"));
+  const bildPng = png?.[1]?.b64;
+  if (!bildPng || !vor || vor.orte.length !== 2) { bilanz.unmeasured(FO5_NAME, "ohne das PNG der zweiten Folie oder die Lage der Formeln fehlt der Vergleich"); return; }
+  let seite: Buffer;
+  try { seite = execFileSync("pdftoppm", ["-png", "-r", "192", "-f", "2", "-l", "2", "-singlefile", "-"], { input: Buffer.from(pdf64, "base64"), maxBuffer: 64 * 1024 * 1024 }); }
+  catch (e) { bilanz.unmeasured(FO5_NAME, `pdftoppm rastert die zweite Seite nicht: ${String((e as Error).message).slice(0, 160)}`); return; }
+  legeAb("fo5-seite-2.png", seite);
+  type Zeichen = { x: number; y: number; b: number; h: number; menge: number };
+  const [ausPdf, ausPng] = await cdp.evaluate<[Zeichen[][], Zeichen[][]]>(`
+    const orte = ${JSON.stringify(vor.orte)};
+    const miss = async (b64) => {
+      const bmp = await createImageBitmap(new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], { type: "image/png" }));
+      const c = document.createElement("canvas"); c.width = 2560; c.height = 1440;
+      const x = c.getContext("2d"); x.drawImage(bmp, 0, 0, 2560, 1440);
+      return orte.map((o) => {
+        // Ein Rand um den Kasten, kleiner als der Abstand zur Knotenlinie: was ueber den Kasten ragt, gehoert mit zur Formel.
+        const rand = Math.round(o.h * 1440 * 0.3), x0 = Math.round(o.l * 2560) - rand, y0 = Math.round(o.t * 1440) - rand;
+        const b = Math.round(o.b * 2560) + 2 * rand, h = Math.round(o.h * 1440) + 2 * rand;
+        const d = x.getImageData(x0, y0, b, h).data, offen = new Uint8Array(b * h);
+        for (let i = 0; i < b * h; i++) offen[i] = Math.abs(d[i * 4] - d[0]) + Math.abs(d[i * 4 + 1] - d[1]) + Math.abs(d[i * 4 + 2] - d[2]) > 200 ? 1 : 0;
+        // Ein Zeichen ist ein zusammenhaengender Fleck.
+        const zeichen = [];
+        for (let start = 0; start < b * h; start++) {
+          if (!offen[start]) continue;
+          offen[start] = 0;
+          const stapel = [start]; let l = b, r = -1, t = h, u = -1, menge = 0;
+          while (stapel.length > 0) {
+            const i = stapel.pop(), xx = i % b, yy = (i - xx) / b;
+            menge++; if (xx < l) l = xx; if (xx > r) r = xx; if (yy < t) t = yy; if (yy > u) u = yy;
+            for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+              const nx = xx + dx, ny = yy + dy;
+              if (nx >= 0 && nx < b && ny >= 0 && ny < h && offen[ny * b + nx]) { offen[ny * b + nx] = 0; stapel.push(ny * b + nx); }
+            }
+          }
+          if (menge >= 40) zeichen.push({ x: l + x0, y: t + y0, b: r - l + 1, h: u - t + 1, menge });
+        }
+        return zeichen.sort((p, q) => p.x - q.x || p.y - q.y);
+      });
+    };
+    return [await miss(${JSON.stringify(seite.toString("base64"))}), await miss(${JSON.stringify(bildPng)})];
+  `, { timeoutMs: 60_000 });
+  const gleich = (p: Zeichen, q: Zeichen): boolean => Math.abs(p.b - q.b) <= 3 && Math.abs(p.h - q.h) <= 3 && p.menge > q.menge * 0.85 && p.menge < q.menge * 1.15;
+  const text5 = ausPng.map((bild, i) => `Formel ${i + 1}: ${bild.length} Zeichen im Bild (${bild.map((z) => `${z.b}x${z.h}`).join(" ")}), ${ausPdf[i]!.length} im PDF (${ausPdf[i]!.map((z) => `${z.b}x${z.h}`).join(" ")})`).join(" · ");
+  if (ausPng.length !== 2 || ausPng[0]!.length !== 5 || ausPng[1]!.length !== 3) bilanz.unmeasured(FO5_NAME, `Vorbedingung verfehlt, im Bild stehen nicht 5 und 3 Zeichen: ${text5}`);
+  else record(FO5_NAME, ausPng.every((bild, i) => bild.length === ausPdf[i]!.length && bild.every((z, k) => gleich(ausPdf[i]![k]!, z))), text5);
 }
 
 const exportSektion: Section = {
@@ -1892,22 +2017,7 @@ const exportSektion: Section = {
         return true;
       `);
       await clearNotices(cdp);
-      // Scheitert das Druckmodul (bis zu 60 s Frist), faellt der Export auf `window.print()` zurueck: der modale Dialog friert den
-      // Renderer ein und reisst alle folgenden Abschnitte mit (Testreihe 195: G3 bis G16 ungemessen). `print` wird deshalb in jedem
-      // Rahmen nur gezaehlt, und der Aufruf bekommt eine Frist ueber der des Moduls.
-      await cdp.evaluate(`
-        if (!globalThis.__sdDruckOrig) {
-          const d = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, "contentWindow");
-          globalThis.__sdDruckOrig = d;
-          globalThis.__sdDruck = 0;
-          Object.defineProperty(HTMLIFrameElement.prototype, "contentWindow", { configurable: true, enumerable: d.enumerable, get() {
-            const w = d.get.call(this);
-            if (w) { try { w.print = () => { globalThis.__sdDruck++; }; } catch {} }
-            return w;
-          } });
-        }
-        return true;
-      `);
+      await zaehleDruckdialoge(cdp);
       await cdp.evaluate(`await app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}].exportPdf(); return true;`, { timeoutMs: 150_000 });
       const b64 = await pollUntil<string | null>(cdp, `
         const adapter = app.vault.adapter;
