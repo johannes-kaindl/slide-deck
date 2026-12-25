@@ -294,6 +294,14 @@ const ER4_NAME = "ER4 Ergebnis aus dem Verlauf als Ausgangslage: eine Handaender
 const A9_NAME = "A9 Tippen in der offenen Notiz: die Folie zeigt es von selbst, ohne Refresh, der Fokus bleibt im Editor und kein Bild ist leer";
 const A10_NAME = "A10 Die Scrollstelle der Vorschau bleibt beim Mitlaufen stehen";
 const A11_NAME = "A11 Zugeklappte Seitenleiste: eine Aenderung von aussen zeichnet nichts und erscheint beim Aufklappen";
+const A12_NAME = "A12 deck-theme geht vor theme, ohne deck-theme gilt theme";
+const A13_NAME = "A13 Installiertes Obsidian-Theme im Dropdown faerbt die Folie mit seinen Werten";
+/** Pruefling fuer A12: beide Eigenschaften nennen verschiedene Themes. */
+const WAHL_NOTE = "Smoke Theme choice.md";
+const WAHL_MD = "---\ntheme: kami\ndeck-theme: kogane\n---\n\n# Theme choice\n\nText\n";
+/** Pruefling fuer A13: ein Obsidian-Theme mit Farben, die keine Vorlage traegt; nur fuer den Punkt im Vault. */
+const PROBE_THEME = "Smoke Probe";
+const PROBE_BG = "rgb(10, 92, 58)", PROBE_FG = "rgb(250, 240, 210)";
 const LIVE_NOTE = "smoke-mitlaufen.md";
 const LIVE_WORT = "mitlaufend";
 /** Jede dritte Folie traegt ein Diagramm: ein reines Textdeck zeichnet in einem Bild, und eine leere Flaeche zwischen altem und neuem Deck fiele nicht auf (Gegenprobe 2026-12-23). */
@@ -358,7 +366,7 @@ const ABSCHNITT_PUNKTE: Record<string, readonly string[]> = {
     "A6 Overflow-Folie traegt den roten Streifen, Warnzeile den Schwere-Namen als title",
     "A7 Theme-Dropdown wirkt sofort und laesst die Notiz in Ruhe",
     "A8 Eigener Layoutname: Hinweiszeile (info), aber kein Streifen an der Folie",
-    A9_NAME, A10_NAME, A11_NAME,
+    A9_NAME, A10_NAME, A11_NAME, A12_NAME, A13_NAME,
   ],
   mermaid: [
     "M1 Ordner-Theme faerbt das Diagramm ueber seine Tokens",
@@ -864,8 +872,77 @@ const vorschau: Section = {
     );
 
     await vorschauLaeuftMit(cdp);
+    await themeWahl(cdp);
   },
 };
+
+interface Gezeigt { wahl: string; bg: string; fg: string; option: boolean }
+
+/** Was die Vorschau gerade zeigt: Wert des Dropdowns und die Farben der ersten Folie. */
+const GEZEIGT = `
+  ${DECK_DOC}
+  const select = leaf && leaf.view.containerEl.querySelector("select.sd-toolbar-theme");
+  const folie = deck && deck.querySelector(".sd-slide");
+  const stil = folie ? getComputedStyle(folie) : null;
+  return { wahl: select ? select.value : "", bg: stil ? stil.backgroundColor : "", fg: stil ? stil.color : "",
+    option: Boolean(select && [...select.options].some((o) => o.value === ${JSON.stringify(`obsidian:${PROBE_THEME}`)})) };
+`;
+
+/** A12 und A13: woher das Theme einer Notiz kommt. Jeder Punkt traegt seine Gegenprobe selbst: A12 nimmt `deck-theme` wieder heraus, A13 liest dieselbe Notiz vor der Wahl. */
+async function themeWahl(cdp: Cdp): Promise<void> {
+  const schreibe = (text: string): Promise<boolean> => cdp.evaluate<boolean>(`
+    const da = app.vault.getAbstractFileByPath(${JSON.stringify(WAHL_NOTE)});
+    if (da) await app.vault.modify(da, ${JSON.stringify(text)}); else await app.vault.create(${JSON.stringify(WAHL_NOTE)}, ${JSON.stringify(text)});
+    await new Promise((r) => setTimeout(r, 800));
+    return !da;
+  `);
+  if (await schreibe(WAHL_MD)) erzeugtePfade.push(WAHL_NOTE);
+  await openPreview(cdp, WAHL_NOTE);
+  const mit = await cdp.evaluate<Gezeigt>(GEZEIGT);
+  await schreibe(WAHL_MD.replace("deck-theme: kogane\n", ""));
+  await openPreview(cdp, WAHL_NOTE);
+  const ohne = await cdp.evaluate<Gezeigt>(GEZEIGT);
+  record(
+    A12_NAME,
+    mit.wahl === "kogane" && ohne.wahl === "kami" && mit.bg !== "" && ohne.bg !== "" && mit.bg !== ohne.bg,
+    `theme: kami mit deck-theme: kogane → "${mit.wahl}" ${mit.bg} · ohne deck-theme → "${ohne.wahl}" ${ohne.bg}`,
+  );
+
+  const ordner = JSON.stringify(PROBE_THEME);
+  try {
+    await cdp.evaluate(`
+      const dir = app.vault.configDir + "/themes/" + ${ordner};
+      await app.vault.adapter.mkdir(dir);
+      await app.vault.adapter.write(dir + "/manifest.json", JSON.stringify({ name: ${ordner}, version: "1.0.0", minAppVersion: "1.0.0", author: "Smoke" }));
+      await app.vault.adapter.write(dir + "/theme.css", ".theme-light, .theme-dark { --background-primary: ${PROBE_BG}; --text-normal: ${PROBE_FG}; }");
+      return true;
+    `);
+    await refreshThemes(cdp);
+    await cdp.evaluate(`
+      ${DECK_DOC}
+      const select = leaf.view.containerEl.querySelector("select.sd-toolbar-theme");
+      select.value = ${JSON.stringify(`obsidian:${PROBE_THEME}`)};
+      select.dispatchEvent(new Event("change"));
+      return true;
+    `);
+    await pollUntil<boolean>(cdp, `${GEZEIGT.replace("return {", "const g = {")} return g.bg === ${JSON.stringify(PROBE_BG)};`, 8_000, 250);
+    const probe = await cdp.evaluate<Gezeigt>(GEZEIGT);
+    record(
+      A13_NAME,
+      probe.option && probe.bg === PROBE_BG && probe.fg === PROBE_FG && ohne.bg !== PROBE_BG,
+      `im Dropdown: ${probe.option} · Folie ${probe.bg} / ${probe.fg} (erwartet ${PROBE_BG} / ${PROBE_FG}) · vorher ${ohne.bg}`,
+    );
+  } finally {
+    // Nur der eigene Ordner und nur die zwei Dateien daraus: steht noch etwas darin, bleibt er stehen.
+    await cdp.evaluate(`
+      const dir = app.vault.configDir + "/themes/" + ${ordner};
+      for (const f of ["manifest.json", "theme.css"]) if (await app.vault.adapter.exists(dir + "/" + f)) await app.vault.adapter.remove(dir + "/" + f);
+      if (await app.vault.adapter.exists(dir)) await app.vault.adapter.rmdir(dir, false);
+      return true;
+    `);
+    await refreshThemes(cdp);
+  }
+}
 
 interface Mitlauf {
   ms: number | null; gespeichert: boolean | null; titel: string; fokus: boolean; eingaben: number;
