@@ -45,7 +45,7 @@ Turn a Markdown note into a slide deck and export it to PDF, a PNG image series 
 
 **The note and its projection.** The deck renders in a side panel and carries the toolbar: theme picker, where the active theme comes from, and the export buttons.
 
-<img width="820" alt="Obsidian with the note on the left and the Slide Deck preview on the right, showing the theme picker, the from-frontmatter source label, PDF and image export buttons, and slides with a running header and page indicator" src="https://raw.githubusercontent.com/johannes-kaindl/slide-deck/main/docs/images/preview-pane.png">
+<img width="820" alt="Obsidian with the note on the left and the Slide Deck preview on the right, showing the theme picker, the from-frontmatter source label, export buttons for PDF, images and HTML, and slides with a running header and page indicator" src="https://raw.githubusercontent.com/johannes-kaindl/slide-deck/main/docs/images/preview-pane.png">
 
 **Fifteen built-in themes.** Nine share one structure: the same slide in each, only colour, type and accent change.
 

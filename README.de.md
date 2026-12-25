@@ -43,7 +43,7 @@ Eine Markdown-Notiz in eine Präsentation verwandeln und als PDF, PNG-Bilderseri
 
 **Die Notiz und ihre Projektion.** Das Deck rendert in einem Seitenpanel und bringt die Werkzeugleiste mit: Theme-Auswahl, Herkunft des aktiven Themes, die Export-Knöpfe.
 
-<img width="820" alt="Obsidian mit der Notiz links und der Slide-Deck-Vorschau rechts: Theme-Auswahl, Herkunftszeile from frontmatter, Export-Knöpfe für PDF und Bilder, Folien mit laufender Kopfzeile und Seitenanzeige" src="https://raw.githubusercontent.com/johannes-kaindl/slide-deck/main/docs/images/preview-pane.png">
+<img width="820" alt="Obsidian mit der Notiz links und der Slide-Deck-Vorschau rechts: Theme-Auswahl, Herkunftszeile from frontmatter, Export-Knöpfe für PDF, Bilder und HTML, Folien mit laufender Kopfzeile und Seitenanzeige" src="https://raw.githubusercontent.com/johannes-kaindl/slide-deck/main/docs/images/preview-pane.png">
 
 **Fünfzehn eingebaute Themes.** Neun teilen sich einen Aufbau: dieselbe Folie in jedem, nur Farbe, Schrift und Akzent ändern sich.
 

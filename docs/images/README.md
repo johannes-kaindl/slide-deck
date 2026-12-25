@@ -29,7 +29,7 @@ Weg A rendert durch **dieselbe Pipeline wie das Plugin** (`parseDeck` → `build
 | `overflow-warning.png` | feature | `README.md`, `README.de.md` | Fit-or-warn: die Warnzeile `#1 — Content overflows at the legibility floor — condense this slide.` über der rot markierten Folie. Der angeschnittene Text am unteren Folienrand ist **kein Zuschnittfehler**, sondern das `overflow:hidden` der Folie — genau der Zustand, den die Warnung meldet. |
 | `settings.png` | detail | `README.md`, `README.de.md` | Der vollständige Einstellungen-Tab inklusive der Liste aller gültigen Theme-Schlüssel und des KI-Abschnitts. Zu hoch für die Textspalte (H/B 4.31), deshalb als Vorschaubild aus `thumbs/` mit Klick auf die Vollauflösung. |
 
-⚠️ **`preview-pane.png` ist seit dem 2026-12-22 wieder englisch; die übrigen zwei Weg-B-Bilder zeigen seit dem 2026-09-20 eine DEUTSCHE Oberfläche** (Entscheidung Johannes bei der Neuaufnahme nach der Theme-Umbenennung). Der Vertrag verlangte bis dahin Englisch, weil `README.md` kanonisch englisch ist; das Umstellen ist app-weit (`obsidian.json` + `localStorage["language"]`) und kostet zwei zusätzliche Neustarts der Instanz, an der der Maintainer arbeitet. Die Abweichung steht hier, damit sie eine Entscheidung bleibt und nicht als Befund wiederkehrt: wer die drei Bilder das nächste Mal gegen eine englische Oberfläche aufnimmt, streicht diesen Absatz.
+Alle Bilder zeigen eine **englische** Oberfläche (die drei Weg-B-Bilder seit dem 2026-12-25 wieder), weil `README.md` die kanonische Fassung ist. Das Rezept nimmt in der Zweitinstanz auf und stellt die Sprache dort selbst.
 
 ## Aufnahme
 
