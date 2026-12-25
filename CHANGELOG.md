@@ -4,6 +4,8 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 ## [Unreleased]
 
+## [0.33.0] — 2026-12-25
+
 ### Added
 
 - Six new built-in themes with a typeface and layout of their own: `swiss-grid`, `broadsheet`, `workshop`, `blueprint`, `stage` and `poster`. Fonts are embedded, nothing is loaded from the web.
