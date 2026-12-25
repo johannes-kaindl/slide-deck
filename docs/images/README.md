@@ -21,7 +21,8 @@ Weg A rendert durch **dieselbe Pipeline wie das Plugin** (`parseDeck` → `build
 |---|---|---|---|
 | `hero-clip.webp` | hero-video | `README.md`, `README.de.md` | Der README-Clip aus clipwerk (`plugins/slide-deck`, gebaut mit `bin/plugin-stueck slide-deck`) aus der Aufnahme `tippen-zu-folie` (§ Store listing; Aufnahme-Commit `7c27a90`, Slide Deck 0.32.1, Obsidian 1.16.2): `## Project Stratos` wird getippt, der Titel erscheint auf der Folie, 528 ms nach der letzten Taste vollständig. Das Bild ist KI-erzeugt, die Unterschrift sagt es. 12 s. Jede Handlung wird angesagt, bevor sie geschieht. 1280 px breit, animiertes WebP. Nicht von `npm run shots` aufgenommen. |
 | `preview-pane.png` | feature | `README.md`, `README.de.md` | Obsidian mit der Notiz links und dem Hub rechts: Tab-Leiste (Vorschau · Erzeugen), Theme-Dropdown, Herkunftszeile, Refresh, Export-Knöpfe, Kopfzeile und Paginierung `1 / 5` auf den Folien. |
-| `themes.png` | feature | `README.md`, `README.de.md` | Alle **neun** eingebauten Themes als 3×3-Raster mit Namen: `kami`, `kogane`, `sumi`, `kairo`, `kurenai` und die vier `crimson`-Modi. Dieselbe Folie in jedem — nur Farbe, Schrift und Akzent unterscheiden sich. |
+| `themes.png` | feature | `README.md`, `README.de.md` | Die **neun** eingebauten Themes mit gemeinsamem Aufbau als 3×3-Raster mit Namen: `kami`, `kogane`, `sumi`, `kairo`, `kurenai` und die vier `crimson`-Modi. Dieselbe Folie in jedem — nur Farbe, Schrift und Akzent unterscheiden sich. |
+| `themes-styles.png` | feature | `README.md`, `README.de.md` | Die **sechs** Themes mit eigener Schrift und eigenem Aufbau, je Theme eine Titelfolie und darunter eine Folie mit zwei Spalten: `swiss-grid`, `broadsheet`, `workshop`, `blueprint`, `stage`, `poster`; Aufnahme `npm run shots -- themes-styles`. |
 | `layouts.png` | feature | `README.md`, `README.de.md` | Alle **neun** Templates als 3×3-Raster mit Namen: `title`, `section`, `quote`, `image-focus`, `two-column`, `columns-3`, `stat`, `cover-image`, `default`. |
 | `layouts-traces.png` | feature | `README.md`, `README.de.md` | Die drei Traces-Templates `agenda`, `threads`, `closing` nebeneinander (Theme `kogane`), aus `docs/themes/traces-layouts-deck.md`; Aufnahme `npm run shots -- layouts-traces`. |
 | `callouts.png` | feature | `README.md`, `README.de.md` | Alle fünf Callout-Typen mit Rahmenfarbe **und** geometrischer Form **und** Label-Wort (WCAG 1.4.1 — nie Farbe allein). |
@@ -35,7 +36,7 @@ Weg A rendert durch **dieselbe Pipeline wie das Plugin** (`parseDeck` → `build
 ### Weg A — ohne Obsidian
 
 ```bash
-npm run shots                 # alle vier Bilder
+npm run shots                 # alle Bilder ohne Obsidian
 npm run shots layouts         # nur eines
 ```
 

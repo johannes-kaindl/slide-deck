@@ -13,7 +13,7 @@ Eine Markdown-Notiz in eine Präsentation verwandeln und als PDF, PNG-Bilderseri
 ## Funktionen
 
 - **Theme-Isolation** — Folien werden in einem sandboxed iframe gerendert, sodass das aktive Obsidian-Theme niemals in die Vorschau oder die Exporte durchsickert. Ein Deck sieht unabhängig vom Vault-Theme identisch aus.
-- **Neun eingebaute Themes** — das Nordstern-Set: `kami` 紙 (hell, Standard), `kogane` 黄金 (dunkel), `sumi` 墨 (echtes Schwarz, high-contrast), `kairo` 回路 (dunkel, cyan), `kurenai` 紅 (dunkel, rot); dazu die `crimson`-Familie 紅 in vier Modi (`crimson-dark`, `crimson-dark-lc`, `crimson-light`, `crimson-light-lc`) — Serifen-Display über einem Mono-Fließtext, mit einer feinen Scanline, die die kontrastarmen Modi dämpfen. Über den `theme:`-Frontmatter-Schlüssel je Deck gewählt; jedes Theme bringt ein passendes Code-Highlighting- und Mermaid-Theme mit. Alte 0.4.x-Schlüssel (`default`, `dark`, `serif`, `high-contrast`) funktionieren weiterhin — sie lösen sich still zu ihrem Nordstern-Nachfolger auf.
+- **Fünfzehn eingebaute Themes** — neun teilen sich einen Aufbau und unterscheiden sich in Farbe und Schrift, das Nordstern-Set: `kami` 紙 (hell, Standard), `kogane` 黄金 (dunkel), `sumi` 墨 (echtes Schwarz, high-contrast), `kairo` 回路 (dunkel, cyan), `kurenai` 紅 (dunkel, rot); dazu die `crimson`-Familie 紅 in vier Modi (`crimson-dark`, `crimson-dark-lc`, `crimson-light`, `crimson-light-lc`) — Serifen-Display über einem Mono-Fließtext, mit einer feinen Scanline, die die kontrastarmen Modi dämpfen. Sechs weitere haben eine eigene Schrift und einen eigenen Aufbau: `swiss-grid` (strenge Spalten auf Weiß), `broadsheet` (eine Zeitungsseite), `workshop` (freundliche, runde Karten), `blueprint` (eine technische Zeichnung), `stage` (groß und ruhig, für Publikum) und `poster` (laute Großbuchstaben auf Gelb). Über den `theme:`-Frontmatter-Schlüssel je Deck gewählt; jedes Theme bringt ein passendes Code-Highlighting- und Mermaid-Theme mit. Alte 0.4.x-Schlüssel (`default`, `dark`, `serif`, `high-contrast`) funktionieren weiterhin — sie lösen sich still zu ihrem Nordstern-Nachfolger auf.
 - **Live-Theme-Wechsler** — die Vorschau-Toolbar enthält ein Theme-Dropdown zum ephemeren Ausprobieren, eine Quell-Anzeige (`aus Frontmatter` / `aus Standard` / `● nicht gespeichert`), die zeigt, woher das aktive Theme stammt, und eine Schaltfläche **Setzen**, die `theme:` direkt in die Frontmatter der Notiz schreibt. Die Frontmatter ist die maßgebliche Quelle; der Einstellungs-Standard gilt nur für Notizen ohne `theme:`-Schlüssel.
 - **Eigene Themes** — `.css`-Dateien in einen konfigurierbaren Themes-Ordner (Standard `Slide-Deck-Themes/`) ablegen; der `theme:`-Frontmatter-Wert entspricht dem Dateinamen ohne `.css`-Erweiterung. Jede Datei enthält einen `--sd-*`-Token-Block mit optionalem zusätzlichem CSS obendrauf auf das Design-System des Plugins (Type-Scale, Abstände, Rhythmus) — ein 7-Token-Theme sieht schon fertig aus; eigene Themes erben das Code-Highlighting- und Mermaid-Theme des `kami`-Themes, sofern nicht überschrieben. Siehe den [Theming-Guide](https://github.com/johannes-kaindl/slide-deck/blob/main/docs/themes/THEMING-GUIDE.md). Der Einstellungs-Tab zeigt alle gültigen Theme-Schlüssel live an.
 - **Theme-Import/Export** — die Schaltfläche **Im Finder öffnen** zeigt den Themes-Ordner, sodass Dateien hineingezogen werden können; **Theme als .css exportieren** schreibt jedes Theme als editierbare `.css`-Ausgangsdatei; ein Schalter blendet den Themes-Ordner im Obsidian-Datei-Explorer aus.
@@ -45,9 +45,13 @@ Eine Markdown-Notiz in eine Präsentation verwandeln und als PDF, PNG-Bilderseri
 
 <img width="820" alt="Obsidian mit der Notiz links und der Slide-Deck-Vorschau rechts: Theme-Auswahl, Herkunftszeile from frontmatter, Export-Knöpfe für PDF und Bilder, Folien mit laufender Kopfzeile und Seitenanzeige" src="https://raw.githubusercontent.com/johannes-kaindl/slide-deck/main/docs/images/preview-pane.png">
 
-**Neun eingebaute Themes.** Dieselbe Folie in jedem — nur Farbe, Schrift und Akzent ändern sich; die Struktur bleibt theme-unabhängig.
+**Fünfzehn eingebaute Themes.** Neun teilen sich einen Aufbau: dieselbe Folie in jedem, nur Farbe, Schrift und Akzent ändern sich.
 
-<img width="820" alt="Ein Drei-mal-drei-Raster mit derselben Folie in allen neun eingebauten Themes: kami, kogane, sumi, kairo, kurenai, crimson-dark, crimson-dark-lc, crimson-light und crimson-light-lc" src="https://raw.githubusercontent.com/johannes-kaindl/slide-deck/main/docs/images/themes.png">
+<img width="820" alt="Ein Drei-mal-drei-Raster mit derselben Folie in den neun eingebauten Themes mit gemeinsamem Aufbau: kami, kogane, sumi, kairo, kurenai, crimson-dark, crimson-dark-lc, crimson-light und crimson-light-lc" src="https://raw.githubusercontent.com/johannes-kaindl/slide-deck/main/docs/images/themes.png">
+
+Sechs weitere bringen eine eigene Schrift und einen eigenen Aufbau mit. Jedes ist mit einer Titelfolie und einer Folie mit zwei Spalten gezeigt.
+
+<img width="820" alt="Ein Raster mit zwei Folien, einer Titelfolie und einer Folie mit zwei Spalten, Liste und Code, in den sechs Themes mit eigenem Aufbau: swiss-grid, broadsheet, workshop, blueprint, stage und poster" src="https://raw.githubusercontent.com/johannes-kaindl/slide-deck/main/docs/images/themes-styles.png">
 
 **Zwölf Folien-Templates.** Per Layout-Direktive gesetzt — oder aus der Form der Folie abgeleitet. Das Raster zeigt die neun allgemeinen; `agenda`, `threads` und `closing` folgen darunter und stehen im Layout-Leitfaden.
 
@@ -65,7 +69,7 @@ Eine Markdown-Notiz in eine Präsentation verwandeln und als PDF, PNG-Bilderseri
 
 **Einstellungen.** Der Tab listet alle gültigen `theme:`-Werte live — auch die Themes, die du selbst in den Themes-Ordner legst.
 
-<a href="https://raw.githubusercontent.com/johannes-kaindl/slide-deck/main/docs/images/settings.png"><img width="380" alt="Der Einstellungen-Tab von Slide Deck mit Standard-Theme, der Liste aller neun gültigen Theme-Schlüssel, der Lesbarkeitsgrenze, den Export- und Themes-Ordnern und dem Abschnitt für den lokalen KI-Endpunkt" src="https://raw.githubusercontent.com/johannes-kaindl/slide-deck/main/docs/images/thumbs/settings.png"></a>
+<a href="https://raw.githubusercontent.com/johannes-kaindl/slide-deck/main/docs/images/settings.png"><img width="380" alt="Der Einstellungen-Tab von Slide Deck mit Standard-Theme, der Liste der gültigen Theme-Schlüssel, der Lesbarkeitsgrenze, den Export- und Themes-Ordnern und dem Abschnitt für den lokalen KI-Endpunkt" src="https://raw.githubusercontent.com/johannes-kaindl/slide-deck/main/docs/images/thumbs/settings.png"></a>
 
 <sub>Klick auf die Vorschau öffnet die Vollauflösung.</sub>
 
@@ -263,7 +267,7 @@ paginate: true
 
 | Schlüssel | Werte | Beschreibung |
 |---|---|---|
-| `theme` | `kami` · `kogane` · `sumi` · `kairo` · `kurenai` · `crimson-dark` · `crimson-dark-lc` · `crimson-light` · `crimson-light-lc` · *eigener-Theme-Schlüssel* (alte Schlüssel `default`/`dark`/`serif`/`high-contrast` funktionieren weiterhin) | Visuelles Preset; eigener Theme-Schlüssel = Dateiname der `.css`-Datei ohne Erweiterung |
+| `theme` | `kami` · `kogane` · `sumi` · `kairo` · `kurenai` · `crimson-dark` · `crimson-dark-lc` · `crimson-light` · `crimson-light-lc` · `swiss-grid` · `broadsheet` · `workshop` · `blueprint` · `stage` · `poster` · *eigener-Theme-Schlüssel* (alte Schlüssel `default`/`dark`/`serif`/`high-contrast` funktionieren weiterhin) | Visuelles Preset; eigener Theme-Schlüssel = Dateiname der `.css`-Datei ohne Erweiterung |
 | `aspect` | `16:9` (Standard), `4:3` | Canvas-Größe: 1280×720 (16:9) oder 960×720 (4:3) |
 | `minFontPx` | jede positive Zahl | Lesbarkeits-Untergrenze je Notiz; überschreibt die Plugin-Einstellung |
 | `header` | beliebiger Text | Schwebender Header-Slot auf jeder Folie |
@@ -337,5 +341,7 @@ Das Streaming läuft über `XMLHttpRequest` unter der Obsidian-Origin; der Endpo
 Code: [AGPL-3.0-or-later](https://github.com/johannes-kaindl/slide-deck/blob/main/LICENSE) — eine kommerzielle Lizenz gibt es auf Anfrage, siehe [`LICENSING.md`](https://github.com/johannes-kaindl/slide-deck/blob/main/LICENSING.md).
 
 Dokumentation: [CC BY-SA 4.0](https://github.com/johannes-kaindl/slide-deck/blob/main/LICENSE-DOCS).
+
+Eingebettete Titelschriften von drei Themes: SIL Open Font License 1.1, siehe [`LICENSE-FONTS.md`](https://github.com/johannes-kaindl/slide-deck/blob/main/LICENSE-FONTS.md).
 
 Autor: Johannes Kaindl — <https://jkaindl.de>

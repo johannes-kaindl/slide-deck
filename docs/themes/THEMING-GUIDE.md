@@ -114,6 +114,9 @@ Everything below has a sensible default — the seven-token theme from §1 works
 | `--sd-muted` | `#6b7280`\* | Floating header/footer/pagination text colour |
 | `--sd-surface` | `#f4f6f8` | Callout panel background |
 | `--sd-callout-fg` | `#16181d` | Callout text colour |
+| `--sd-callout-<type>-bg` | `var(--sd-surface)` | Panel background of one callout type: `note`, `info`, `tip`, `warning`, `danger` |
+| `--sd-callout-<type>-fg` | `var(--sd-callout-fg)` | Text colour of one callout type; set it together with its background |
+| `--sd-radius` | per part: `8px` code and callouts, `14px` cards, `4px` inline code | One corner radius for all panels; `0px` makes every corner square |
 
 \* Blockquote text reads `--sd-muted` too, but falls back to `inherit` (i.e. `--sd-fg`) instead of `#6b7280` if you leave it unset — a dark theme that only sets the seven §1 tokens still gets a legible blockquote.
 
@@ -125,6 +128,18 @@ Everything below has a sensible default — the seven-token theme from §1 works
 | `--sd-display-weight` | `700` | Hero `h1` `font-weight` (the five built-ins set `500`) |
 | `--sd-display-tracking` | `normal` | Hero `h1` `letter-spacing` (the five built-ins set `-0.02em`) |
 
+### Titles, bullets and diagrams
+
+| Token | Default | Purpose |
+|---|---|---|
+| `--sd-title-align` | `inherit` | `text-align` of titles and kickers |
+| `--sd-title-transform` | `inherit` | `text-transform` of titles, e.g. `uppercase` |
+| `--sd-title-wrap` | `inherit` | `text-wrap` of titles, e.g. `balance` |
+| `--sd-bullet` | `"•"` | List marker, a quoted string |
+| `--sd-bullet-nested` | `"◦"` | List marker of nested lists |
+| `--sd-bullet-fg` | `var(--sd-accent)` | List marker colour |
+| `--sd-diagram-font` | `var(--sd-font)` | Font inside Mermaid diagrams. If your theme embeds its font, name an installed face here: diagrams are measured outside the slide, where the embedded font is not loaded |
+
 ### Eyebrow (hero kicker)
 
 | Token | Default | Purpose |
@@ -132,6 +147,9 @@ Everything below has a sensible default — the seven-token theme from §1 works
 | `--sd-eyebrow-font` | `var(--sd-font)` | Kicker font family (the five built-ins set it to `var(--sd-mono)`) |
 | `--sd-eyebrow-fg` | `var(--sd-accent)` | Kicker colour |
 | `--sd-eyebrow-tracking` | `.14em` | Kicker letter-spacing |
+| `--sd-eyebrow-weight` | `600` | Kicker `font-weight` |
+| `--sd-eyebrow-style` | `normal` | Kicker `font-style` |
+| `--sd-eyebrow-transform` | `uppercase` | Kicker `text-transform`; `none` keeps the case you typed |
 
 ### Floating slots (header / footer / pagination)
 
@@ -163,6 +181,16 @@ The text stays exactly "3 / 12". Use these spans instead of `counter()` for a pa
 | `--sd-stat-size` | `4.5em` | `stat` layout's oversized lead number (`h1`) |
 | `--sd-stat-fg` | `var(--sd-accent)` | `stat` number colour — a deliberate accent moment |
 | `--sd-compact-scale` | `0.82em` | `compact` density modifier's base font-size |
+| `--sd-section-bg` | `var(--sd-bg)` | Background of `section` slides |
+| `--sd-section-fg` | `var(--sd-fg)` | Text colour of `section` slides, including header, footer and page number; set it together with the background |
+| `--sd-card-size` | `.58em` | Font size of the cards in `threads` |
+
+**A drop cap (`.sd-initial`).** If your CSS names `.sd-initial`, the first letter of each column in `two-column` becomes a `<span class="sd-initial">`. Style that instead of `::first-letter`, which is missing from the PNG export. Let the paragraph contain a floated letter, otherwise it reaches into the list below when the paragraph has only one line:
+
+```css
+.sd-layout-two-column .sd-region > p:has(.sd-initial) { display: flow-root; }
+.sd-layout-two-column .sd-initial { float: left; font-size: 3.3em; line-height: .8; padding-right: .08em; }
+```
 
 See `example.css` §2 for the same list as ready-to-uncomment declarations.
 
@@ -198,7 +226,7 @@ Rule-level overrides are still *technically* possible — your file loads after 
 
 ## 5. Built-in themes
 
-Five Nordstern presets ship with the plugin. Each sets the §1 contract plus most of the §2 character tokens; pick one as a reading example, or as a starting point via **Export theme as .css** (Settings).
+Fifteen presets ship with the plugin. The five Nordstern presets each set the §1 contract plus most of the §2 character tokens; pick one as a reading example, or as a starting point via **Export theme as .css** (Settings).
 
 | Key | Label | Voice | Base px |
 |---|---|---|---|
@@ -208,7 +236,20 @@ Five Nordstern presets ship with the plugin. Each sets the §1 contract plus mos
 | `kairo` | Kairo · 回路 — the circuit | Dark, cool cyan accent, circuit-board texture | `28` |
 | `kurenai` | Kurenai · 紅 — danger signal | Dark, red accent, alert texture | `28` |
 
-Dark built-ins (`kogane`, `sumi`, `kairo`, `kurenai`) use a real dark highlight.js scheme and Mermaid's `dark` theme, so code and diagrams stay legible on a dark background — see §7 for how a user theme opts into the same thing.
+The `crimson` family (`crimson-dark`, `crimson-dark-lc`, `crimson-light`, `crimson-light-lc`) sets a serif display face over a mono body.
+
+Six style presets go further: they set the tokens above and add rules of their own for single layouts.
+
+| Key | Voice | Base px | Title font |
+|---|---|---|---|
+| `swiss-grid` | Strict columns on white, black bar, red accent | `26` | system |
+| `broadsheet` | A newspaper page: ruled titles, drop caps, column rules | `26` | embedded, Bodoni Moda |
+| `workshop` | Friendly rounded cards on light blue | `27` | embedded, Nunito |
+| `blueprint` | A technical drawing: mono type on a blue grid (dark) | `24` | system |
+| `stage` | Large and calm, for an audience (dark) | `28` | system |
+| `poster` | Loud capitals on yellow | `28` | embedded, Barlow Condensed |
+
+Dark built-ins (`kogane`, `sumi`, `kairo`, `kurenai`, `blueprint`, `stage`) use a real dark highlight.js scheme and Mermaid's `dark` theme, so code and diagrams stay legible on a dark background — see §7 for how a user theme opts into the same thing.
 
 ### Legacy keys (0.4.x) still work
 

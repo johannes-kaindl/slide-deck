@@ -14,7 +14,7 @@ Turn a Markdown note into a slide deck and export it to PDF, a PNG image series 
 ## Features
 
 - **Theme isolation** — slides render inside a sandboxed iframe, so the active Obsidian theme never leaks into the preview or the exports. A deck looks identical regardless of the vault theme.
-- **Nine built-in themes** — the Nordstern set: `kami` 紙 (light, default), `kogane` 黄金 (dark), `sumi` 墨 (true-black, high-contrast), `kairo` 回路 (dark, cyan), `kurenai` 紅 (dark, red); plus the `crimson` 紅 family in four modes (`crimson-dark`, `crimson-dark-lc`, `crimson-light`, `crimson-light-lc`), which adds a serif display face over a mono body and a faint scanline the low-contrast modes dim. Selected per deck via the `theme:` frontmatter key; each carries a matching code-highlight and Mermaid theme. Legacy 0.4.x keys (`default`, `dark`, `serif`, `high-contrast`) still work — they resolve silently to their Nordstern successor.
+- **Fifteen built-in themes** — nine share one structure and differ in colour and type, the Nordstern set: `kami` 紙 (light, default), `kogane` 黄金 (dark), `sumi` 墨 (true-black, high-contrast), `kairo` 回路 (dark, cyan), `kurenai` 紅 (dark, red); plus the `crimson` 紅 family in four modes (`crimson-dark`, `crimson-dark-lc`, `crimson-light`, `crimson-light-lc`), which adds a serif display face over a mono body and a faint scanline the low-contrast modes dim. Six more have a typeface and a layout of their own: `swiss-grid` (strict columns on white), `broadsheet` (a newspaper page), `workshop` (friendly rounded cards), `blueprint` (a technical drawing), `stage` (large and calm, for an audience) and `poster` (loud capitals on yellow). Selected per deck via the `theme:` frontmatter key; each carries a matching code-highlight and Mermaid theme. Legacy 0.4.x keys (`default`, `dark`, `serif`, `high-contrast`) still work — they resolve silently to their Nordstern successor.
 - **Live theme switcher** — the preview toolbar has a theme dropdown for ephemeral try-on, a source label (`from frontmatter` / `from default` / `● unsaved`) that shows where the active theme comes from, and a **Set** button that writes `theme:` directly into the note's frontmatter. Frontmatter is the source of truth; the Settings default applies only to notes without a `theme:` key.
 - **User themes** — drop `.css` files into a configurable themes folder (default `Slide-Deck-Themes/`); the frontmatter `theme:` value is the filename without the `.css` extension. Each file is a `--sd-*` token block with optional extra CSS on top of the plugin's design system (type scale, spacing, rhythm) — a 7-token theme already looks finished; user themes inherit the `kami` theme's code-highlight and Mermaid styles unless overridden. See the [theming guide](https://github.com/johannes-kaindl/slide-deck/blob/main/docs/themes/THEMING-GUIDE.md). The Settings tab shows all valid theme keys live.
 - **Theme import/export** — an **Open in Finder** button reveals the themes folder so you can drop files in; **Export theme as .css** writes any theme as an editable `.css` starting point; a toggle hides the themes folder in Obsidian's file explorer.
@@ -47,9 +47,13 @@ Turn a Markdown note into a slide deck and export it to PDF, a PNG image series 
 
 <img width="820" alt="Obsidian with the note on the left and the Slide Deck preview on the right, showing the theme picker, the from-frontmatter source label, PDF and image export buttons, and slides with a running header and page indicator" src="https://raw.githubusercontent.com/johannes-kaindl/slide-deck/main/docs/images/preview-pane.png">
 
-**Nine built-in themes.** The same slide in each — only colour, type and accent change; the structure is theme-independent.
+**Fifteen built-in themes.** Nine share one structure: the same slide in each, only colour, type and accent change.
 
-<img width="820" alt="A three-by-three grid showing the same slide rendered in all nine built-in themes: kami, kogane, sumi, kairo, kurenai, crimson-dark, crimson-dark-lc, crimson-light and crimson-light-lc" src="https://raw.githubusercontent.com/johannes-kaindl/slide-deck/main/docs/images/themes.png">
+<img width="820" alt="A three-by-three grid showing the same slide rendered in the nine built-in themes that share one structure: kami, kogane, sumi, kairo, kurenai, crimson-dark, crimson-dark-lc, crimson-light and crimson-light-lc" src="https://raw.githubusercontent.com/johannes-kaindl/slide-deck/main/docs/images/themes.png">
+
+Six more bring a typeface and a layout of their own. Each is shown with a title slide and a two-column slide.
+
+<img width="820" alt="A grid of two slides, a title slide and a two-column slide with a list and code, in the six themes with a layout of their own: swiss-grid, broadsheet, workshop, blueprint, stage and poster" src="https://raw.githubusercontent.com/johannes-kaindl/slide-deck/main/docs/images/themes-styles.png">
 
 **Twelve per-slide templates.** Set one with a layout directive, or let the layout be inferred from the slide's shape. The grid shows the nine general ones; `agenda`, `threads` and `closing` follow below and are described in the layout guide.
 
@@ -67,7 +71,7 @@ Turn a Markdown note into a slide deck and export it to PDF, a PNG image series 
 
 **Settings.** The tab lists every valid `theme:` value live, including themes you drop into the themes folder yourself.
 
-<a href="https://raw.githubusercontent.com/johannes-kaindl/slide-deck/main/docs/images/settings.png"><img width="380" alt="The Slide Deck settings tab, showing the default theme picker, the list of all nine valid theme keys, the legibility floor, export and themes folders, and the local AI endpoint section" src="https://raw.githubusercontent.com/johannes-kaindl/slide-deck/main/docs/images/thumbs/settings.png"></a>
+<a href="https://raw.githubusercontent.com/johannes-kaindl/slide-deck/main/docs/images/settings.png"><img width="380" alt="The Slide Deck settings tab, showing the default theme picker, the list of valid theme keys, the legibility floor, export and themes folders, and the local AI endpoint section" src="https://raw.githubusercontent.com/johannes-kaindl/slide-deck/main/docs/images/thumbs/settings.png"></a>
 
 <sub>Click the preview for the full-resolution image.</sub>
 
@@ -266,7 +270,7 @@ paginate: true
 
 | Key | Values | Description |
 |---|---|---|
-| `theme` | `kami` · `kogane` · `sumi` · `kairo` · `kurenai` · `crimson-dark` · `crimson-dark-lc` · `crimson-light` · `crimson-light-lc` · *user-theme-key* (legacy `default`/`dark`/`serif`/`high-contrast` still resolve) | Visual preset name; user theme key = the `.css` filename without the extension |
+| `theme` | `kami` · `kogane` · `sumi` · `kairo` · `kurenai` · `crimson-dark` · `crimson-dark-lc` · `crimson-light` · `crimson-light-lc` · `swiss-grid` · `broadsheet` · `workshop` · `blueprint` · `stage` · `poster` · *user-theme-key* (legacy `default`/`dark`/`serif`/`high-contrast` still resolve) | Visual preset name; user theme key = the `.css` filename without the extension |
 | `aspect` | `16:9` (default), `4:3` | Canvas size: 1280×720 (16:9) or 960×720 (4:3) |
 | `minFontPx` | any positive number | Per-note legibility floor; overrides the plugin setting |
 | `header` | any text | Floating header slot shown on every slide |
@@ -338,5 +342,7 @@ Streaming runs over `XMLHttpRequest` under the Obsidian origin, so the endpoint 
 Code: [AGPL-3.0-or-later](https://github.com/johannes-kaindl/slide-deck/blob/main/LICENSE) — a commercial license is available on request, see [`LICENSING.md`](https://github.com/johannes-kaindl/slide-deck/blob/main/LICENSING.md).
 
 Documentation: [CC BY-SA 4.0](https://github.com/johannes-kaindl/slide-deck/blob/main/LICENSE-DOCS).
+
+Embedded title fonts of three themes: SIL Open Font License 1.1, see [`LICENSE-FONTS.md`](https://github.com/johannes-kaindl/slide-deck/blob/main/LICENSE-FONTS.md).
 
 Author: Johannes Kaindl — <https://jkaindl.de>

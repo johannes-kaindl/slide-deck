@@ -27,12 +27,28 @@
   /* --sd-muted: #6b7280;                     secondary text, slots, quotes   */
   /* --sd-surface: #f4f6f8;                   callout panel                   */
   /* --sd-callout-fg: #16181d;                callout text                    */
+  /* --sd-callout-warning-bg: #ffe9b8;        one callout type: note, info,   */
+  /* --sd-callout-warning-fg: #16181d;        tip, warning, danger            */
+  /* --sd-radius: 8px;                        corners of panels and cards     */
+  /* --sd-title-align: center;                titles and kickers              */
+  /* --sd-title-transform: uppercase;         title case                      */
+  /* --sd-title-wrap: balance;                line breaks in titles           */
+  /* --sd-bullet: "–";                        list marker                     */
+  /* --sd-bullet-nested: "·";                 marker of nested lists          */
+  /* --sd-bullet-fg: var(--sd-accent);        marker colour                   */
+  /* --sd-diagram-font: system-ui;            font inside Mermaid diagrams    */
+  /* --sd-section-bg: #16181d;                section slides, set both        */
+  /* --sd-section-fg: #ffffff;                …together                       */
+  /* --sd-card-size: .58em;                   cards in threads                */
   /* --sd-display-style: italic;              hero titles italic              */
   /* --sd-display-weight: 500;                hero title weight               */
   /* --sd-display-tracking: -0.02em;          hero title letter-spacing       */
   /* --sd-eyebrow-font: var(--sd-mono);       kicker face                     */
   /* --sd-eyebrow-fg: var(--sd-accent);       kicker color                    */
   /* --sd-eyebrow-tracking: .14em;            kicker letter-spacing           */
+  /* --sd-eyebrow-weight: 600;                kicker weight                   */
+  /* --sd-eyebrow-style: normal;              kicker italic or not            */
+  /* --sd-eyebrow-transform: uppercase;       none keeps the typed case       */
   /* --sd-size-display: 2.44em;               type scale overrides…           */
   /* --sd-space-m: 1em;                       …and spacing scale overrides    */
 }

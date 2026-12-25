@@ -20,6 +20,8 @@ const OUT = "docs/images";
 
 const NORDSTERN = ["kami", "kogane", "sumi", "kairo", "kurenai"];
 const CRIMSON = ["crimson-dark", "crimson-dark-lc", "crimson-light", "crimson-light-lc"];
+/** Die Stil-Themes: eigene Schrift und eigener Aufbau, deshalb ein eigenes Bild mit zwei Folien je Theme (Titel, zwei Spalten). */
+const STYLES = [["swiss-grid", "broadsheet", "workshop"], ["blueprint", "stage", "poster"]];
 const LAYOUTS = ["title", "section", "quote", "image-focus", "two-column", "columns-3", "stat", "cover-image", "default"];
 
 /** Ein Eintrag = ein ausgeliefertes Bild. `cells` ist (Theme × Folienindex); die Reihenfolge
@@ -33,6 +35,11 @@ const SHOTS = {
   themes: {
     deck: "theme-sample.md",
     cells: [...NORDSTERN, ...CRIMSON].map((t) => ({ theme: t, slide: 0, label: t })),
+    columns: 3, cellWidth: 720, pad: 40, gap: 28, deviceScale: 1, bg: "#ffffff", frame: true,
+  },
+  "themes-styles": {
+    deck: "layouts.md",
+    cells: STYLES.flatMap((row) => ["title", "two-column"].flatMap((layout) => row.map((t) => ({ theme: t, slide: LAYOUTS.indexOf(layout), label: t })))),
     columns: 3, cellWidth: 720, pad: 40, gap: 28, deviceScale: 1, bg: "#ffffff", frame: true,
   },
   // Diagnose, nicht ausgeliefert: cover-image in hellem vs. dunklem Theme.
