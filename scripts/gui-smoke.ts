@@ -4395,7 +4395,7 @@ const standSektion: Section = {
         await clickReal(cdp, `document.querySelector(".sd-gen-view .okit-prompt-panel-input")`);
         // Diagnose: ein Rot soll sagen, ob die Taste am Feld ankam, welches Blatt aktiv war und ob das Fenster vorn war.
         await cdp.evaluate(`window.__sdTaste = 0; document.querySelector(".sd-gen-view .okit-prompt-panel-input")?.addEventListener("keydown", (e) => { if (e.key === "Enter") window.__sdTaste++; }); return true;`);
-        const lage = `return { blatt: app.workspace.activeLeaf?.view.getViewType() ?? null, fokus: document.activeElement?.className ?? null, vorn: document.hasFocus(), sicht: document.visibilityState, tasten: window.__sdTaste };`;
+        const lage = `const el = document.querySelector(".sd-gen-view .okit-prompt-panel-input"); const r = el.getBoundingClientRect(); const oben = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { blatt: app.workspace.activeLeaf?.view.getViewType() ?? null, fokus: document.activeElement?.tagName ?? null, vorn: document.hasFocus(), sicht: document.visibilityState, tasten: window.__sdTaste, feld: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)], fenster: [innerWidth, innerHeight], darueber: oben === el ? "das Feld" : (oben ? oben.tagName + "." + String(oben.className).slice(0, 80) : null) };`;
         const davor = await cdp.evaluate<Record<string, unknown>>(lage);
         const taste = { modifiers: 4, key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13 };
         for (const type of ["rawKeyDown", "keyUp"]) await cdp.send("Input.dispatchKeyEvent", { type, ...taste });
