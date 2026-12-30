@@ -4,6 +4,8 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 ## [Unreleased]
 
+## [0.35.0] — 2026-12-30
+
 ### Added
 
 - The command line check `slide-deck:check` reports `wants_web_content`: whether the deck would load something from the web.
