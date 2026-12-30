@@ -4,6 +4,8 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 ## [Unreleased]
 
+## [0.34.0] — 2026-12-30
+
 ### Added
 
 - With an LLM Endpoint Manager that has model profiles, the profile of the chosen model applies to generation requests: sampling values, temperature, thinking level and answer length. Your own values under **Request** come first. A profile's answer length is used instead of **Max output tokens**.
