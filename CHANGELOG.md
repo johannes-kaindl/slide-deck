@@ -4,9 +4,21 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 ## [Unreleased]
 
+### Added
+
+- The command line check `slide-deck:check` reports `wants_web_content`: whether the deck would load something from the web.
+
 ### Changed
 
-- A deck no longer loads anything from the web on its own: if yours uses images or other content from the web, they appear only after you press **Allow for this deck** in the preview, once per deck and device.
+- A deck no longer loads anything from the web on its own: if yours uses images or other content from the web, they appear only after you press **Allow for this deck** in the preview, once per deck and device. Until then a Mermaid diagram that may load something is not drawn, and an export says that web content is missing. The preview of a generated deck always stays without it.
+- The history of requests and results of the **Generate** tab is now on unless your settings hold another value, and keeps 50 entries. The history files hold your requests and the results and are saved in your vault (default `Slide Deck/History`). A value you have stored stays; **Entries to keep** `0` turns the history off.
+- **New** in the Generate tab no longer asks before emptying the window when the history holds every round of it.
+- Under **Request**, the separate field for `reasoning_effort` is gone where there is a thinking level. A value stored there keeps working and stays visible until you choose another level or reset it. Each field says what it does, an empty field that the server takes can be filled, and a locked one says why.
+
+### Fixed
+
+- Unless web content is allowed for the deck, a video or audio without a source is shown as text.
+- A slide that does not finish drawing ends the export with a message.
 
 ## [0.34.0] — 2026-12-30
 

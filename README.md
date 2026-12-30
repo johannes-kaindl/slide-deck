@@ -161,7 +161,7 @@ Omit the directive and the layout is inferred from the slide's shape. The full t
 
 The command **Generate presentation from current note** starts a run with the values of the panel; it writes nothing until you press one of the buttons above.
 
-A history of requests and results can be switched on in Settings (**Entries to keep**, off at `0`; folder `Slide Deck/History` by default).
+Requests and results are kept in a history, as `.json` files in your vault (folder `Slide Deck/History` by default). It keeps 50 entries; change that in Settings under **Entries to keep**, or set `0` to turn it off.
 
 ### HTML presentation and steps
 
@@ -210,7 +210,7 @@ The plugin adds commands to Obsidian's command line interface (it has to be swit
 |---|---|---|
 | `slide-deck:status` | | Lists the commands and a few settings and switches (no endpoint address, no key) |
 | `slide-deck:themes` | | Reads: the themes `theme=` accepts, built-in and from the themes folder |
-| `slide-deck:check` | `path=` or `file=`; none means the active note; `theme=` | Reads: slide count, theme and readability warnings, built and measured as in the preview |
+| `slide-deck:check` | `path=` or `file=`; none means the active note; `theme=` | Reads: slide count, theme and readability warnings, built and measured as in the preview, and `wants_web_content` (would the deck load something from the web?) |
 | `slide-deck:set-theme` | exactly one of `path=`, `file=`; `theme=` (required); `dry-run` | Writes `theme:` into the frontmatter of one note, as the **Set** button of the preview does |
 
 `path=` is an exact path from the vault root, `file=` is resolved like a wikilink (a name that fits several files is refused for `set-theme`). `dry-run` writes nothing and names the note the real call would change.
@@ -245,7 +245,7 @@ $ obsidian slide-deck:set-theme path=decks/Garden.md theme=sumi format=json
 | Default theme | `defaultTheme` | `kami` | Preset used when a note has no `theme` frontmatter directive |
 | Minimum body font size (px) | `minFontPx` | `24` | Legibility floor — slides that would need smaller text are flagged as overflowing |
 | History folder | `historyFolder` | *(empty: `Slide Deck/History`)* | Where requests and results of the Generate tab are saved as `.json` |
-| Entries to keep | `historyKeep` | `0` (off) | How many history entries are kept, up to 500 |
+| Entries to keep | `historyKeep` | `50` | How many history entries are kept, up to 500; `0` turns the history off |
 | Image export scale | `imageScale` | `2` | Pixel multiplier for PNG export (`2` = 2×, crisp on HiDPI screens) |
 | Custom CSS | `customCss` | *(empty)* | CSS appended to the deck styles in preview and exports, for branding or tweaks |
 | Export folder | `exportFolder` | `Slide-Deck-Export` | Vault folder for PDF, image and HTML exports; images go into a subfolder named after the note |

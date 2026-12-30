@@ -473,9 +473,9 @@ const ABSCHNITT_PUNKTE: Record<string, readonly string[]> = {
     "V8 Entschaerfung laesst ein normales Deck unveraendert: Direktive, Datei-Embed, Mermaid, data:-Bild und Link bleiben",
     "V9 Eine Fernquelle im SVG (fill=url) erzeugt keine Anfrage am Draht (Gegenprobe: die rohe Antwort schon)",
     "V10 SVG mit Fernquelle: nur das Element wird Text, beide Folien bleiben",
-    "V12 Zweite Schicht je Region: ein offenes <textarea> in Region 1 versteckt die Fernquelle in Region 2 nicht (Gegenprobe: das rohe Deck laedt in der Vorschau)",
-    "V13 Zweite Schicht: Mermaid-Bildform `A@{ img: \"https://…\" }` erzeugt in der Vorschau keine Anfrage (Gegenprobe: das rohe Deck laedt)",
-    "V11 Eigenes Deck mit Fernbild laedt in der Vorschau weiter (Variante A: die zweite Schicht greift nur beim Erzeugen)",
+    "V12 Zweite Schicht je Region: ein offenes <textarea> in Region 1 versteckt die Fernquelle in Region 2 nicht (beide Decks erlaubt; Gegenprobe: das rohe Deck laedt in der Vorschau)",
+    "V13 Zweite Schicht: Mermaid-Bildform `A@{ img: \"https://…\" }` erzeugt in der Vorschau keine Anfrage (beide Decks erlaubt; Gegenprobe: das rohe Deck laedt)",
+    "V11 Eigenes Deck mit Fernbild: ohne Erlaubnis keine Anfrage, nach „Allow for this deck“ laedt es in der Vorschau (die zweite Schicht greift nur beim Erzeugen)",
     "CL1 Claude im Manager: der Endpunkt kommt nur mit Opt-in, das Plugin waehlt ihn (Backend anthropic, Familie claude)",
     "CL2 Erzeugen gegen den Claude-Stub: Messages-API mit Schluessel und Browser-Header, ohne temperature, das Deck kommt an, das Denken laeuft in den Zustand",
     "CL3 Fehler der API (529): die Erzeugung endet mit dem Fehler, keine Notiz wird geschrieben",
@@ -547,6 +547,14 @@ async function openPreview(cdp: Cdp, note: string): Promise<number> {
     return deck ? deck.querySelectorAll(".sd-slide").length : 0;
   `, 25_000);
   return folien ?? 0;
+}
+
+/** Erlaubt Netzinhalte fuer das Deck der offenen Vorschau, mit dem Knopf der Hinweiszeile. false: kein solcher Knopf, also nichts gesperrt Gemeldetes
+ *  oder schon erlaubt (die Erlaubnis bleibt je Pfad und Geraet). */
+async function erlaubeDeck(cdp: Cdp): Promise<boolean> {
+  const knopf = `app.workspace.getLeavesOfType(${JSON.stringify(VIEW_TYPE)})[0]?.view.containerEl?.querySelector("button.sd-remote-btn")`;
+  const text = await pollUntil<string>(cdp, `return ${knopf}?.textContent ?? null;`, 5_000, 250);
+  return text === "Allow for this deck" && await clickReal(cdp, knopf);
 }
 
 /** Der sichtbare Meldungstext des Pruflings, mitzuliefern bei JEDEM Fehlschlag
@@ -4113,6 +4121,7 @@ const verbindung: Section = {
           }
           const vorher = treffer(marke);
           await openPreview(cdp, pfad);
+          await erlaubeDeck(cdp);
           await new Promise((x) => setTimeout(x, 3500));
           return treffer(marke) - vorher;
         };
@@ -4120,16 +4129,16 @@ const verbindung: Section = {
         const taNote = await generiere(taAntwort, "smoke-sicher-v12.md");
         const taMit = await vorschauTreffer(deckVon("smoke-sicher-v12.md"), null, "/v12.svg");
         const taOhne = await vorschauTreffer("smoke-roh-v12.md", taAntwort, "/v12.svg");
-        record("V12 Zweite Schicht je Region: ein offenes <textarea> in Region 1 versteckt die Fernquelle in Region 2 nicht (Gegenprobe: das rohe Deck laedt in der Vorschau)",
+        record("V12 Zweite Schicht je Region: ein offenes <textarea> in Region 1 versteckt die Fernquelle in Region 2 nicht (beide Decks erlaubt; Gegenprobe: das rohe Deck laedt in der Vorschau)",
           taNote !== "" && taOhne > 0 && taMit === 0, `Notiz geschrieben: ${taNote !== ""} · Treffer roh: ${taOhne} · erzeugt: ${taMit}`);
         const mmAntwort = `---\ntheme: kami\n---\n# A\n\n\`\`\`mermaid\ngraph TD\n  A@{ img: "${zaehler.url}/v13.png", label: "a" }\n\`\`\`\n\n---\n\n# B`;
         const mmNote = await generiere(mmAntwort, "smoke-sicher-v13.md");
         const mmMit = await vorschauTreffer(deckVon("smoke-sicher-v13.md"), null, "/v13.png");
         const mmOhne = await vorschauTreffer("smoke-roh-v13.md", mmAntwort, "/v13.png");
-        record("V13 Zweite Schicht: Mermaid-Bildform `A@{ img: \"https://…\" }` erzeugt in der Vorschau keine Anfrage (Gegenprobe: das rohe Deck laedt)",
+        record("V13 Zweite Schicht: Mermaid-Bildform `A@{ img: \"https://…\" }` erzeugt in der Vorschau keine Anfrage (beide Decks erlaubt; Gegenprobe: das rohe Deck laedt)",
           mmNote !== "" && mmOhne > 0 && mmMit === 0 && !/```mermaid/.test(mmNote), `Notiz geschrieben: ${mmNote !== ""} · Treffer roh: ${mmOhne} · erzeugt: ${mmMit} · Fence in der Notiz: ${/```mermaid/.test(mmNote)}`);
         // V11 — Variante A: ein selbst geschriebenes Deck mit Fernbild laedt in der Vorschau weiter (die Schicht greift nur beim Erzeugen).
-        const eigen = "smoke-eigenes-deck-v11.md";
+        const eigen = `smoke-eigenes-deck-v11-${new URL(zaehler.url).port}.md`;
         erzeugtePfade.push(eigen);
         await cdp.evaluate(`
           const p = ${JSON.stringify(eigen)};
@@ -4140,8 +4149,11 @@ const verbindung: Section = {
         `);
         await openPreview(cdp, eigen);
         await new Promise((x) => setTimeout(x, 2000));
-        record("V11 Eigenes Deck mit Fernbild laedt in der Vorschau weiter (Variante A: die zweite Schicht greift nur beim Erzeugen)",
-          treffer("/v11-logo.png") > 0, `Treffer am Draht: ${treffer("/v11-logo.png")}`);
+        const eigenGesperrt = treffer("/v11-logo.png");
+        const eigenErlaubt = await erlaubeDeck(cdp);
+        await new Promise((x) => setTimeout(x, 2000));
+        record("V11 Eigenes Deck mit Fernbild: ohne Erlaubnis keine Anfrage, nach „Allow for this deck“ laedt es in der Vorschau (die zweite Schicht greift nur beim Erzeugen)",
+          eigenGesperrt === 0 && eigenErlaubt && treffer("/v11-logo.png") > 0, `Treffer am Draht gesperrt: ${eigenGesperrt} · erlaubt geklickt: ${eigenErlaubt} · danach: ${treffer("/v11-logo.png")}`);
       } finally { await zaehler.close(); }
       await pruefeClaudeVerbindung(cdp);
       await pruefeDenkTestClaude(cdp, ctx);

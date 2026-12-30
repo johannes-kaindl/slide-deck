@@ -24,6 +24,7 @@ Slide Deck renders and exports on your device; the only network endpoint it call
 - **API keys** entered in the plugin's own endpoint list are kept in Obsidian's secret storage, not in `data.json`. A key goes only over `https` or to your own computer, unless you allow plain `http` for that endpoint. Each device remembers the server a key was entered for; if the address of an entry changes to another server, the key is used there only after you allow it or enter a new one.
 - **No telemetry.** The plugin does not collect usage data or phone home.
 - **No analytics, no remote logging.**
+- **Request history is on by default.** The **Generate** tab saves your requests and the results as `.json` files in your vault (default `Slide Deck/History`, 50 entries), so they are synced and backed up like any other file there. **Entries to keep** `0` turns the history off; files that already exist stay.
 - **Export writes into your vault.** On desktop, PDF export writes `<export folder>/<note name>.pdf` without a print dialog (the system print dialog opens only if saving fails). On mobile, the PDF is written to the hidden folder `.slide-deck-export/` and handed to the share sheet. PNG export writes numbered images to `<export folder>/<note name>/`. The export folder is a vault folder you set (default `Slide-Deck-Export`); a file of the same name is replaced. The export itself transmits nothing.
 - **Embedded vault images are resolved locally.** The plugin reads `![[…]]` image files from your vault and embeds them as data-URLs; it uploads no image data.
 

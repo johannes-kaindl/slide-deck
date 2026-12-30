@@ -159,7 +159,7 @@ Ohne Direktive wird das Layout aus der Form der Folie abgeleitet. Die vollständ
 
 Der Befehl **Präsentation aus aktueller Notiz erzeugen** startet einen Lauf mit den Werten des Fensters; geschrieben wird erst auf einen der Knöpfe oben.
 
-Ein Verlauf der Aufträge und Ergebnisse lässt sich in den Einstellungen einschalten (**Einträge aufbewahren**, bei `0` aus; Ordner standardmäßig `Slide Deck/History`).
+Aufträge und Ergebnisse bleiben in einem Verlauf, als `.json`-Dateien in deinem Vault (Ordner standardmäßig `Slide Deck/History`). Er behält 50 Einträge; ändern lässt sich das in den Einstellungen unter **Einträge aufbewahren**, `0` schaltet ihn aus.
 
 ### HTML-Präsentation und Schritte
 
@@ -208,7 +208,7 @@ Das Plugin ergänzt Befehle an Obsidians Kommandozeile (sie muss in Obsidians al
 |---|---|---|
 | `slide-deck:status` | | Nennt die Befehle und einige Einstellungen und Schalter (keine Endpunkt-Adresse, kein Schlüssel) |
 | `slide-deck:themes` | | Liest: die Themes, die `theme=` annimmt, eingebaute und die aus dem Themes-Ordner |
-| `slide-deck:check` | `path=` oder `file=`; ohne Angabe die aktive Notiz; `theme=` | Liest: Folienzahl, Theme und Lesbarkeitswarnungen, gebaut und gemessen wie in der Vorschau |
+| `slide-deck:check` | `path=` oder `file=`; ohne Angabe die aktive Notiz; `theme=` | Liest: Folienzahl, Theme und Lesbarkeitswarnungen, gebaut und gemessen wie in der Vorschau, dazu `wants_web_content` (würde das Deck etwas aus dem Netz laden?) |
 | `slide-deck:set-theme` | genau eines von `path=`, `file=`; `theme=` (Pflicht); `dry-run` | Schreibt `theme:` in die Frontmatter einer Notiz, wie der Knopf **Setzen** der Vorschau |
 
 `path=` ist der genaue Pfad ab der Vault-Wurzel, `file=` wird wie ein Wikilink aufgelöst (ein Name, der zu mehreren Dateien passt, wird von `set-theme` abgelehnt). `dry-run` schreibt nichts und nennt die Notiz, die der echte Aufruf änderte.
@@ -243,7 +243,7 @@ $ obsidian slide-deck:set-theme path=decks/Garden.md theme=sumi format=json
 | Standard-Theme | `defaultTheme` | `kami` | Preset, wenn eine Notiz keine `theme`-Frontmatter-Direktive hat |
 | Mindest-Schriftgröße Body (px) | `minFontPx` | `24` | Lesbarkeits-Untergrenze — Folien, die kleineren Text bräuchten, werden als überlaufend markiert |
 | Ordner für den Verlauf | `historyFolder` | *(leer: `Slide Deck/History`)* | Wohin Aufträge und Ergebnisse des Tabs Erzeugen als `.json` gespeichert werden |
-| Einträge aufbewahren | `historyKeep` | `0` (aus) | Wie viele Verlaufseinträge bleiben, bis 500 |
+| Einträge aufbewahren | `historyKeep` | `50` | Wie viele Verlaufseinträge bleiben, bis 500; `0` schaltet den Verlauf aus |
 | Bild-Export-Skalierung | `imageScale` | `2` | Pixel-Multiplikator für PNG-Export (`2` = 2×, scharf auf HiDPI) |
 | Eigenes CSS | `customCss` | *(leer)* | CSS, das in Vorschau und Exporten an die Deck-Styles angehängt wird, für Branding oder Anpassungen |
 | Export-Ordner | `exportFolder` | `Slide-Deck-Export` | Vault-Ordner für PDF-, Bild- und HTML-Export; Bilder liegen darin in einem Unterordner mit dem Notiznamen |
