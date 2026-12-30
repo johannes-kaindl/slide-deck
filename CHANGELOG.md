@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 ## [Unreleased]
 
+### Changed
+
+- A deck no longer loads anything from the web on its own: if yours uses images or other content from the web, they appear only after you press **Allow for this deck** in the preview, once per deck and device.
+
 ## [0.34.0] — 2026-12-30
 
 ### Added

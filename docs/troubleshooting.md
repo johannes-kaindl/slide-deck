@@ -16,6 +16,14 @@ Each entry starts with what you see — the wording is the plugin's own English 
 
 **Fix:** open the note you want to present, put a line with only `---` between slides, and press **Refresh**. The `---` pair at the top of a note is the frontmatter, not a separator.
 
+## Pictures from the web are missing
+
+> Web content in this deck is blocked.
+
+**Cause:** a deck loads nothing from the web until you allow it for that deck on this device. A Mermaid diagram that may load something shows *Diagram not drawn: it may load content from the web.* instead.
+
+**Fix:** press **Allow for this deck** in the preview, then export again. Renaming the note removes the permission, so allow it again. In the HTML file, images from the web stay empty even then: save them in the vault first.
+
 ## A generated deck was not saved, or a slide became plain text
 
 > The deck was not saved: it contains a remote source that could not be neutralised (slide 2). Slide(s) 2 contained a remote source and were saved as plain text.

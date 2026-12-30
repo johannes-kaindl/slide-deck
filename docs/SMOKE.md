@@ -125,6 +125,7 @@ Der erste Lauf nach der Profilanlage ist ein Aufwärmlauf. Verbindliche Regeln z
 | K2 | Cmd+Enter im Auftragsfeld startet den Lauf | nur macOS: die Taste per CDP ins Feld, der Stub sieht genau eine Anfrage |
 | K3 | Inline-Abfrage und Templater-Befehl bleiben Text | Antwort mit Inline-Abfrage (auch im Kopffeld) und `<% … %>`, übernehmen: in der Deck-Notiz steht beides unterbrochen (U+2060) |
 | K4 | Zeile „Ins Modellprofil übernehmen“ | Fake-Manager mit `adoptProfile`: bei der Vorgabe fehlt die Zeile, bei geänderter Antwortlänge steht sie und der Knopf gibt den Wert weiter. Mit `SMOKE_SHOT_DIR` entstehen Bilder (auch Schlüssel eines anderen Servers und unlesbare Einstellungsdatei, ohne Prüfpunkt) |
+| NZ1 | Netzinhalte erst nach Erlaubnis (`--section netz`) | Zählserver auf 127.0.0.1; Deck mit Netzbild, Netz-Stil und Netzbild im Mermaid-Diagramm: ohne Erlaubnis 0 Anfragen aus Vorschau, PNG-Export und PDF (die Dateien entstehen) und eine Hinweiszeile mit Knopf, nach dem echten Klick kommen alle drei an; dazu behält ein Mermaid-Diagramm ohne Netzinhalt im gesperrten Deck seine Stile, und das Vault-Bild wird gezeigt. Gegen 0.34.0 rot |
 
 **A8 und D2 fahren gegen `docs/themes/regression-deck.md`.** Der Treiber schreibt den Prüfling zur Laufzeit als `Regression deck.md` in den Vault und räumt ihn danach in den Papierkorb (`--keep` lässt ihn liegen). Bewusst keine zweite Kopie im Fixture: der Prüfling hat eine Quelle, und die Gegenprobe soll die Quelle treffen, nicht einen Stand von gestern.
 

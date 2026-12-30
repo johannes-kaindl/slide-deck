@@ -26,6 +26,9 @@
  *
  * Vertrauensdialog, Restricted Mode und Aktivierung erledigt `bereiteInstanzVor` im Treiber.
  * Je Messlauf ein frischer Prozess; der erste Lauf nach einer Profilanlage ist ein Aufwaermlauf.
+ * NZ1 (`--section netz`, Netzinhalte erst nach Erlaubnis) verlangt einen Stand mit dieser Sperre: gegen 0.34.0 ist er rot
+ * (dort lädt ein Deck sofort, und es gibt keinen Knopf).
+ *
  * Flags: `--vault <name>` (Default `slide-deck`), `--section <key>`, `--keep`, `--with-model`
  * (G1/G2 gegen einen echten Endpunkt; ohne das Flag sind sie `skipped`).
  *
@@ -353,6 +356,8 @@ const PD1_MD = [
   "```mermaid", "graph LR", "  A[Eins] --> B[Zwei]", "```", "",
 ].join("\n");
 
+const NZ1_NAME = "NZ1 Netzinhalte erst nach Erlaubnis: ohne sie 0 Anfragen aus Vorschau, PNG-Export und PDF und eine Hinweiszeile mit Knopf, nach dem Klick kommen Bild, Stil und Diagrammbild an; Mermaid ohne Netzinhalt behaelt seine Stile, das Vault-Bild steht da";
+
 /** Soll-Liste je Abschnitt — der Nenner der Bilanz (CORE-TEST-19). Ein Punkt, der nie aufgezeichnet
  *  wird (Abschnitt abgebrochen), zaehlt als „nichts gemessen" und setzt Exit 1; er erscheint nie
  *  als gruen. Bei `--section` gilt die Teilmenge der gewaehlten Abschnitte. „PDF-Export" und
@@ -442,6 +447,7 @@ const ABSCHNITT_PUNKTE: Record<string, readonly string[]> = {
     "G16 Pflicht (b), Gegenprobe: ohne Rollbalken wird etwas unerreichbar",
   ],
   ersetzen: [ER1_NAME, ER2_NAME, ER3_NAME, ER4_NAME],
+  netz: [NZ1_NAME],
   stand: [
     "K1 Antworttext im Erzeugen-Tab ist markierbar (userSelect: text)",
     "K2 Cmd+Enter im Auftragsfeld startet den Lauf (echte Taste, nur macOS)",
@@ -4421,7 +4427,108 @@ const standSektion: Section = {
   },
 };
 
-const SECTIONS: Section[] = [vorschau, mermaid, bildplaetze, einstellungen, anfrage, verbindung, endpunktQuelle, explorer, schriftSektion, exportSektion, ersetzenSektion, chatSektion, standSektion];
+/** NZ1 — ein Deck laedt nichts aus dem Netz, bis man es fuer dieses Deck erlaubt. Gezaehlt wird am Draht (`startZaehler`), nicht im DOM. Die Notiz
+ *  heisst nach dem Port des Zaehlers: die Erlaubnis haengt am Dateipfad, und eine aus einem frueheren Lauf darf den Punkt nicht oeffnen. */
+const netzSektion: Section = {
+  key: "netz",
+  title: "NZ · Netzinhalte erst nach Erlaubnis",
+  async run(cdp) {
+    const zaehler = await startZaehler();
+    try {
+      const stamm = `smoke-netz-${new URL(zaehler.url).port}`;
+      const notiz = `${stamm}.md`;
+      const bild = "smoke-netz-bild.png";
+      const inhalt = [
+        "---", "theme: kami", "---", "",
+        "# Netz", "",
+        `![](${zaehler.url}/nz-bild.png)`, "",
+        `<div style="background-image:url(${zaehler.url}/nz-stil.png);width:40px;height:40px">Stil</div>`, "",
+        `![[${bild}]]`, "",
+        "---", "",
+        "# Diagramm aus dem Netz", "",
+        "```mermaid", "graph TD", `  A@{ img: "${zaehler.url}/nz-mermaid.png", label: "a" }`, "```", "",
+        "---", "",
+        "# Diagramm ohne Netz", "",
+        "```mermaid", "graph LR", "  NzStart --> NzEnde", "```", "",
+      ].join("\n");
+      const zielOrdner = await cdp.evaluate<string>(`return app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}].settings.exportFolder;`);
+      const bildOrdner = `${zielOrdner}/${stamm}`;
+      const pdfPfad = `${zielOrdner}/${stamm}.pdf`;
+      erzeugtePfade.push(notiz, bild);
+      await cdp.evaluate(`
+        if (!app.vault.getAbstractFileByPath(${JSON.stringify(bild)})) {
+          const bytes = Uint8Array.from(atob(${JSON.stringify(pd1RotPng().split(",")[1])}), (c) => c.charCodeAt(0));
+          await app.vault.createBinary(${JSON.stringify(bild)}, bytes.buffer);
+        }
+        await app.vault.create(${JSON.stringify(notiz)}, ${JSON.stringify(inhalt)});
+        return true;
+      `);
+      const warte = (ms: number): Promise<void> => new Promise((ok) => setTimeout(ok, ms));
+      const ANSICHT = `app.workspace.getLeavesOfType(${JSON.stringify(VIEW_TYPE)})[0]?.view.containerEl`;
+      const KNOPF = `${ANSICHT}?.querySelector("button.sd-remote-btn")`;
+
+      // Gesperrt: Vorschau.
+      const folien = await openPreview(cdp, notiz);
+      await warte(3500);
+      const vorschau = zaehler.pfade().length;
+      const stand = await cdp.evaluate<{ zeile: string; knopf: string; stilLaenge: number; fill: string; bildBreite: number }>(`
+        ${DECK_DOC}
+        const svg = deck ? [...deck.querySelectorAll(".sd-mermaid svg")].find((s) => s.textContent.includes("NzStart")) : undefined;
+        const rect = svg ? svg.querySelector(".node rect") : null;
+        const img = deck ? [...deck.querySelectorAll(".sd-slide img")].find((i) => i.src.startsWith("data:")) : undefined;
+        return {
+          zeile: ${ANSICHT}?.querySelector(".sd-warn-remote")?.textContent ?? "",
+          knopf: ${KNOPF}?.textContent ?? "",
+          stilLaenge: svg ? [...svg.querySelectorAll("style")].reduce((n, s) => n + s.textContent.length, 0) : 0,
+          fill: rect ? deck.defaultView.getComputedStyle(rect).fill : "",
+          bildBreite: img ? img.naturalWidth : 0,
+        };
+      `);
+
+      // Gesperrt: PNG-Export. Ohne geschriebene Dateien waeren 0 Anfragen nichts wert.
+      await clearNotices(cdp);
+      await cdp.evaluate(`await app.commands.executeCommandById("${PLUGIN_ID}:export-images"); return true;`);
+      const pngZahl = await pollUntil<number>(cdp, `
+        const a = app.vault.adapter;
+        if (!(await a.exists(${JSON.stringify(bildOrdner)}))) return null;
+        const n = (await a.list(${JSON.stringify(bildOrdner)})).files.filter((f) => f.endsWith(".png")).length;
+        return n >= 3 ? n : null;
+      `, 90_000, 1000);
+      if (pngZahl !== null && !erzeugtePfade.includes(zielOrdner)) erzeugtePfade.push(zielOrdner);
+      await warte(2000);
+      const nachPng = zaehler.pfade().length;
+
+      // Gesperrt: PDF.
+      await openPreview(cdp, notiz);
+      await zaehleDruckdialoge(cdp);
+      await cdp.evaluate(`await app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}].exportPdf(); return true;`, { timeoutMs: 150_000 });
+      const pdf = await pollUntil<boolean>(cdp, `
+        const a = app.vault.adapter;
+        if (!(await a.exists(${JSON.stringify(pdfPfad)}))) return null;
+        return (await a.stat(${JSON.stringify(pdfPfad)})).size > 4096 ? true : null;
+      `, 60_000, 1000);
+      if (pdf && !erzeugtePfade.includes(zielOrdner)) erzeugtePfade.push(zielOrdner);
+      await warte(2000);
+      const gesperrt = zaehler.pfade().length;
+
+      // Erlaubt: der Knopf der Hinweiszeile, echt geklickt.
+      await openPreview(cdp, notiz);
+      const geklickt = await clickReal(cdp, KNOPF);
+      const marken = ["/nz-bild.png", "/nz-stil.png", "/nz-mermaid.png"];
+      const angekommen = (): string[] => marken.filter((m) => zaehler.pfade().includes(m));
+      for (let i = 0; i < 40 && angekommen().length < marken.length; i++) await warte(250);
+
+      const stile = stand.stilLaenge > 0 && stand.fill !== "" && stand.fill !== "rgb(0, 0, 0)";
+      record(NZ1_NAME,
+        folien === 3 && vorschau === 0 && pngZahl === 3 && pdf === true && gesperrt === 0
+          && stand.knopf === "Allow for this deck" && geklickt && angekommen().length === marken.length
+          && stile && stand.bildBreite > 0,
+        `Folien ${folien} · Anfragen gesperrt: Vorschau ${vorschau}, nach PNG ${nachPng}, nach PDF ${gesperrt} · PNG ${pngZahl ?? "keine drei"} · PDF ${pdf === true} · Zeile ${JSON.stringify(stand.zeile)} · Knopf ${JSON.stringify(stand.knopf)}, geklickt ${geklickt} · danach angekommen ${JSON.stringify(angekommen())} · Mermaid-Stil ${stand.stilLaenge} Zeichen, fill ${JSON.stringify(stand.fill)} · Vault-Bild ${stand.bildBreite} px`);
+    } finally { await zaehler.close(); }
+  },
+};
+
+const SECTIONS: Section[] = [vorschau, mermaid, bildplaetze, einstellungen, anfrage, verbindung, endpunktQuelle, explorer, netzSektion, schriftSektion, exportSektion, ersetzenSektion, chatSektion, standSektion];
 
 // --- Lauf --------------------------------------------------------------------
 
