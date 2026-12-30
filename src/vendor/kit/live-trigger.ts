@@ -1,4 +1,4 @@
-// vendored from code-kit@0.145.0, src/ts/pure/live-trigger.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.152.0, src/ts/pure/live-trigger.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Origin: obsidian-kit `src/apps/slide-deck/core/live-trigger.ts` (5b6992a8e, Welle 50), lifted unchanged except that the base values are options.
 //
 // When a preview that follows a text while it is typed should draw again: shortly after the last change, and at the latest after an upper

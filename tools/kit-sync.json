@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.168.0"
+      "ref": "0.172.0"
     },
     "code-kit": {
-      "ref": "0.145.0"
+      "ref": "0.152.0"
     }
   },
   "targets": [
@@ -296,7 +296,17 @@
         "link-sources",
         "plugin-id",
         "vault-write-guard",
-        "visible-path"
+        "visible-path",
+        "edit-confirmed",
+        "editor-write",
+        "frontmatter",
+        "marked-path",
+        "quiet-code",
+        "quiet-marks",
+        "quiet-note",
+        "quiet-places",
+        "round-model",
+        "strict-text"
       ],
       "rewrite": [
         [
@@ -306,6 +316,14 @@
         [
           "../vendor/code-kit/web/",
           "./"
+        ],
+        [
+          "./note-edit",
+          "../pure/note-edit"
+        ],
+        [
+          "./block-writer",
+          "../pure/block-writer"
         ]
       ]
     },
@@ -411,7 +429,11 @@
         "json-value",
         "local-stamp",
         "rotation",
-        "run-manifest"
+        "run-manifest",
+        "model-profiles",
+        "quiet-text",
+        "read-value",
+        "kept-lines"
       ]
     },
     {
@@ -539,7 +561,22 @@
         "status-bar-item",
         "system-prompt-setting",
         "version-list",
-        "write-ports"
+        "write-ports",
+        "adopt-profile",
+        "edit-frontmatter",
+        "edit-note",
+        "foreign-note",
+        "mod-enter",
+        "note-flush",
+        "note-settled",
+        "plugin-dir",
+        "settings-file-notices",
+        "short-name",
+        "transport-error-texts",
+        "workspace-documents",
+        "write-in-view",
+        "device-store",
+        "key-servers"
       ],
       "rewrite": [
         [
@@ -609,6 +646,10 @@
         [
           "../vendor/code-kit/web/",
           "../kit/"
+        ],
+        [
+          "./editor-write",
+          "../kit/editor-write"
         ]
       ]
     },

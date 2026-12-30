@@ -1,9 +1,9 @@
-// vendored from obsidian-kit@0.168.0, src/apps/slide-deck/obsidian/desk.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.172.0, src/apps/slide-deck/obsidian/desk.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Der Stand hinter dem Tab „Erzeugen“ (Auftrags-Fenster des Kits): Sitzung, Lauf und Schreibwege leben im Halter (`createPromptPanelHost`) und überstehen das Schließen der Ansicht.
 //
 // Ziel der Sitzung ist die Quell-Notiz; eine Runde ist ein fertiger Foliensatz. Geschrieben wird erst auf Knopfdruck: „Ersetzen“ (mit Schnappschuss des Rahmens, nur wenn das Deck noch so
 // dasteht wie beim Start des Laufs) oder eine neue Notiz (nie über eine vorhandene).
-import { Notice, TFile, normalizePath, type App, type Plugin } from "obsidian";
+import { Notice, TFile, normalizePath, parseYaml, type App, type Plugin } from "obsidian";
 import { createPromptPanelHost, type PromptPanelHost } from "../../../kit-obsidian/prompt-panel-host";
 import type { PromptPanelAnyWay, PromptPanelDeps } from "../../../kit-obsidian/prompt-panel";
 import type { PromptPanelStrings } from "../../../kit-obsidian/prompt-panel-strings";
@@ -28,7 +28,7 @@ import { activeRound, EMPTY_ROUNDS, pushRound } from "../../../kit/rounds";
 import { stripNoteFrontmatter } from "../../../deck-core/pure/llm/deck-prompt";
 import type { ChatMessage } from "../../../deck-core/pure/llm/deck-prompt";
 import { runGenerateDeck, type GenState } from "../core/generate-deck";
-import { secondPassDeck } from "../core/deck-second-pass";
+import { finishDeck } from "../core/deck-second-pass";
 import { MODE } from "../core/llm/request-params";
 import { getLang, t } from "../strings";
 import { deckClient } from "./llm-client";
@@ -118,7 +118,7 @@ export class DeckDesk {
         // Folien einer anderen Quelle gehören nicht in deren Deck (auch ein Eintrag ohne Quelle bleibt draußen).
         if (session.target.kind !== "file" || data?.sourcePath !== session.target.path) return null;
         // Die Datei des Verlaufs kann seit dem Lauf geändert worden sein: dieselben zwei Schichten wie beim Erzeugen.
-        const checked = secondPassDeck(neutralizeRemoteResources(entry.text), { parseHtml: (html) => new DOMParser().parseFromString(html, "text/html") });
+        const checked = finishDeck(neutralizeRemoteResources(entry.text), { parseHtml: (html) => new DOMParser().parseFromString(html, "text/html"), parseYaml });
         if (checked.remaining.length > 0) return null;
         const theme = typeof data?.theme === "string" ? data.theme : o.settings.defaultTheme;
         const active = activeRound(session.rounds);
@@ -261,6 +261,7 @@ export class DeckDesk {
       const result = await runGenerateDeck({
         client: deckClient(llm, model), messages, themeKey: theme, sourceLink: `[[${source.basename}]]`, model, signal, onState,
         parseHtml: (html) => new DOMParser().parseFromString(html, "text/html"),
+        parseYaml,
       });
       if (result.status === "aborted" || signal.aborted) return { ok: false, kind: "aborted" };
       if (result.status === "fatal" || result.markdown == null) {
@@ -325,10 +326,10 @@ export class DeckDesk {
       thinking: {
         family: () => llm.source().family,
         backend: () => llm.source().backend,
-        current: () => thinkingFor(this.o.settings.request, MODE),
+        current: () => thinkingFor(this.o.settings.request, MODE, llm.thinkingContext()),
         onLevel: () => onLevelFor(this.o.settings.request, MODE),
         setLevel: async (level) => {
-          this.o.settings.request = withThinkingLevel(this.o.settings.request, MODE, level);
+          this.o.settings.request = withThinkingLevel(this.o.settings.request, MODE, level, llm.thinkingContext());
           await this.o.saveSettings();
         },
         levelPicker: () => false,

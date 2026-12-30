@@ -1,5 +1,6 @@
-// vendored from obsidian-kit@0.168.0, src/apps/slide-deck/obsidian/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.172.0, src/apps/slide-deck/obsidian/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { App, Notice, PluginSettingTab, Setting, type SettingDefinitionItem, type SettingDefinitionRender } from "obsidian";
+import { adoptProfileSettingName, applyAdoptProfileSetting, canAdoptProfile, type AdoptProfileOptions } from "../../../kit-obsidian/adopt-profile";
 import type { SlideDeckApp } from "./app";
 import { t, getLang } from "../strings";
 import { revealFolder } from "./theme-source";
@@ -217,6 +218,9 @@ export class SlideDeckSettingTab extends PluginSettingTab {
         { name: "", render: (setting) => this.renderConnection(setting) },
         { name: t("deck.settings.maxTokens.name"), desc: t("deck.settings.maxTokens.desc"),
           control: { type: "number", key: "llmMaxTokens", min: 256, defaultValue: DEFAULT_SETTINGS.llmMaxTokens } },
+        { name: adoptProfileSettingName(this.lang),
+          visible: () => canAdoptProfile(this.adoptOptions()),
+          render: (setting: Setting) => { applyAdoptProfileSetting(setting, this.adoptOptions()); } },
         systemPromptSettingDefinition({
           value: this.plugin.settings.systemPrompt, shipped: this.plugin.shippedSystemPrompt(), placeholders: ["contract", "slides"],
           onChange: async (value) => { this.plugin.settings.systemPrompt = value; await this.plugin.saveSettings(); },
@@ -243,6 +247,19 @@ export class SlideDeckSettingTab extends PluginSettingTab {
 
   /** The connection draws source, endpoint list and the "Request" section. It empties its container on
    *  every redraw, so it gets a container of its own — never the host shared with other rows. */
+  /** „Ins Modellprofil übernehmen“: die Antwortlänge, sobald sie von der Vorgabe abweicht. */
+  private adoptOptions(): AdoptProfileOptions {
+    return {
+      app: this.app,
+      lang: this.lang,
+      models: () => {
+        const sent = this.plugin.llm.thinkingContext().model ?? "";
+        return sent === "" ? [] : [this.plugin.llm.source().model, sent];
+      },
+      values: () => (this.plugin.settings.llmMaxTokens === DEFAULT_SETTINGS.llmMaxTokens ? {} : { maxTokens: this.plugin.settings.llmMaxTokens }),
+    };
+  }
+
   private renderConnection(setting: Setting): void {
     const host = settingBodyHost(setting);
     this.plugin.llm.renderSettings(host.createDiv({ cls: "sd-connection" }), { lang: getLang() });

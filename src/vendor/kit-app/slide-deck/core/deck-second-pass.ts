@@ -1,9 +1,11 @@
-// vendored from obsidian-kit@0.168.0, src/apps/slide-deck/core/deck-second-pass.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.172.0, src/apps/slide-deck/core/deck-second-pass.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { renderMarkdown } from "../../../deck-core/pure/render/md2html";
 import { parseDeck } from "../../../deck-core/pure/slide-model";
 import { mermaidLoadsRemote, neutralizeModelMarkdown } from "../../../kit/safe-markdown";
 import { neutralizeRemoteResourcesInTree } from "../../../kit/remote-resources";
 import { base64ToBytes } from "../../../kit/data-url";
+import type { ParseYaml } from "../../../kit/quiet-marks";
+import { quietNote } from "../../../kit/quiet-note";
 
 /** Zweite Schicht fuer erzeugte Decks (Welle 16): die erste Schicht (`neutralizeRemoteResources`) liest
  *  Markdown als Text und ist nie ganz dicht. Diese hier rendert jede Folie INERT (Dokument ohne
@@ -38,7 +40,10 @@ export interface SecondPassResult {
 const REMOTE_EMBED_RE = /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i;
 /** Mermaid laedt ausserhalb jedes DOM-Baums (`A@{ img: … }` ruft `new Image().src`, `classDef … url(…)` erzeugt CSS); der Kern reicht den
  *  Fence nur als `<div class="sd-mermaid" data-src=base64>` durch. Die Frage, ob der Quelltext etwas laedt, beantwortet das Kit
- *  (`mermaidLoadsRemote`, dieselbe wie in `neutralizeRemoteResources`); hier wird nur der Quelltext aus dem Attribut geholt. */
+ *  (`mermaidLoadsRemote`, dieselbe wie in `neutralizeRemoteResources`); hier wird nur der Quelltext aus dem Attribut geholt.
+ *  Ein Deck wird von zwei Zeichnern gezeichnet: Vorschau und Export nehmen das eigene Mermaid (deck-core), öffnet jemand die Notiz selbst,
+ *  zeichnet Obsidian mit Pele (gemessen 1.16.2). Eine Änderung an der Prüfung wird deshalb gegen beide gemessen: code-kit
+ *  `scripts/mermaid-loads-chromium.mjs`, `MERMAID_DIST` auf `mermaid.min.js` und auf `pele.min.js`. */
 /** Das `data-src` des Fences zurueck in Text. */
 function decodeBase64Utf8(b64: string): string {
   try {
@@ -95,4 +100,17 @@ export function secondPassDeck(markdown: string, deps: SecondPassDeps): SecondPa
     remaining.push(...deckFindings(text, deps).flatMap((s) => s.found.map((f) => ({ ...f, slide: h.slide }))));
   }
   return { markdown: lines.join("\n"), replaced: hit.map((h) => h.slide), remaining: remaining.reverse(), findings };
+}
+
+export interface FinishDeckDeps extends SecondPassDeps {
+  /** Obsidians `parseYaml`: liest den Kopf des Decks so, wie Obsidian ihn später liest. */
+  parseYaml: ParseYaml;
+}
+
+/** Der letzte Schritt vor dem Schreiben: Abfragen anderer Plugins bleiben Text, in den Folien und in den Feldern des Kopfs (`quietNote`, nur ein unsichtbares Zeichen, das Deck bleibt sonst gleich),
+ *  dann die zweite Schicht. Eine Folie, die sie neu gefasst hat, wird noch einmal gelesen. */
+export function finishDeck(markdown: string, deps: FinishDeckDeps): SecondPassResult {
+  const quiet = (deck: string): string => quietNote(deck, "", deps.parseYaml);
+  const result = secondPassDeck(quiet(markdown), deps);
+  return result.replaced.length === 0 ? result : { ...result, markdown: quiet(result.markdown) };
 }

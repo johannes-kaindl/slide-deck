@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.168.0, src/apps/slide-deck/obsidian/preview-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.172.0, src/apps/slide-deck/obsidian/preview-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { MarkdownView, Notice, setIcon, type TFile } from "obsidian";
 import { fitDeckFrame } from "./fit-frame";
 import { openNote } from "../../../kit-obsidian/open-note";

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.168.0, src/apps/slide-deck/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.172.0, src/apps/slide-deck/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Sprachwahl und Platzhalter kommen aus der code-kit-Engine (PROF-OBS-07); die Texte sind plugin-eigen.
 import { defineStrings, getLang, pickLang, setLang, t as kitT, type Lang } from "../../kit/i18n";
 export { getLang, pickLang, setLang, type Lang };
@@ -112,7 +112,7 @@ const EN: Dict = {
   "deck.settings.heading": "AI (local)",
   "deck.settings.source.managed": "Endpoints come from the LLM Endpoint Manager",
   "deck.settings.maxTokens.name": "Max output tokens",
-  "deck.settings.maxTokens.desc": "Upper bound on generated tokens (default 8192).",
+  "deck.settings.maxTokens.desc": "Upper bound on generated tokens (default 8192), for models without their own answer length in a model profile (LLM Endpoint Manager).",
   "deck.settings.endpoint.probing": "Checking…",
   "deck.settings.thinking.test": "Test",
   "deck.settings.thinking.testing": "Testing…",
@@ -157,6 +157,7 @@ const EN: Dict = {
   "image.unavailable": "Local Image Generator is not available.",
   "image.unavailable.cta": "Learn how to install it",
   "image.slot.lost": "The image slot changed while generating. The image is saved as {0} — insert it yourself.",
+  "image.slot.notWritten": "The image is saved as {0}, but it is not in the note yet. {1}",
   "image.slot.notFound": "This image slot could not be found uniquely in the note — check that it wasn't edited, renamed, or duplicated, then try again.",
 };
 const DE: Dict = {
@@ -267,7 +268,7 @@ const DE: Dict = {
   "deck.settings.heading": "KI (lokal)",
   "deck.settings.source.managed": "Endpunkte kommen vom LLM Endpoint Manager",
   "deck.settings.maxTokens.name": "Max. Ausgabe-Tokens",
-  "deck.settings.maxTokens.desc": "Obergrenze der erzeugten Tokens (Standard 8192).",
+  "deck.settings.maxTokens.desc": "Obergrenze der erzeugten Tokens (Standard 8192), für Modelle ohne eigene Antwortlänge in einem Modellprofil (LLM Endpoint Manager).",
   "deck.settings.endpoint.probing": "Prüfe…",
   "deck.settings.thinking.test": "Testen",
   "deck.settings.thinking.testing": "Teste…",
@@ -312,6 +313,7 @@ const DE: Dict = {
   "image.unavailable": "Local Image Generator ist nicht verfügbar.",
   "image.unavailable.cta": "Installation nachlesen",
   "image.slot.lost": "Der Bildplatz hat sich während der Erzeugung geändert. Das Bild liegt als {0} — bitte selbst einsetzen.",
+  "image.slot.notWritten": "Das Bild liegt als {0}, steht aber noch nicht in der Notiz. {1}",
   "image.slot.notFound": "Dieser Bildplatz wurde in der Notiz nicht eindeutig gefunden — prüfen, ob er anderswo bearbeitet, umbenannt oder verdoppelt wurde, dann erneut versuchen.",
 };
 const STRINGS: Record<Lang, Dict> = { en: EN, de: DE };

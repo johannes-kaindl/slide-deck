@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.168.0, src/vendor/deck-core/pure/vendor/code-kit/regexp-escape.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.172.0, src/vendor/deck-core/pure/vendor/code-kit/regexp-escape.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // vendored from deck-core@0.20.2, src/pure/vendor/code-kit/regexp-escape.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
 // vendored from code-kit@0.131.1, src/ts/pure/regexp-escape.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Origin: lifted from code-kit `src/ts/pure/redact.ts:254` (a file-private `escapeRegExp`; Welle 38, divergence run 2026-11-25, task "Regex-Zeichen

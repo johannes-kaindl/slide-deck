@@ -1,9 +1,10 @@
-// vendored from obsidian-kit@0.168.0, src/apps/slide-deck/core/generate-deck.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.172.0, src/apps/slide-deck/core/generate-deck.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { extractDeckMarkdown, setDeckTheme, setDeckSource, setDeckModel, hoistDeckSlots } from "../../../deck-core/pure/llm/deck-sanitize";
 import { neutralizeRemoteResources } from "../../../kit/safe-markdown";
-import { secondPassDeck } from "./deck-second-pass";
+import { finishDeck } from "./deck-second-pass";
 import { validateDeckOutput } from "../../../deck-core/pure/llm/deck-validate";
 import type { ChatMessage } from "../../../deck-core/pure/llm/deck-prompt";
+import type { ParseYaml } from "../../../kit/quiet-marks";
 import { buildRetryMessages } from "../../../kit/answer-retry";
 import type { DeckClient } from "../obsidian/llm-client";
 import { isTruncated } from "../../../kit/sampling-profiles";
@@ -20,6 +21,8 @@ export interface GenerateDeps {
   signal: AbortSignal;
   /** Dokument ohne Browsing-Kontext fuer die zweite Schicht (`new DOMParser().parseFromString(html, "text/html")`). */
   parseHtml: (html: string) => Document;
+  /** Obsidians `parseYaml`, fuer die Felder im Kopf des Decks. */
+  parseYaml: ParseYaml;
   /** Nur fuer Tests: ersetzt die Folien-Entschaerfung der zweiten Schicht. */
   neutralizeSlide?: (markdown: string) => string;
   onState: (s: GenState) => void;
@@ -74,7 +77,7 @@ export async function runGenerateDeck(deps: GenerateDeps): Promise<GenerateResul
     // Zweite Schicht: die Regex-Schicht oben ist nie ganz dicht. Jede Folie wird inert gerendert und per DOM
     // geprueft; ein Fund ersetzt NUR diese Folie durch Text. Bleibt einer, wird nicht geschrieben (kein Retry:
     // ein zweiter Lauf wuerde dieselbe Quelle nur neu wuerfeln).
-    const second = secondPassDeck(themed, { parseHtml: deps.parseHtml, neutralizeSlide: deps.neutralizeSlide });
+    const second = finishDeck(themed, { parseHtml: deps.parseHtml, parseYaml: deps.parseYaml, neutralizeSlide: deps.neutralizeSlide });
     if (second.remaining.length > 0) {
       const where = second.remaining.map((f) => `${f.slide}: <${f.tag} ${f.attr}>`).join(", ");
       deps.onState({ phase: "error", attempt, content: "", reasoning: "", error: where });

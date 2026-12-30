@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.168.0, src/vendor/deck-core/pure/vendor/code-kit/theme-registry.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.172.0, src/vendor/deck-core/pure/vendor/code-kit/theme-registry.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // vendored from deck-core@0.20.2, src/pure/vendor/code-kit/theme-registry.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
 // vendored from code-kit@0.131.1, src/ts/pure/theme-registry.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // lifted from deck-core src/pure/presets/index.ts:140-165 (resolveTheme, listThemes, mergeThemes) and src/pure/theme-key.ts:3-45 (keyFromFilename, parseBaseFontPx,

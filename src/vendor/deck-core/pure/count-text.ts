@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.168.0, src/vendor/deck-core/pure/count-text.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.172.0, src/vendor/deck-core/pure/count-text.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // vendored from deck-core@0.20.2, src/pure/count-text.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
 // The number inside a short text ("1.234,5 %", "€ 12"), for the presentation export that counts it up.
 // Read the German way like the bars block (`parseBarValue`); the marks are recorded so the running value

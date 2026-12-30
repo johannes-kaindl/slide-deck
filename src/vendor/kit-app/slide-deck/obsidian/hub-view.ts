@@ -1,5 +1,6 @@
-// vendored from obsidian-kit@0.168.0, src/apps/slide-deck/obsidian/hub-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.172.0, src/apps/slide-deck/obsidian/hub-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { ItemView, WorkspaceLeaf } from "obsidian";
+import { letModEnterThrough } from "../../../kit-obsidian/mod-enter";
 import { buildHubInto, type HubController, type HubPanel } from "../../../kit-obsidian/hub";
 import { PreviewPanel } from "./preview-view";
 import { GeneratePanel } from "./generate-deck-view";
@@ -24,6 +25,7 @@ export class SlideDeckHubView extends ItemView {
   getIcon(): string { return "presentation"; }
 
   async onOpen(): Promise<void> {
+    letModEnterThrough(this);
     this.contentEl.addClass("sd-hub-view");
     this.previewPanel = new PreviewPanel(this.plugin);
     this.generatePanel = new GeneratePanel(this.plugin);

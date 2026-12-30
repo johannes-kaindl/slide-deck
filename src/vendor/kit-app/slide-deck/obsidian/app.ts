@@ -1,8 +1,9 @@
-// vendored from obsidian-kit@0.168.0, src/apps/slide-deck/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.172.0, src/apps/slide-deck/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { Notice, normalizePath, type App, type MarkdownPostProcessorContext, type Plugin } from "obsidian";
 import { errorMessage } from "../../../kit/error-message";
 import { initPluginLanguage } from "../../../kit-obsidian/plugin-language";
 import { openNote } from "../../../kit-obsidian/open-note";
+import { editNote } from "../../../kit-obsidian/edit-note";
 import { addOpenSidebarCommand, openSidebarView } from "../../../kit-obsidian/sidebar-view";
 import { watchFolder } from "../../../kit-obsidian/watch-folder";
 import { watchSharedSetting } from "../../../kit-obsidian/shared-settings";
@@ -230,12 +231,18 @@ export class SlideDeckApp {
       // geaendert haben kann. Nicht gefunden oder mehrdeutig -> NICHT schreiben.
       const ersatz = filledMarkdown(block.funktion, block.prompt, saved.imagePath);
       let getroffen = false;
-      await this.app.vault.process(datei, (inhalt) => {
-        const neu = replaceOnce(inhalt, voll, ersatz);
-        if (neu === null) return inhalt;
-        getroffen = true;
-        return neu;
-      });
+      try {
+        // `editNote`: Die Notiz ist beim Klick auf den Platz offen; an der Datei vorbei am Editor legte Obsidians Sichern den leeren Platz wieder darüber.
+        await editNote(this.app, datei, (inhalt) => {
+          const neu = replaceOnce(inhalt, voll, ersatz);
+          getroffen = neu !== null;
+          return neu;
+        });
+      } catch (err) {
+        // Das Bild gibt es: Die Meldung nennt seinen Pfad und den Grund, nicht „Erzeugung fehlgeschlagen“.
+        onState({ kind: "error", message: t("image.slot.notWritten", saved.imagePath, errorMessage(err)) });
+        return;
+      }
       if (getroffen) onState({ kind: "done", path: saved.imagePath });
       else onState({ kind: "error", message: t("image.slot.lost", saved.imagePath) });
     } catch (err) {
@@ -251,17 +258,6 @@ export class SlideDeckApp {
     }
   }
 
-  /** The main window's document — where the file explorer lives. Deliberately NOT
-   *  `activeDocument`: at load time that can point at a restored popout window, and adopting
-   *  a constructed sheet into a document from another realm throws NotAllowedError ("Sharing
-   *  constructed stylesheets in multiple documents") — that killed onload (0.4.0, Windows +
-   *  popout), and the 0.5.0 activeDocument-realm fix still parked the CSS in the popout, away
-   *  from the explorer. `rootSplit.doc` is the bundle's own realm, so constructor-document ==
-   *  adopt target always. */
-  private get mainDoc(): Document {
-    return this.app.workspace.rootSplit.doc;
-  }
-
   /** Apply (or clear) the explorer-hide stylesheet for the themes folder (kit `folder-hide`).
    *  The kit handle owns the sheet and swallows errors into `onError` — the hide is cosmetic
    *  and must never break plugin load. */
@@ -272,7 +268,7 @@ export class SlideDeckApp {
       this.folderHide.update(themesFolder, hideThemesFolder);
       return;
     }
-    this.folderHide = installFolderHide(this.mainDoc, themesFolder, hideThemesFolder, (err) => {
+    this.folderHide = installFolderHide(this.app, themesFolder, hideThemesFolder, (err) => {
       console.error("slide-deck: applyFolderHide failed — themes folder stays visible (cosmetic)", err);
     });
   }

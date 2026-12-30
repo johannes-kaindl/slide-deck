@@ -1,6 +1,7 @@
-// vendored from obsidian-kit@0.168.0, src/apps/slide-deck/obsidian/llm-client.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.172.0, src/apps/slide-deck/obsidian/llm-client.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { LlmConnection, LlmResult } from "../../../kit-obsidian/llm-connection";
 import { managerErrorText, resolveLlmConnectionStrings } from "../../../kit-obsidian/llm-connection-strings";
+import { transportErrorSentence } from "../../../kit-obsidian/transport-error-texts";
 import { getLang, t } from "../strings";
 import type { ChatMessage } from "../../../deck-core/pure/llm/deck-prompt";
 
@@ -24,7 +25,7 @@ function chatError(r: Extract<LlmResult, { ok: false }>): Error {
   if (r.kind === "no-endpoint" && r.detail === "insecure-key") return new Error(managerErrorText(resolveLlmConnectionStrings({ lang: getLang() }), r.detail));
   if (r.kind === "no-endpoint") return new Error(t("deck.error.noEndpoint", r.detail));
   if (r.kind === "timeout") return new Error(t("deck.error.chat.timeout", r.detail));
-  if (r.kind === "network") return new Error(t("deck.error.chat.network", r.detail));
+  if (r.kind === "network") return new Error(transportErrorSentence(r.detail, getLang()) ?? t("deck.error.chat.network", r.detail));
   if (r.kind === "overflow") return new Error(t("deck.error.chat.overflow", r.detail));
   return new Error(r.detail);
 }
