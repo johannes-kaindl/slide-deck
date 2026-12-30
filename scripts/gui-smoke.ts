@@ -445,7 +445,7 @@ const ABSCHNITT_PUNKTE: Record<string, readonly string[]> = {
   stand: [
     "K1 Antworttext im Erzeugen-Tab ist markierbar (userSelect: text)",
     "K2 Cmd+Enter im Auftragsfeld startet den Lauf (echte Taste, nur macOS)",
-    "K3 Abfrage in der Antwort bleibt in der Deck-Notiz Text",
+    "K3 Inline-Abfrage und Templater-Befehl aus der Antwort bleiben in der Deck-Notiz Text",
     "K4 „Ins Modellprofil uebernehmen“: erst bei geaenderter Antwortlaenge, der Knopf gibt sie an den Manager",
   ],
   anfrage: [
@@ -465,8 +465,8 @@ const ABSCHNITT_PUNKTE: Record<string, readonly string[]> = {
     "V6 Entschaerfung: url() in style in der erzeugten Notiz laedt nichts von aussen (Gegenprobe: ohne sie laedt es)",
     "V7 Entschaerfung: ein dataviewjs-Block steht in der erzeugten Notiz nicht mehr als Prozessor-Fence (Gegenprobe: die Antwort hatte ihn)",
     "V8 Entschaerfung laesst ein normales Deck unveraendert: Direktive, Datei-Embed, Mermaid, data:-Bild und Link bleiben",
-    "V9 Zweite Schicht: eine Fernquelle, die die Regex-Schicht uebersieht (SVG fill=url), erzeugt keine Anfrage am Draht (Gegenprobe: die rohe Antwort schon)",
-    "V10 Zweite Schicht: nur die betroffene Folie wird Text, die Nachbarfolie bleibt",
+    "V9 Eine Fernquelle im SVG (fill=url) erzeugt keine Anfrage am Draht (Gegenprobe: die rohe Antwort schon)",
+    "V10 SVG mit Fernquelle: nur das Element wird Text, beide Folien bleiben",
     "V12 Zweite Schicht je Region: ein offenes <textarea> in Region 1 versteckt die Fernquelle in Region 2 nicht (Gegenprobe: das rohe Deck laedt in der Vorschau)",
     "V13 Zweite Schicht: Mermaid-Bildform `A@{ img: \"https://…\" }` erzeugt in der Vorschau keine Anfrage (Gegenprobe: das rohe Deck laedt)",
     "V11 Eigenes Deck mit Fernbild laedt in der Vorschau weiter (Variante A: die zweite Schicht greift nur beim Erzeugen)",
@@ -4066,8 +4066,9 @@ const verbindung: Section = {
       record("V8 Entschaerfung laesst ein normales Deck unveraendert: Direktive, Datei-Embed, Mermaid, data:-Bild und Link bleiben",
         gutNote !== "" && bleibt.every((b) => gutNote.includes(b)), `fehlend: ${JSON.stringify(bleibt.filter((b) => !gutNote.includes(b)))}`);
 
-      // V9–V11 — zweite Schicht (Welle 16): eine Fernquelle, die die Regex-Schicht stehen laesst (SVG-Attribut `filter=url(…)`,
-      // Fixture "r2 B13" aus code-kit), darf auch nach dem Rendern in echtem Chromium keinen Treffer am Draht erzeugen.
+      // V9–V11: eine Fernquelle in einem SVG-Attribut (`fill=url(…)`, Fixture "r2 B13" aus code-kit) darf auch nach dem Rendern in
+      // echtem Chromium keinen Treffer am Draht erzeugen. Seit code-kit 0.152.0 macht schon die erste Schicht das Element zu Text;
+      // die zweite (DOM) pruefen die Unit-Tests im Kit (`tests/apps/slide-deck/deck-second-pass.test.ts`).
       const zaehler = await startZaehler();
       try {
         const ladeImFenster = async (md: string): Promise<void> => {
@@ -4088,10 +4089,10 @@ const verbindung: Section = {
         const ohne = treffer("/v9.svg");
         await ladeImFenster(svgNote);
         const mit = treffer("/v9.svg") - ohne;
-        record("V9 Zweite Schicht: eine Fernquelle, die die Regex-Schicht uebersieht (SVG fill=url), erzeugt keine Anfrage am Draht (Gegenprobe: die rohe Antwort schon)",
-          svgNote !== "" && ohne > 0 && mit === 0 && !svgNote.includes("<svg"), `Notiz geschrieben: ${svgNote !== ""} · Treffer ohne zweite Schicht: ${ohne} · mit: ${mit} · <svg> in der Notiz: ${svgNote.includes("<svg")}`);
-        record("V10 Zweite Schicht: nur die betroffene Folie wird Text, die Nachbarfolie bleibt",
-          svgNote.includes("# A") && svgNote.includes("# B") && /&lt;svg>/.test(svgNote), `Folie A: ${svgNote.includes("# A")} · Folie B: ${svgNote.includes("# B")} · Text statt Tag: ${/&lt;svg>/.test(svgNote)}`);
+        record("V9 Eine Fernquelle im SVG (fill=url) erzeugt keine Anfrage am Draht (Gegenprobe: die rohe Antwort schon)",
+          svgNote !== "" && ohne > 0 && mit === 0 && !svgNote.includes("<rect"), `Notiz geschrieben: ${svgNote !== ""} · Treffer der rohen Antwort: ${ohne} · der Notiz: ${mit} · <rect> in der Notiz: ${svgNote.includes("<rect")}`);
+        record("V10 SVG mit Fernquelle: nur das Element wird Text, beide Folien bleiben",
+          svgNote.includes("# A") && svgNote.includes("# B") && svgNote.includes("&lt;rect"), `Folie A: ${svgNote.includes("# A")} · Folie B: ${svgNote.includes("# B")} · Text statt Tag: ${svgNote.includes("&lt;rect")}`);
         // V12/V13 — die Vorschau rendert JEDE REGION fuer sich (render-dom.ts): ein offenes <textarea> in Region 1 darf Region 2 nicht
         // verschlucken, und Mermaid laedt ausserhalb jedes Baums (`A@{ img: "https://…" }`). Gemessen an der echten Vorschau:
         // das erzeugte Deck erzeugt keinen Treffer, dieselbe Antwort als eigenes Deck (Gegenprobe) schon.
@@ -4289,7 +4290,7 @@ const ersetzenSektion: Section = {
 const [K1_NAME, K2_NAME, K3_NAME, K4_NAME] = [
   "K1 Antworttext im Erzeugen-Tab ist markierbar (userSelect: text)",
   "K2 Cmd+Enter im Auftragsfeld startet den Lauf (echte Taste, nur macOS)",
-  "K3 Abfrage in der Antwort bleibt in der Deck-Notiz Text",
+  "K3 Inline-Abfrage und Templater-Befehl aus der Antwort bleiben in der Deck-Notiz Text",
   "K4 „Ins Modellprofil uebernehmen“: erst bei geaenderter Antwortlaenge, der Knopf gibt sie an den Manager",
 ] as const;
 const standSektion: Section = {
@@ -4298,7 +4299,7 @@ const standSektion: Section = {
   async run(cdp, ctx) {
     const P = `app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}]`;
     const DECK = deckVon(STREAM_QUELLE);
-    const stub = await startLlmStub({ models: ["k-modell"], takt: 20, standard: { text: "---\ntheme: kami\n---\n# Abfrage\n\n```dataview\nLIST\n```\n\n---\n\n# Zwei\n\nText", model: "k-modell" } });
+    const stub = await startLlmStub({ models: ["k-modell"], takt: 20, standard: { text: "---\ntheme: kami\nheader: \"`= this.file.name`\"\n---\n# Abfrage\n\nInline `= this.file.name` und <% tp.file.title %>\n\n---\n\n# Zwei\n\nText", model: "k-modell" } });
     const vorher = await cdp.evaluate<string>(`const s = ${P}.settings; return JSON.stringify({ llmEndpoints: s.llmEndpoints, llmMaxTokens: s.llmMaxTokens, choice: s.choice });`);
     erzeugtePfade.push(STREAM_QUELLE, DECK);
     // Sichtpruefung (Regel 12): Bilder der geaenderten Oberflaechen. Nur mit SMOKE_SHOT_DIR.
@@ -4353,8 +4354,9 @@ const standSektion: Section = {
         // K3 haengt am selben Lauf: uebernehmen und die Notiz lesen.
         await gemessen(K3_NAME, async () => {
           const notiz = await uebernimm(cdp, STREAM_QUELLE);
-          if (!notiz.includes("LIST")) throw new Error("keine Deck-Notiz mit der Antwort");
-          record(K3_NAME, !/^```dataview$/m.test(notiz), /^```dataview$/m.test(notiz) ? "Zaun steht ausfuehrbar in der Notiz" : `Zaun ist Text (U+2060: ${notiz.includes("\u2060")})`);
+          if (!notiz.includes("tp.file.title")) throw new Error("keine Deck-Notiz mit der Antwort");
+          const offen = [/`=/.test(notiz) ? "Inline-Abfrage" : "", /<%/.test(notiz) ? "Templater-Befehl" : ""].filter((x) => x !== "");
+          record(K3_NAME, offen.length === 0 && notiz.includes("this.file.name"), offen.length === 0 ? "beides steht als Text in der Notiz" : `ausfuehrbar in der Notiz: ${offen.join(", ")}`);
         });
       });
       if (process.platform !== "darwin") bilanz.skipped(K2_NAME, "Cmd+Enter ist nur am Mac gemessen");
