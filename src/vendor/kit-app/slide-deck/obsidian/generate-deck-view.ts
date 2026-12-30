@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.172.0, src/apps/slide-deck/obsidian/generate-deck-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.173.0, src/apps/slide-deck/obsidian/generate-deck-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Tab „Erzeugen“ im Hub: das Auftrags-Fenster des Kits. Hier steht nur, was fachlich zum Deck gehört (Folienzahl, Theme, Hinweise zur Quelle, Vorschau der Folien); Lauf und Schreiben liegen im Halter (`./desk`).
 import type { TFile } from "obsidian";
 import { buildPromptPanel, type PromptPanel, type PromptPanelSlots } from "../../../kit-obsidian/prompt-panel";
@@ -178,13 +178,14 @@ export class GeneratePanel implements HubPanel<HubTabId> {
       const loaded = await loadDeck(app, file, { theme: settings.defaultTheme, minFontPx: settings.minFontPx }, { registry: themeStore.getMap(), themeKey: round.theme, plaintext: true, text: round.markdown });
       if (!loaded || stale()) return;
       const doc = host.ownerDocument;
+      // Ohne Erlaubnis gebaut, auch wo die Quellnotiz sie hat: Ein erzeugtes Deck ist Text des Modells.
       const built = await buildThemedDeck(doc, { deck: { ...loaded.deck, directives: { ...loaded.deck.directives, theme: round.theme } }, resolveEmbed: loaded.resolveEmbed }, themeStore.getMap(), settings.customCss);
       if (stale()) return;
-      for (const notice of [built.customCssNotice, built.themeCssNotice]) if (notice !== null) host.createDiv({ cls: "sd-gen-hint", text: notice });
+      for (const notice of [built.customCssNotice, built.themeCssNotice, built.wantsRemote ? t("remote.blocked") : null]) if (notice !== null) host.createDiv({ cls: "sd-gen-hint", text: notice });
       const deckEl = host.createDiv({ cls: "sd-gen-preview" });
       const frameHost = deckEl.createDiv({ cls: "sd-deck-host" });
       const width = geometryFor(loaded.deck.directives.aspect).width;
-      const next = await createIsolatedDeckIframe(doc, { css: built.css, extraCss: PREVIEW_CHROME_CSS, bodyHtml: `<div class="sd-deck-inner">${built.slidesHtml.join("")}</div>`, width, mount: frameHost });
+      const next = await createIsolatedDeckIframe(doc, { css: built.css, extraCss: PREVIEW_CHROME_CSS, bodyHtml: `<div class="sd-deck-inner">${built.slidesHtml.join("")}</div>`, width, mount: frameHost, ...(built.contentSecurityPolicy === undefined ? {} : { contentSecurityPolicy: built.contentSecurityPolicy }) });
       if (stale()) { next.dispose(); return; }
       next.iframe.addClass("sd-deck-iframe");
       next.reveal();

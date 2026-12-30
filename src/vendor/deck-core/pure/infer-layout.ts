@@ -1,5 +1,5 @@
-// vendored from obsidian-kit@0.172.0, src/vendor/deck-core/pure/infer-layout.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-// vendored from deck-core@0.20.2, src/pure/infer-layout.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
+// vendored from obsidian-kit@0.173.0, src/vendor/deck-core/pure/infer-layout.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from deck-core@0.21.0, src/pure/infer-layout.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
 const IMG_EMBED_RE = /^!\[\[.+\]\]$/;            // ![[name]]
 const IMG_MD_RE = /^!\[[^\]]*\]\([^)]+\)$/;       // ![alt](src)
 

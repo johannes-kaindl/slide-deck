@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.172.0, src/apps/slide-deck/obsidian/llm-client.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.173.0, src/apps/slide-deck/obsidian/llm-client.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { LlmConnection, LlmResult } from "../../../kit-obsidian/llm-connection";
 import { managerErrorText, resolveLlmConnectionStrings } from "../../../kit-obsidian/llm-connection-strings";
 import { transportErrorSentence } from "../../../kit-obsidian/transport-error-texts";

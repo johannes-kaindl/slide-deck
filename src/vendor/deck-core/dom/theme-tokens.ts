@@ -1,5 +1,5 @@
-// vendored from obsidian-kit@0.172.0, src/vendor/deck-core/dom/theme-tokens.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-// vendored from deck-core@0.20.2, src/dom/theme-tokens.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
+// vendored from obsidian-kit@0.173.0, src/vendor/deck-core/dom/theme-tokens.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from deck-core@0.21.0, src/dom/theme-tokens.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
 import type { HostDocument } from "./host-document";
 import { MERMAID_TOKENS, mermaidVarsFor } from "../pure/presets";
 

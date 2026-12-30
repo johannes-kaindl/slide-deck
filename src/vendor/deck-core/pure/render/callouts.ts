@@ -1,5 +1,5 @@
-// vendored from obsidian-kit@0.172.0, src/vendor/deck-core/pure/render/callouts.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-// vendored from deck-core@0.20.2, src/pure/render/callouts.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
+// vendored from obsidian-kit@0.173.0, src/vendor/deck-core/pure/render/callouts.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from deck-core@0.21.0, src/pure/render/callouts.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
 import type MarkdownIt from "markdown-it";
 
 const RE = /^\[!(\w+)\]([+-]?)\s*(.*)$/;

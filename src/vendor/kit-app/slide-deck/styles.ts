@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.172.0, src/apps/slide-deck/styles.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.173.0, src/apps/slide-deck/styles.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Der Stil der App (Welle 42, aus slide-deck `styles.css`; nur die Backticks in den Kommentaren sind entfallen, `tests/kit-css-literal.test.ts`): eigene Regeln (Präfix sd-) und die Kopien der Kit-Konstanten. Das Kit injiziert kein CSS:
 // `styles.css` im Plugin ist die Kopie dieser Konstante. Reines Literal; nicht über den Index exportiert (sonst läge es doppelt in main.js).
 import { CHAT_ARCHIVE_CSS } from "../../kit-obsidian/chat-archive-css";
@@ -163,6 +163,8 @@ button.okit-hub-more.is-hidden { display: none; }
   color: var(--text-normal);
   cursor: pointer;
 }
+
+.sd-warn.sd-warn-remote { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; cursor: default; }
 
 /* Colour follows the core's severity, never the warning kind — an info reports a name
    the core passed through (a theme's own layout or modifier), which is the documented

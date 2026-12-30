@@ -1,5 +1,5 @@
-// vendored from obsidian-kit@0.172.0, src/vendor/deck-core/dom/iframe-host.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-// vendored from deck-core@0.20.2, src/dom/iframe-host.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
+// vendored from obsidian-kit@0.173.0, src/vendor/deck-core/dom/iframe-host.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from deck-core@0.21.0, src/dom/iframe-host.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
 // Owns the isolated deck iframe: the pure document assembler (isolatedDeckHtml) and the
 // runtime lifecycle helper (createIsolatedDeckIframe, added in Task 3). No .css/mermaid
 // imports at module scope, so the pure part stays vitest-importable.
@@ -45,7 +45,7 @@ export interface IsolatedIframe {
  *  zooming to clear the offscreen positioning and show the iframe in place. */
 export async function createIsolatedDeckIframe(
   ownerDoc: HostDocument,
-  opts: { css: string; bodyHtml: string; extraCss?: string; mount?: HTMLElement; width?: number; fontsTimeoutMs?: number; sandbox?: string },
+  opts: { css: string; bodyHtml: string; extraCss?: string; mount?: HTMLElement; width?: number; fontsTimeoutMs?: number; sandbox?: string; contentSecurityPolicy?: string },
 ): Promise<IsolatedIframe> {
   const iframe = ownerDoc.createElement("iframe");
   // Default keeps scripts disabled (allow-same-origin is required so the parent can read

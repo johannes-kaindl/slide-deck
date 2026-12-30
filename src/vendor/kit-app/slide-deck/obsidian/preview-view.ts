@@ -1,8 +1,9 @@
-// vendored from obsidian-kit@0.172.0, src/apps/slide-deck/obsidian/preview-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.173.0, src/apps/slide-deck/obsidian/preview-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { MarkdownView, Notice, setIcon, type TFile } from "obsidian";
 import { fitDeckFrame } from "./fit-frame";
 import { openNote } from "../../../kit-obsidian/open-note";
 import { loadDeck } from "./adapter";
+import { remoteAllowance } from "./remote-content";
 import { createIsolatedDeckIframe, type IsolatedIframe } from "../../../deck-core/dom/iframe-host";
 import { PREVIEW_CHROME_CSS } from "../../../deck-core/dom/chrome-css";
 import { exportPdf, exportImages, exportHtml, buildThemedDeck } from "./export";
@@ -59,6 +60,7 @@ export class PreviewPanel implements HubPanel<HubTabId> {
   private persistedTheme?: string;   // the note's own frontmatter theme (undefined = none)
   private ephemeralTheme?: string;   // live try-on; never written to disk
   private geoWidth = 1280;
+  private remoteButton?: HTMLButtonElement | undefined;
   /** Die Netzadressen der letzten Zeichnung: eine neue wartet, bis sie stehen bleibt (siehe {@link holdNewAddresses}). */
   private addresses?: { file: TFile; urls: ReadonlySet<string> };
   private lateDraw?: { win: Window; id: number };
@@ -241,17 +243,19 @@ export class PreviewPanel implements HubPanel<HubTabId> {
       if (overtaken() || (shown?.file === file && shown?.text === text && shown?.tryOn === tryOn)) return;
       const started = clock.now();
       // Ein probiertes Theme bestimmt auch, welche Modifier das Deck kennt: es ist das, mit dem gezeichnet wird.
-      const loaded = await loadDeck(app, file, { theme: settings.defaultTheme, minFontPx: settings.minFontPx }, { registry: themeStore.getMap(), themeKey: tryOn, plaintext: true, text: this.holdNewAddresses(file, text) });
+      const allowed = remoteAllowance.allowed(app, file?.path);
+      // Gesperrt lädt ohnehin nichts: das Zurückhalten neuer Adressen (Tippfehler-Anfragen) braucht nur ein erlaubtes Deck.
+      const loaded = await loadDeck(app, file, { theme: settings.defaultTheme, minFontPx: settings.minFontPx }, { registry: themeStore.getMap(), themeKey: tryOn, plaintext: true, text: allowed ? this.holdNewAddresses(file, text) : text });
       if (overtaken()) return;
       this.persistedTheme = loaded?.frontmatterTheme;
       if (!loaded || loaded.deck.slides.length === 0) { this.showMessage(t(loaded ? "preview.empty" : "preview.hint")); this.settle(file, text, tryOn); return; }
       const { deck, resolveEmbed } = loaded;
-      const built = await buildThemedDeck(doc, { deck: { ...deck, directives: { ...deck.directives, theme: this.wantedTheme } }, resolveEmbed }, themeStore.getMap(), settings.customCss);
+      const built = await buildThemedDeck(doc, { deck: { ...deck, directives: { ...deck.directives, theme: this.wantedTheme } }, resolveEmbed }, themeStore.getMap(), settings.customCss, undefined, allowed);
       this.removeMermaidLeftovers();
       if (overtaken()) return;
       const bodyHtml = `<div class="sd-deck-inner">${built.slidesHtml.join("")}</div>`;
       const width = geometryFor(deck.directives.aspect).width;
-      next = await createIsolatedDeckIframe(doc, { css: built.css, extraCss: PREVIEW_CHROME_CSS, bodyHtml, width, mount: this.deckHost });
+      next = await createIsolatedDeckIframe(doc, { css: built.css, extraCss: PREVIEW_CHROME_CSS, bodyHtml, width, mount: this.deckHost, ...(built.contentSecurityPolicy === undefined ? {} : { contentSecurityPolicy: built.contentSecurityPolicy }) });
       if (overtaken()) return;
 
       // Ab hier ohne Warten: der neue Rahmen liegt fertig neben dem alten, der Tausch steht in einem Bild.
@@ -264,7 +268,7 @@ export class PreviewPanel implements HubPanel<HubTabId> {
       next = undefined;
       this.geoWidth = width;
       this.showMessage("");
-      this.showWarnings(built);
+      this.showWarnings(built, file, allowed);
       this.fitToWidth();
       const kept = this.frameFile === file;
       this.deckEl.scrollTop = kept ? scrollTop : 0;
@@ -305,8 +309,10 @@ export class PreviewPanel implements HubPanel<HubTabId> {
     }
   }
 
-  private showWarnings({ warnings, customCssNotice, themeCssNotice }: Awaited<ReturnType<typeof buildThemedDeck>>): void {
+  private showWarnings({ warnings, customCssNotice, themeCssNotice, wantsRemote }: Awaited<ReturnType<typeof buildThemedDeck>>, file: TFile | null, allowed: boolean): void {
     this.warnEl.empty();
+    this.remoteButton = undefined;
+    if (wantsRemote && file) this.showRemoteRow(file, allowed);
     // Das eigene CSS fehlt in der Vorschau wie im Export (Wache des Kits): eine Zeile mit Zeile und Ziel, solange es fehlt, nicht ein Hinweis je Neuzeichnen.
     if (customCssNotice !== null) {
       const row = this.warnEl.createDiv({ cls: "sd-warn sd-warn-custom-css sd-warn-sev-warn", text: `● ${customCssNotice}` });
@@ -330,6 +336,23 @@ export class PreviewPanel implements HubPanel<HubTabId> {
       row.setAttribute("title", t(`warn.severity.${w.severity}`));
       if (w.sourceLine !== undefined) makeActivatable(row, () => this.jumpTo(w.sourceLine!));
     }
+  }
+
+  /** Der Satz zu den Netzinhalten des gezeigten Decks, mit dem Knopf, der die Erlaubnis für diese Datei auf diesem Gerät umschaltet. */
+  private showRemoteRow(file: TFile, allowed: boolean): void {
+    const row = this.warnEl.createDiv({ cls: "sd-warn sd-warn-remote sd-warn-sev-info" });
+    row.createSpan({ text: t(allowed ? "remote.allowed" : "remote.blocked") });
+    this.remoteButton = row.createEl("button", { cls: "sd-remote-btn", text: t(allowed ? "remote.block" : "remote.allow") });
+    this.remoteButton.addEventListener("click", () => void this.setRemote(file, !allowed));
+  }
+
+  private async setRemote(file: TFile, allowed: boolean): Promise<void> {
+    const written = remoteAllowance.set(this.plugin.app, file.path, allowed);
+    if (!written.ok) { new Notice(written.message); return; }
+    this.shown = null;
+    this.addresses = undefined;
+    await this.draw();
+    this.remoteButton?.focus(); // die Zeile ist neu gebaut: der Tastaturfokus bleibt am Knopf
   }
 
   /** Write the effective theme into the note's frontmatter (explicit commit). */

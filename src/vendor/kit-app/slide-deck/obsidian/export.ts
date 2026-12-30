@@ -1,9 +1,12 @@
-// vendored from obsidian-kit@0.172.0, src/apps/slide-deck/obsidian/export.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.173.0, src/apps/slide-deck/obsidian/export.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { Notice, Platform, type App, type TFile } from "obsidian";
 import { domToCanvas } from "modern-screenshot";
 import { PdfWriter } from "../../../kit/pdf/writer";
 import { encodeCanvas } from "../../../kit-obsidian/raster-canvas";
 import { loadDeck, type LoadedDeck } from "./adapter";
+import { deckRemoteGate, remoteAllowance } from "./remote-content";
+import { stripRemote } from "../../../kit-obsidian/remote-strip";
+import { withTimeout } from "../../../kit/timeout";
 import { noteText } from "./note-text";
 import { buildIsolatedDeck } from "../../../deck-core/dom/render-dom";
 import { createIsolatedDeckIframe, isolatedDeckHtml } from "../../../deck-core/dom/iframe-host";
@@ -50,20 +53,24 @@ export function guardCustomCss(customCss: string, lang: "en" | "de"): { css: str
 }
 
 /** Folien, CSS und Warnungen eines geladenen Decks, mit Obsidians Schriften vor dem eigenen CSS. Das eigene CSS geht durch {@link guardCustomCss}: `customCssNotice` ist die Meldung, wenn es fehlt.
- *  Alle Wege (Vorschau, PNG, PDF, CLI-Pruefung) bauen hier, deshalb steht die Wache hier und nirgends sonst. */
-export async function buildThemedDeck(doc: Document, loaded: Pick<LoadedDeck, "deck" | "resolveEmbed">, registry: ThemeRegistry, customCss: string, lang: "en" | "de" = getLang() === "de" ? "de" : "en"): Promise<Awaited<ReturnType<typeof buildIsolatedDeck>> & { customCssNotice: string | null; themeCssNotice: string | null }> {
+ *  Alle Wege (Vorschau, PNG, PDF, CLI-Pruefung) bauen hier, deshalb steht die Wache hier und nirgends sonst. Ebenso die Sperre der Netzinhalte (`remote-content`): ohne
+ *  `remoteAllowed` laedt nichts aus dem Netz, und `contentSecurityPolicy` gehoert an jeden Rahmen, in dem die Folien danach stehen. */
+export async function buildThemedDeck(doc: Document, loaded: Pick<LoadedDeck, "deck" | "resolveEmbed">, registry: ThemeRegistry, customCss: string, lang: "en" | "de" = getLang() === "de" ? "de" : "en", remoteAllowed = false): Promise<Awaited<ReturnType<typeof buildIsolatedDeck>> & { customCssNotice: string | null; themeCssNotice: string | null; wantsRemote: boolean; contentSecurityPolicy?: string }> {
   const guarded = guardCustomCss(customCss, lang);
   const themed = await themeForBuild(registry, loaded.deck.directives.theme, doc, lang);
-  const built = await buildIsolatedDeck(doc, loaded.deck, loaded.resolveEmbed, themed.registry, withHostFonts(doc, guarded.css));
-  return { ...built, customCssNotice: guarded.notice, themeCssNotice: themed.notice };
+  const gate = deckRemoteGate(doc, remoteAllowed, t("remote.diagram"));
+  const built = await buildIsolatedDeck(doc, loaded.deck, loaded.resolveEmbed, themed.registry, withHostFonts(doc, guarded.css), gate.guards);
+  const slidesHtml = gate.slides(built.slidesHtml);
+  const { contentSecurityPolicy } = gate.guards;
+  return { ...built, slidesHtml, customCssNotice: guarded.notice, themeCssNotice: themed.notice, wantsRemote: gate.wantsRemote(), ...(contentSecurityPolicy === undefined ? {} : { contentSecurityPolicy }) };
 }
 
 /** Die Druckvorlage des Desktop-PDF: der Assembler des Kerns, der die Policy der losen Datei
  *  (`CSP_LOOSE_FILE` aus code-kit) selbst hinter das charset-meta setzt. Das Druckfenster des Moduls ist kein
  *  `sandbox`-Rahmen, und Skripte aus der Notiz (`html: true` im Markdown-Weg, kein Sanitizer) liefen dort:
  *  `default-src 'none'` sperrt Skripte, Rahmen und Verbindungen; Stile, `data:`-Bilder und -Schriften und https-Bilder bleiben. */
-export function mobileDeckHtml(opts: { css: string; bodyHtml: string; extraCss?: string }): string {
-  return isolatedDeckHtml({ ...opts, contentSecurityPolicy: CSP_LOOSE_FILE });
+export function mobileDeckHtml(opts: { css: string; bodyHtml: string; extraCss?: string; contentSecurityPolicy?: string }): string {
+  return isolatedDeckHtml({ ...opts, contentSecurityPolicy: opts.contentSecurityPolicy ?? CSP_LOOSE_FILE });
 }
 
 /** Versteckter Ordner der mobilen Exportdatei; `shareExport` leert ihn vor jedem Lauf. */
@@ -76,14 +83,35 @@ async function removeLegacyHtml(app: App): Promise<void> {
   for (const f of (await adapter.list(SHARE_DIR)).files) if (f.toLowerCase().endsWith(".html")) await adapter.remove(f);
 }
 
+/** Was die Ausgabewege vom Bau brauchen; `contentSecurityPolicy` steht nur bei gesperrten Netzinhalten. */
+type DeckPages = { slidesHtml: string[]; css: string; contentSecurityPolicy?: string };
+const policyOf = ({ contentSecurityPolicy }: DeckPages): { contentSecurityPolicy?: string } => (contentSecurityPolicy === undefined ? {} : { contentSecurityPolicy });
+
+/** So lange darf eine Folie zum Rastern brauchen: Eine Quelle, die nie fertig lädt, hielte den Export sonst für immer an.
+ *  Länger als die 30 s, nach denen `modern-screenshot` eine erlaubte, langsame Quelle selbst aufgibt und weiterzeichnet. */
+export const RASTER_TIMEOUT_MS = 60_000;
+
+/** Die Folien für den Druck. Das Druckfenster ist kein `sandbox`-Rahmen, und keine Policy sperrt dort eine Weiterleitung: `meta`, `base` und `link` gehen, und was erst erneutes
+ *  Parsen zu einem solchen Element machte, bleibt Text (wie `presentationParts`). */
+export function printableSlides(doc: Document, slidesHtml: readonly string[]): string {
+  const joined = slidesHtml.join("");
+  if (!/<(?:meta|base|link)\b/i.test(joined)) return joined;
+  const Parser = doc.defaultView?.DOMParser ?? DOMParser;
+  const { body } = new Parser().parseFromString(joined, "text/html");
+  for (const el of Array.from(body.querySelectorAll("meta, base, link"))) el.remove();
+  return body.innerHTML.replace(/<(?=\/?(?:meta|base|link)\b)/gi, "&lt;");
+}
+
 /** Rastert jede Folie im isolierten Rahmen (PNG-Export und mobiles PDF) und reicht die Bytes der Reihe nach an `each`; liefert die Zahl der Folien. */
 async function rasterSlides(
-  doc: Document, built: { slidesHtml: string[]; css: string }, geo: { width: number; height: number },
+  doc: Document, built: DeckPages, geo: { width: number; height: number },
   image: { format: "png" | "jpeg"; quality?: number; scale: number },
   each: (bytes: Uint8Array, index: number, size: { width: number; height: number }) => Promise<void> | void,
 ): Promise<number> {
-  const host = await createIsolatedDeckIframe(doc, { css: built.css, bodyHtml: built.slidesHtml.join(""), width: geo.width });
+  const host = await createIsolatedDeckIframe(doc, { css: built.css, bodyHtml: built.slidesHtml.join(""), width: geo.width, ...policyOf(built) });
   try {
+    // Gesperrt: der fertige Baum des Rahmens noch einmal, denn `domToCanvas` holt selbst, was darin steht.
+    if (built.contentSecurityPolicy !== undefined) stripRemote(host.contentDoc.body);
     const slides = Array.from(host.contentDoc.querySelectorAll<HTMLElement>(".sd-slide"));
     const view = host.contentDoc.defaultView;
     for (let i = 0; i < slides.length; i++) {
@@ -95,7 +123,9 @@ async function rasterSlides(
       // every theme white); fall back to white only if the slide is transparent.
       const slideBg = view ? view.getComputedStyle(slide).backgroundColor : "";
       const backgroundColor = slideBg && slideBg !== "rgba(0, 0, 0, 0)" && slideBg !== "transparent" ? slideBg : "#fff";
-      const canvas = await domToCanvas(slide, { width: geo.width, height: geo.height, scale: image.scale, backgroundColor });
+      const drawn = await withTimeout(domToCanvas(slide, { width: geo.width, height: geo.height, scale: image.scale, backgroundColor }), RASTER_TIMEOUT_MS, window);
+      if (drawn.timedOut) throw new Error(t("notice.rasterTimeout", i + 1));
+      const canvas = drawn.value;
       const encoded = await encodeCanvas(canvas, { format: image.format, quality: image.quality });
       if (!encoded.ok) throw new Error(encoded.detail);
       await each(encoded.bytes, i, { width: canvas.width, height: canvas.height });
@@ -107,7 +137,7 @@ async function rasterSlides(
 /** Mobile PDF path: window.print() is a no-op in the Obsidian mobile WebView, so every slide is rasterised and becomes one page of a PDF
  *  (kit `pure/pdf/writer`), handed to the share sheet (or the default app) from a hidden folder; nothing lands in the visible export folder.
  *  Page size: the slide canvas in CSS pixels as points (x 0.75), the same size the desktop print takes from `@page`. */
-async function shareDeckPdf(app: App, doc: Document, file: TFile | null, built: { slidesHtml: string[]; css: string }, geo: { width: number; height: number }): Promise<void> {
+async function shareDeckPdf(app: App, doc: Document, file: TFile | null, built: DeckPages, geo: { width: number; height: number }): Promise<void> {
   const pdf = new PdfWriter(geo.width * 0.75, geo.height * 0.75);
   await rasterSlides(doc, built, geo, { format: "jpeg", quality: 0.92, scale: 2 }, (bytes, _i, size) => {
     const name = pdf.addJpeg(bytes, size.width, size.height);
@@ -119,8 +149,8 @@ async function shareDeckPdf(app: App, doc: Document, file: TFile | null, built: 
 
 /** Rueckfall des Desktop-Exports: den isolierten iframe ueber den Druckdialog des Systems drucken (Kit `printViaFrame`: Aufraeumen nach `afterprint`, Netz nach 60 s,
  *  ein zweiter Druck beendet den ersten). `allow-modals` braucht `contentWindow.print()` an einem Rahmen mit `sandbox`; der Rahmen wartet schon auf Laden und Schriften. */
-async function printViaIframe(doc: Document, slidesHtml: string[], css: string, geo: { width: number; height: number }): Promise<void> {
-  const host = await createIsolatedDeckIframe(doc, { css, extraCss: PRINT_CSS(geo.width, geo.height), bodyHtml: slidesHtml.join(""), width: geo.width, sandbox: "allow-same-origin allow-modals" });
+async function printViaIframe(doc: Document, built: DeckPages, geo: { width: number; height: number }): Promise<void> {
+  const host = await createIsolatedDeckIframe(doc, { css: built.css, extraCss: PRINT_CSS(geo.width, geo.height), bodyHtml: printableSlides(doc, built.slidesHtml), width: geo.width, sandbox: "allow-same-origin allow-modals", ...policyOf(built) });
   printViaFrame(host.iframe, { doc, dispose: () => host.dispose(), onError: () => { new Notice(t("notice.printFailed")); } });
 }
 
@@ -135,6 +165,16 @@ async function writeExportFile(app: App, bytes: Uint8Array, folder: string, base
   return written.path;
 }
 
+/** Der Bau eines Exports: mit der Erlaubnis der Datei, und jede Meldung des Baus als Notice. `blocked`: der Satz, wenn Netzinhalte fehlen. */
+async function buildExportDeck(app: App, doc: Document, file: TFile | null, loaded: LoadedDeck, registry: ThemeRegistry, customCss: string, blocked: "notice.remoteBlocked" | "notice.htmlRemoteBlocked" = "notice.remoteBlocked"): Promise<Awaited<ReturnType<typeof buildThemedDeck>>> {
+  const allowed = remoteAllowance.allowed(app, file?.path);
+  const built = await buildThemedDeck(doc, loaded, registry, customCss, undefined, allowed);
+  if (built.customCssNotice !== null) new Notice(built.customCssNotice);
+  if (built.themeCssNotice !== null) new Notice(built.themeCssNotice);
+  if (built.wantsRemote && !allowed) new Notice(t(blocked));
+  return built;
+}
+
 /** `mobile` waehlt zwischen den Zweigen (Raster-PDF ans Teilen-Blatt oder Desktop-Druck: Kit-Druckmodul, sonst Druck des iframe); `printer` ersetzt das Kit-Modul in Tests und im GUI-Smoke; der
  *  Vorgabewert ist die Plattform, nur der GUI-Smoke (PD1) gibt ihn vor, weil `emulateMobile` `Platform.isDesktopApp` nicht aendert. */
 export async function exportPdf(app: App, doc: Document, _win: Window, file: TFile | null, registry: ThemeRegistry, defaults?: Partial<DeckDirectives>, customCss = "", themeOverride?: string, exportFolder = "Slide-Deck-Export", mobile = !Platform.isDesktopApp, printer: typeof printHtmlToPdf = printHtmlToPdf): Promise<void> {
@@ -144,15 +184,14 @@ export async function exportPdf(app: App, doc: Document, _win: Window, file: TFi
   if (loaded.placeholderNotice !== undefined) new Notice(loaded.placeholderNotice);
   const geo = geometryFor(loaded.deck.directives.aspect);
   new Notice(t("notice.exporting"));
-  const { slidesHtml, css, customCssNotice, themeCssNotice } = await buildThemedDeck(doc, loaded, registry, customCss);
-  if (customCssNotice !== null) new Notice(customCssNotice);
-  if (themeCssNotice !== null) new Notice(themeCssNotice);
-  if (mobile) { await shareDeckPdf(app, doc, file, { slidesHtml, css }, geo); return; }
+  const built = await buildExportDeck(app, doc, file, loaded, registry, customCss);
+  const { slidesHtml, css } = built;
+  if (mobile) { await shareDeckPdf(app, doc, file, built, geo); return; }
   // Desktop: das Kit-Druckmodul schreibt das PDF ohne Dialog in den Exportordner. `@page { size: <Canvas>px }` aus PRINT_CSS bestimmt die
   // Seite (das Modul druckt mit `preferCSSPageSize`), die Policy-Datei ist dieselbe wie im mobilen Weg. Scheitert der Druck, bleibt der alte Weg.
   if (isDesktopPrintAvailable()) {
     try {
-      const html = mobileDeckHtml({ css: await embedAppFonts(css), bodyHtml: slidesHtml.join(""), extraCss: PRINT_CSS(geo.width, geo.height) });
+      const html = mobileDeckHtml({ css: await embedAppFonts(css), bodyHtml: printableSlides(doc, slidesHtml), extraCss: PRINT_CSS(geo.width, geo.height), ...policyOf(built) });
       const bytes = await printer(doc, html, { pageSize: "A4", printBackground: true });
       const path = await writeExportFile(app, bytes, exportRoot(exportFolder), file?.basename ?? "deck", ".pdf", "application/pdf");
       new Notice(t("notice.pdfSaved", path));
@@ -162,7 +201,7 @@ export async function exportPdf(app: App, doc: Document, _win: Window, file: TFi
       new Notice(t("notice.printModuleFailed", e.kind));
     }
   }
-  await printViaIframe(doc, slidesHtml, css, geo);
+  await printViaIframe(doc, built, geo);
  } catch (e) { new Notice(t("notice.exportFailed", String(e))); }
 }
 
@@ -173,13 +212,11 @@ export async function exportImages(app: App, doc: Document, file: TFile | null, 
   if (loaded.placeholderNotice !== undefined) new Notice(loaded.placeholderNotice);
   const geo = geometryFor(loaded.deck.directives.aspect);
   new Notice(t("notice.exporting"));
-  const { slidesHtml, css, customCssNotice, themeCssNotice } = await buildThemedDeck(doc, loaded, registry, customCss);
-  if (customCssNotice !== null) new Notice(customCssNotice);
-  if (themeCssNotice !== null) new Notice(themeCssNotice);
+  const built = await buildExportDeck(app, doc, file, loaded, registry, customCss);
   // Ordner und Dateien tragen denselben bereinigten Namen; der Schreiber legt den Ordner an.
   const base = sanitizeBase(file?.basename ?? "deck", "deck");
   const folder = `${exportRoot(exportFolder)}/${base}`;
-  const count = await rasterSlides(doc, { slidesHtml, css }, geo, { format: "png", scale }, async (bytes, i) => {
+  const count = await rasterSlides(doc, built, geo, { format: "png", scale }, async (bytes, i) => {
     await writeExportFile(app, bytes, folder, `${String(i + 1).padStart(2, "0")}-${base}`, ".png", "image/png");
   });
   new Notice(t("export.done", count));
@@ -194,9 +231,7 @@ export async function exportHtml(app: App, doc: Document, file: TFile | null, re
   if (!loaded || loaded.deck.slides.length === 0) { new Notice(t("notice.noActiveNote")); return; }
   if (loaded.placeholderNotice !== undefined) new Notice(loaded.placeholderNotice);
   new Notice(t("notice.exporting"));
-  const { slidesHtml, css, customCssNotice, themeCssNotice } = await buildThemedDeck(doc, loaded, registry, customCss);
-  if (customCssNotice !== null) new Notice(customCssNotice);
-  if (themeCssNotice !== null) new Notice(themeCssNotice);
+  const { slidesHtml, css } = await buildExportDeck(app, doc, file, loaded, registry, customCss, "notice.htmlRemoteBlocked");
   // PRESENT_CSS steht zuerst: eine offene Regel im Deck-, eigenen oder Notiz-CSS verschluckt alles, was nach ihr kommt.
   const parts = presentationParts(doc, slidesHtml, geometryFor(loaded.deck.directives.aspect));
   const base = sanitizeBase(file?.basename ?? "deck", "deck");

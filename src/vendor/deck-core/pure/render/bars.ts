@@ -1,5 +1,5 @@
-// vendored from obsidian-kit@0.172.0, src/vendor/deck-core/pure/render/bars.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-// vendored from deck-core@0.20.2, src/pure/render/bars.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
+// vendored from obsidian-kit@0.173.0, src/vendor/deck-core/pure/render/bars.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from deck-core@0.21.0, src/pure/render/bars.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
 // src/pure/render/bars.ts
 /** The ```bars code block: one row per line, `Label | Value` and optionally `| Variant`.
  *  Static on purpose — the bar has a visible effect in preview, PDF and PNG; growing and

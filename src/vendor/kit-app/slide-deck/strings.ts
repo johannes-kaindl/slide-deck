@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.172.0, src/apps/slide-deck/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.173.0, src/apps/slide-deck/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Sprachwahl und Platzhalter kommen aus der code-kit-Engine (PROF-OBS-07); die Texte sind plugin-eigen.
 import { defineStrings, getLang, pickLang, setLang, t as kitT, type Lang } from "../../kit/i18n";
 export { getLang, pickLang, setLang, type Lang };
@@ -16,6 +16,14 @@ const EN: Dict = {
   "notice.exporting": "Exporting…",
   "export.done": "Exported {0} slides",
   "notice.htmlSaved": "HTML saved: {0}",
+  "notice.remoteBlocked": "Web content of this deck is missing from the export. To include it, allow it for this deck in the preview.",
+  "remote.blocked": "Web content in this deck is blocked.",
+  "remote.allowed": "Web content in this deck is allowed.",
+  "remote.allow": "Allow for this deck",
+  "remote.block": "Block",
+  "remote.diagram": "Diagram not drawn: it may load content from the web.",
+  "notice.htmlRemoteBlocked": "Web content is missing from the HTML file. Images from the web always stay empty there, even if allowed for this deck: save them in the vault first.",
+  "notice.rasterTimeout": "Slide {0} could not be drawn in time: something on it does not finish loading.",
   "notice.htmlRemoteImages": "Images from the web stay empty in the HTML file: it loads nothing from outside. Save them in the vault first.",
   "warn.overflow": "Slide {0}: content overflows — condense it",
   "warn.missingEmbed": "Slide {0}: embed not found",
@@ -172,6 +180,14 @@ const DE: Dict = {
   "notice.exporting": "Exportiere…",
   "export.done": "{0} Folien exportiert",
   "notice.htmlSaved": "HTML gespeichert: {0}",
+  "notice.remoteBlocked": "Netzinhalte dieses Decks fehlen im Export. Erlaube sie für dieses Deck in der Vorschau, um sie mitzunehmen.",
+  "remote.blocked": "Netzinhalte dieses Decks sind gesperrt.",
+  "remote.allowed": "Netzinhalte dieses Decks sind erlaubt.",
+  "remote.allow": "Für dieses Deck erlauben",
+  "remote.block": "Sperren",
+  "remote.diagram": "Diagramm nicht gezeichnet: Es könnte Inhalte aus dem Netz laden.",
+  "notice.htmlRemoteBlocked": "Netzinhalte fehlen in der HTML-Datei. Bilder aus dem Netz bleiben dort immer leer, auch wenn sie für dieses Deck erlaubt sind: Lege sie vorher in den Vault.",
+  "notice.rasterTimeout": "Folie {0} ließ sich nicht rechtzeitig zeichnen: Etwas darauf lädt nicht fertig.",
   "notice.htmlRemoteImages": "Bilder aus dem Netz bleiben in der HTML-Datei leer: Sie lädt nichts von außen nach. Lege sie vorher in den Vault.",
   "warn.overflow": "Folie {0}: Inhalt läuft über — verdichten",
   "warn.missingEmbed": "Folie {0}: Embed nicht gefunden",

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.172.0, src/apps/slide-deck/obsidian/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.173.0, src/apps/slide-deck/obsidian/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { App, Notice, PluginSettingTab, Setting, type SettingDefinitionItem, type SettingDefinitionRender } from "obsidian";
 import { adoptProfileSettingName, applyAdoptProfileSetting, canAdoptProfile, type AdoptProfileOptions } from "../../../kit-obsidian/adopt-profile";
 import type { SlideDeckApp } from "./app";
@@ -68,7 +68,7 @@ export interface SlideDeckSettings {
 export const DEFAULT_SETTINGS: SlideDeckSettings = {
   defaultTheme: "kami", minFontPx: 24, imageScale: 2, customCss: "",
   exportFolder: "Slide-Deck-Export", themesFolder: "Slide-Deck-Themes", hideThemesFolder: true,
-  llmEndpoints: defaultLlmEndpoints(), choice: {}, llmMaxTokens: 8192, systemPrompt: "", showStatusBar: true, historyFolder: "", historyKeep: 0, request: structuredClone(DEFAULT_REQUEST_SETTINGS),
+  llmEndpoints: defaultLlmEndpoints(), choice: {}, llmMaxTokens: 8192, systemPrompt: "", showStatusBar: true, historyFolder: "", historyKeep: 50, request: structuredClone(DEFAULT_REQUEST_SETTINGS),
   imageSuffixes: {},
   settingsLayout: "jump",
 };

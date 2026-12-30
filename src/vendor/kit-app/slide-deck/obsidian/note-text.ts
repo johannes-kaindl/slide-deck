@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.172.0, src/apps/slide-deck/obsidian/note-text.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.173.0, src/apps/slide-deck/obsidian/note-text.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { MarkdownView, type App, type TFile } from "obsidian";
 
 /** Der Text einer Notiz, wie sie gerade dasteht: aus einem offenen Blatt, auch ungespeichert (Obsidian schreibt erst rund 2 s nach der letzten Eingabe), sonst von der Platte.

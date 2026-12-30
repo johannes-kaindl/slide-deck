@@ -1,5 +1,5 @@
-// vendored from obsidian-kit@0.172.0, src/vendor/deck-core/dom/step-marks.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-// vendored from deck-core@0.20.2, src/dom/step-marks.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
+// vendored from obsidian-kit@0.173.0, src/vendor/deck-core/dom/step-marks.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from deck-core@0.21.0, src/dom/step-marks.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
 // What the presentation export (`present.ts`) needs to know about a rendered slide, written as data attributes.
 // Attributes only: preview, PDF and PNG look the same with and without them, so every slide shows its end state.
 import { parseCountText } from "../pure/count-text";

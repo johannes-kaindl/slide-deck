@@ -1,5 +1,5 @@
-// vendored from obsidian-kit@0.172.0, src/vendor/deck-core/dom/render-dom.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-// vendored from deck-core@0.20.2, src/dom/render-dom.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
+// vendored from obsidian-kit@0.173.0, src/vendor/deck-core/dom/render-dom.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from deck-core@0.21.0, src/dom/render-dom.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
 import mermaid from "mermaid";
 import type { HostDocument } from "./host-document";
 import { renderMarkdown, deckHeadingShift, fromBase64Utf8 } from "../pure/render/md2html";
@@ -16,6 +16,19 @@ import { markSteps, markCounts } from "./step-marks";
 
 let mermaidSeq = 0;
 
+/** What the host forbids a deck while it is drawn. All optional; without them the deck is drawn as written. */
+export interface RenderGuards {
+  /** Becomes the Content-Security-Policy of the frame `buildIsolatedDeck` draws in (see `isolatedDeckHtml`). A caller of
+   *  `renderDeckToContainer` brings its own document and with it its own policy. */
+  contentSecurityPolicy?: string;
+  /** Gets the parsed Markdown of each region while it is still inert, before a node of it enters the live document:
+   *  what it takes out or rewrites there is never loaded. */
+  cleanTree?: (root: HTMLElement) => void;
+  /** Asked before a diagram goes to mermaid, which draws in the window's own document, out of reach of the frame's policy.
+   *  A string means "do not draw" and stands in the diagram's place; `undefined` draws it. */
+  refuseDiagram?: (source: string) => string | undefined;
+}
+
 /** Slides already reported as nearly full. A live preview redraws after every pause in typing, so
  *  the heads-up is logged when a slide crosses the line, not on each redraw. Keyed by position and
  *  first line: typing in the body keeps the key, another deck gets its own. */
@@ -25,9 +38,10 @@ const reportedFull = new Set<string>();
  *  parse the string, then import the resulting nodes into the element's own
  *  document. Native DOM + realm-safe (the iframe content lives in a different
  *  realm than the plugin, so Obsidian's DOM helpers can't be used here). */
-function setHtml(el: HTMLElement, html: string): void {
+function setHtml(el: HTMLElement, html: string, cleanTree?: RenderGuards["cleanTree"]): void {
   const ownerDoc = el.ownerDocument;
   const parsed = new DOMParser().parseFromString(html, "text/html");
+  cleanTree?.(parsed.body);
   el.replaceChildren(...Array.from(parsed.body.childNodes, (n) => ownerDoc.importNode(n, true)));
 }
 
@@ -135,11 +149,14 @@ export async function withMathCss<T>(css: string, run: () => Promise<T>): Promis
   }
 }
 
-async function renderMermaidSlots(scope: HTMLElement, slideIndex: number, warnings: Warning[], mathCss: string): Promise<void> {
+async function renderMermaidSlots(scope: HTMLElement, slideIndex: number, warnings: Warning[], mathCss: string, refuse?: RenderGuards["refuseDiagram"]): Promise<void> {
   const slots = Array.from(scope.querySelectorAll<HTMLElement>(".sd-mermaid"));
   for (const slot of slots) {
     const src = mermaidSourceOf(slot);
     try {
+      // A guard that throws ends in the catch below: in doubt nothing is drawn.
+      const refusal = refuse?.(src);
+      if (refusal !== undefined) { slot.textContent = refusal; continue; }
       const renderId = `sd-mm-${mermaidSeq++}`;
       const draw = () => mermaid.render(renderId, src);
       const { svg } = await (src.includes("$$") ? withMathCss(mathCss, draw) : draw());
@@ -164,7 +181,7 @@ async function renderMermaidSlots(scope: HTMLElement, slideIndex: number, warnin
 
 export async function renderDeckToContainer(
   doc: HostDocument, container: HTMLElement, deck: SlideDeck, resolveEmbed: (r: string) => string | null,
-  registry: ThemeRegistry,
+  registry: ThemeRegistry, guards: RenderGuards = {},
 ): Promise<Warning[]> {
   const geo = geometryFor(deck.directives.aspect);
   const entry = resolveTheme(registry, deck.directives.theme);
@@ -208,7 +225,7 @@ export async function renderDeckToContainer(
       const r = renderMarkdown({ markdown: region, resolveEmbed, headingShift });
       const regionEl = doc.createElement("div");
       regionEl.className = "sd-region";
-      setHtml(regionEl, r.html); // self-generated controlled core HTML (parsed, not innerHTML)
+      setHtml(regionEl, r.html, guards.cleanTree); // parsed, not innerHTML; raw HTML of the note is part of it
       inner.appendChild(regionEl);
       renderWarnings.push(...r.warnings);
     }
@@ -288,7 +305,7 @@ export async function renderDeckToContainer(
     markSteps(slide, inner);
     markCounts(slide, inner);
     appendSlots(doc, box, deck, slide.index);
-    await renderMermaidSlots(inner, slide.index, warnings, entry.katex);
+    await renderMermaidSlots(inner, slide.index, warnings, entry.katex, guards.refuseDiagram);
     container.appendChild(box);
     built.push({ box, inner, slide, renderWarnings });
   }
@@ -344,12 +361,13 @@ export async function renderDeckToContainer(
 
 export async function buildIsolatedDeck(
   ownerDoc: HostDocument, deck: SlideDeck, resolveEmbed: (r: string) => string | null,
-  registry: ThemeRegistry, customCss = "",
+  registry: ThemeRegistry, customCss = "", guards: RenderGuards = {},
 ): Promise<{ slidesHtml: string[]; css: string; warnings: Warning[] }> {
   const css = deckCss(resolveTheme(registry, deck.directives.theme), customCss);
-  const host = await createIsolatedDeckIframe(ownerDoc, { css, bodyHtml: "" });
+  const { contentSecurityPolicy } = guards;
+  const host = await createIsolatedDeckIframe(ownerDoc, { css, bodyHtml: "", ...(contentSecurityPolicy === undefined ? {} : { contentSecurityPolicy }) });
   try {
-    const warnings = await renderDeckToContainer(host.contentDoc, host.contentDoc.body, deck, resolveEmbed, registry);
+    const warnings = await renderDeckToContainer(host.contentDoc, host.contentDoc.body, deck, resolveEmbed, registry, guards);
     const slidesHtml = Array.from(host.contentDoc.querySelectorAll<HTMLElement>(".sd-slide")).map((el) => el.outerHTML);
     return { slidesHtml, css, warnings };
   } finally {

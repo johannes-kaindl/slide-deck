@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.172.0, src/apps/slide-deck/obsidian/hub-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.173.0, src/apps/slide-deck/obsidian/hub-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { ItemView, WorkspaceLeaf } from "obsidian";
 import { letModEnterThrough } from "../../../kit-obsidian/mod-enter";
 import { buildHubInto, type HubController, type HubPanel } from "../../../kit-obsidian/hub";

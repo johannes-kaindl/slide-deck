@@ -1,5 +1,6 @@
-// vendored from obsidian-kit@0.172.0, src/apps/slide-deck/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.173.0, src/apps/slide-deck/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { Notice, normalizePath, type App, type MarkdownPostProcessorContext, type Plugin } from "obsidian";
+import { remoteAllowance } from "./remote-content";
 import { errorMessage } from "../../../kit/error-message";
 import { initPluginLanguage } from "../../../kit-obsidian/plugin-language";
 import { openNote } from "../../../kit-obsidian/open-note";
@@ -155,6 +156,9 @@ export class SlideDeckApp {
     });
     this.plugin.register(() => { restyled.dispose(); });
     this.plugin.registerEvent(this.app.workspace.on("css-change", () => { restyled.schedule(); }));
+    // Die Erlaubnis für Netzinhalte hängt am Pfad: eine gelöschte oder umbenannte Datei hinterlässt keine, die eine neue unter demselben Namen erbt.
+    this.plugin.registerEvent(this.app.vault.on("delete", (file) => { remoteAllowance.set(this.app, file.path, false); }));
+    this.plugin.registerEvent(this.app.vault.on("rename", (file, oldPath) => { for (const path of [oldPath, file.path]) remoteAllowance.set(this.app, path, false); }));
   }
 
   /** Speichert und zieht das Ausblenden des Themen-Ordners nach (Ordner oder Schalter koennen sich geaendert haben); vor `onLayoutReady` gibt es noch keinen Griff, dort richtet `applyFolderHide` ihn ein. */

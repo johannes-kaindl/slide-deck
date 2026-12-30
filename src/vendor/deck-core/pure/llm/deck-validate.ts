@@ -1,5 +1,5 @@
-// vendored from obsidian-kit@0.172.0, src/vendor/deck-core/pure/llm/deck-validate.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-// vendored from deck-core@0.20.2, src/pure/llm/deck-validate.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
+// vendored from obsidian-kit@0.173.0, src/vendor/deck-core/pure/llm/deck-validate.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from deck-core@0.21.0, src/pure/llm/deck-validate.ts — do not hand-edit; re-vendor via tools/sync-deck-core.sh
 import { parseDeck, type SlideDeck } from "../slide-model";
 import { collectWarnings, type Warning } from "../constraints/engine";
 import type { FitResult } from "../layout/fit";

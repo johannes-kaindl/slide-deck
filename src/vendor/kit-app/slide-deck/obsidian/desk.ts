@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.172.0, src/apps/slide-deck/obsidian/desk.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.173.0, src/apps/slide-deck/obsidian/desk.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Der Stand hinter dem Tab „Erzeugen“ (Auftrags-Fenster des Kits): Sitzung, Lauf und Schreibwege leben im Halter (`createPromptPanelHost`) und überstehen das Schließen der Ansicht.
 //
 // Ziel der Sitzung ist die Quell-Notiz; eine Runde ist ein fertiger Foliensatz. Geschrieben wird erst auf Knopfdruck: „Ersetzen“ (mit Schnappschuss des Rahmens, nur wenn das Deck noch so

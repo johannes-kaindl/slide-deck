@@ -150,6 +150,8 @@ button.okit-hub-more.is-hidden { display: none; }
   cursor: pointer;
 }
 
+.sd-warn.sd-warn-remote { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; cursor: default; }
+
 /* Colour follows the core's severity, never the warning kind — an info reports a name
    the core passed through (a theme's own layout or modifier), which is the documented
    extension path and must not read as a defect. The glyph in the row text carries the

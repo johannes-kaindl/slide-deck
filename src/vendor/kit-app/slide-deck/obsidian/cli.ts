@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.172.0, src/apps/slide-deck/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.173.0, src/apps/slide-deck/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // The plugin's actions at the Obsidian CLI (`slide-deck:<name>`), under the contract of the kit (`cli-actions`).
 // Each action translates parameters into the call the surface makes and the result into an answer; the work itself is in
 // `export.ts`, `frontmatter-writer.ts` and `theme-registry.ts`. The answers are English and do not go through the plugin's i18n.
@@ -8,6 +8,7 @@ import { readImageGenerationApi } from "../../../kit-obsidian/capability-apis";
 import { CliActionError, cliCount, cliStateText, type CliOutcome } from "../../../kit/cli-contract";
 import { THEME_ALIASES, type ThemeEntry } from "../../../deck-core/pure/presets";
 import { buildThemedDeck, guardCustomCss, loadThemedDeck } from "./export";
+import { remoteAllowance } from "./remote-content";
 import { setNoteTheme } from "./frontmatter-writer";
 import { statedTheme, themePropertyToSet } from "./theme-registry";
 import type { DeckRunView } from "./desk";
@@ -88,7 +89,7 @@ async function check(host: CliHost, call: CliCall): Promise<CliOutcome> {
   const theme = host.themeStore.resolve(deck.directives.theme).key;
   const themeSource = override !== undefined ? "parameter" : loaded.frontmatterTheme !== undefined ? "note" : "default";
   // The same build the preview and both exports use, with the same fit measurement; nothing is written.
-  const built = deck.slides.length === 0 ? null : await buildThemedDeck(activeDocument, loaded, registry, host.settings.customCss, "en");
+  const built = deck.slides.length === 0 ? null : await buildThemedDeck(activeDocument, loaded, registry, host.settings.customCss, "en", remoteAllowance.allowed(host.app, file.path));
   // The custom CSS goes through the guard of the kit like in every export: with a finding it is left out as a whole, and the check says so.
   const customCssNotice = built !== null ? built.customCssNotice : guardCustomCss(host.settings.customCss, "en").notice;
   const themeCssNotice = built?.themeCssNotice ?? null;
@@ -109,6 +110,7 @@ async function check(host: CliHost, call: CliCall): Promise<CliOutcome> {
       note: file.path, active_note: active, slide_count: deck.slides.length, theme, theme_source: themeSource,
       aspect: deck.directives.aspect, warning_counts: counts, warnings,
       theme_css_problem: themeCssNotice === null ? null : cliStateText(themeCssNotice),
+      wants_web_content: built?.wantsRemote ?? false,
       custom_css_left_out: customCssNotice !== null, custom_css_problem: customCssNotice === null ? null : cliStateText(customCssNotice),
     },
   };

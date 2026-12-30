@@ -1,7 +1,7 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.172.0"
+      "ref": "0.173.0"
     },
     "code-kit": {
       "ref": "0.152.0"
@@ -284,6 +284,8 @@
         "vault-crews-source",
         "drawpad-provider",
         "unknown-overrides",
+        "image-source",
+        "parked-address",
         "image-generation-api",
         "tasknotes-source",
         "pseudonymize-mode",
@@ -576,7 +578,10 @@
         "workspace-documents",
         "write-in-view",
         "device-store",
-        "key-servers"
+        "key-servers",
+        "path-allowance",
+        "remote-strip",
+        "render-remote-block"
       ],
       "rewrite": [
         [
