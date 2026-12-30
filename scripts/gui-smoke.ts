@@ -4147,13 +4147,24 @@ const verbindung: Section = {
           if (f) await app.vault.modify(f, inhalt); else await app.vault.create(p, inhalt);
           return true;
         `);
-        await openPreview(cdp, eigen);
-        await new Promise((x) => setTimeout(x, 2000));
-        const eigenGesperrt = treffer("/v11-logo.png");
-        const eigenErlaubt = await erlaubeDeck(cdp);
-        await new Promise((x) => setTimeout(x, 2000));
-        record("V11 Eigenes Deck mit Fernbild: ohne Erlaubnis keine Anfrage, nach „Allow for this deck“ laedt es in der Vorschau (die zweite Schicht greift nur beim Erzeugen)",
-          eigenGesperrt === 0 && eigenErlaubt && treffer("/v11-logo.png") > 0, `Treffer am Draht gesperrt: ${eigenGesperrt} · erlaubt geklickt: ${eigenErlaubt} · danach: ${treffer("/v11-logo.png")}`);
+        // Die Live-Vorschau des Editors laedt Netzbilder selbst (wie bei NZ1); gezaehlt wird nur das Plugin, also Quelltext.
+        const v11LivePreview = await cdp.evaluate<boolean>(`
+          const v = app.vault.getConfig("livePreview");
+          app.vault.setConfig("livePreview", false);
+          app.workspace.detachLeavesOfType("markdown");
+          return v;
+        `);
+        try {
+          await openPreview(cdp, eigen);
+          await new Promise((x) => setTimeout(x, 2000));
+          const eigenGesperrt = treffer("/v11-logo.png");
+          const eigenErlaubt = await erlaubeDeck(cdp);
+          await new Promise((x) => setTimeout(x, 2000));
+          record("V11 Eigenes Deck mit Fernbild: ohne Erlaubnis keine Anfrage, nach „Allow for this deck“ laedt es in der Vorschau (die zweite Schicht greift nur beim Erzeugen)",
+            eigenGesperrt === 0 && eigenErlaubt && treffer("/v11-logo.png") > 0, `Treffer am Draht gesperrt: ${eigenGesperrt} · erlaubt geklickt: ${eigenErlaubt} · danach: ${treffer("/v11-logo.png")}`);
+        } finally {
+          await cdp.evaluate(`app.vault.setConfig("livePreview", ${JSON.stringify(v11LivePreview)}); return true;`).catch(() => undefined);
+        }
       } finally { await zaehler.close(); }
       await pruefeClaudeVerbindung(cdp);
       await pruefeDenkTestClaude(cdp, ctx);
