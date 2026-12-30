@@ -4392,7 +4392,16 @@ const standSektion: Section = {
       else await gemessen(K2_NAME, async () => {
         await oeffne();
         stub.loescheMitschnitt();
-        await clickReal(cdp, `document.querySelector(".sd-gen-view .okit-prompt-panel-input")`);
+        // Gemessen wird die Taste, deshalb steht vorher fest, dass das Feld den Fokus hat. Im vollen Lauf ging der erste Klick
+        // ins Leere (Fokus auf dem Fensterhintergrund bei freiem Feld); die Zahl der Klicks steht im Protokoll.
+        let klicks = 0;
+        let imFeld = false;
+        while (!imFeld && klicks < 3) {
+          await clickReal(cdp, `document.querySelector(".sd-gen-view .okit-prompt-panel-input")`);
+          klicks++;
+          await new Promise((r) => setTimeout(r, 500));
+          imFeld = await cdp.evaluate<boolean>(`return document.activeElement === document.querySelector(".sd-gen-view .okit-prompt-panel-input");`);
+        }
         // Diagnose: ein Rot soll sagen, ob die Taste am Feld ankam, welches Blatt aktiv war und ob das Fenster vorn war.
         await cdp.evaluate(`window.__sdTaste = 0; document.querySelector(".sd-gen-view .okit-prompt-panel-input")?.addEventListener("keydown", (e) => { if (e.key === "Enter") window.__sdTaste++; }); return true;`);
         const lage = `const el = document.querySelector(".sd-gen-view .okit-prompt-panel-input"); const r = el.getBoundingClientRect(); const oben = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { blatt: app.workspace.activeLeaf?.view.getViewType() ?? null, fokus: document.activeElement?.tagName ?? null, vorn: document.hasFocus(), sicht: document.visibilityState, tasten: window.__sdTaste, feld: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)], fenster: [innerWidth, innerHeight], darueber: oben === el ? "das Feld" : (oben ? oben.tagName + "." + String(oben.className).slice(0, 80) : null) };`;
@@ -4402,7 +4411,7 @@ const standSektion: Section = {
         await new Promise((r) => setTimeout(r, 3000));
         const danach = await cdp.evaluate<Record<string, unknown>>(lage);
         const n = stub.anfragen().filter((a) => a.route === "chat").length;
-        record(K2_NAME, n === 1, `${n} Anfrage(n) am Stub nach Cmd+Enter · davor ${JSON.stringify(davor)} · danach ${JSON.stringify(danach)}`);
+        record(K2_NAME, imFeld && n === 1, `${n} Anfrage(n) am Stub nach Cmd+Enter · Klicks bis zum Fokus: ${imFeld ? klicks : "kein Fokus"} · davor ${JSON.stringify(davor)} · danach ${JSON.stringify(danach)}`);
       });
       await gemessen(K4_NAME, async () => {
         await leereHalter(cdp);
