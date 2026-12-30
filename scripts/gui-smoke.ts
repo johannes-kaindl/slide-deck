@@ -4392,26 +4392,41 @@ const standSektion: Section = {
       else await gemessen(K2_NAME, async () => {
         await oeffne();
         stub.loescheMitschnitt();
-        // Gemessen wird die Taste, deshalb steht vorher fest, dass das Feld den Fokus hat. Im vollen Lauf ging der erste Klick
-        // ins Leere (Fokus auf dem Fensterhintergrund bei freiem Feld); die Zahl der Klicks steht im Protokoll.
-        let klicks = 0;
-        let imFeld = false;
-        while (!imFeld && klicks < 3) {
-          await clickReal(cdp, `document.querySelector(".sd-gen-view .okit-prompt-panel-input")`);
-          klicks++;
-          await new Promise((r) => setTimeout(r, 500));
-          imFeld = await cdp.evaluate<boolean>(`return document.activeElement === document.querySelector(".sd-gen-view .okit-prompt-panel-input");`);
-        }
-        // Diagnose: ein Rot soll sagen, ob die Taste am Feld ankam, welches Blatt aktiv war und ob das Fenster vorn war.
-        await cdp.evaluate(`window.__sdTaste = 0; document.querySelector(".sd-gen-view .okit-prompt-panel-input")?.addEventListener("keydown", (e) => { if (e.key === "Enter") window.__sdTaste++; }); return true;`);
-        const lage = `const el = document.querySelector(".sd-gen-view .okit-prompt-panel-input"); const r = el.getBoundingClientRect(); const oben = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { blatt: app.workspace.activeLeaf?.view.getViewType() ?? null, fokus: document.activeElement?.tagName ?? null, vorn: document.hasFocus(), sicht: document.visibilityState, tasten: window.__sdTaste, feld: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)], fenster: [innerWidth, innerHeight], darueber: oben === el ? "das Feld" : (oben ? oben.tagName + "." + String(oben.className).slice(0, 80) : null) };`;
-        const davor = await cdp.evaluate<Record<string, unknown>>(lage);
+        // Gruen nur mit EINEM Klick. Vorher auf Ruhe warten (die Ansicht zeichnet nach dem Punkt davor neu), und das Rot sagt,
+        // wo der Klick landete, ob das Feld dabei dasselbe Element an derselben Stelle blieb und wer den Fokus bekam.
+        const FELD = `document.querySelector(".sd-gen-view .okit-prompt-panel-input")`;
+        const ruhe = await cdp.evaluate<{ ms: number; neugezeichnet: number; ruhig: boolean }>(`
+          let el = ${FELD}; let lage = JSON.stringify(el?.getBoundingClientRect()); let seit = Date.now(); let neugezeichnet = 0; const start = Date.now();
+          while (Date.now() - start < 10000) {
+            await new Promise((r) => setTimeout(r, 100));
+            const jetzt = ${FELD}; const l = JSON.stringify(jetzt?.getBoundingClientRect());
+            if (jetzt !== el) neugezeichnet++;
+            if (jetzt !== el || l !== lage) { el = jetzt; lage = l; seit = Date.now(); }
+            if (Date.now() - seit >= 1500) return { ms: Date.now() - start, neugezeichnet, ruhig: true };
+          }
+          return { ms: Date.now() - start, neugezeichnet, ruhig: false };
+        `);
+        await cdp.evaluate(`
+          const el = ${FELD};
+          window.__sdK2 = { el, focus: 0, blur: 0, tasten: 0, maus: null };
+          el.addEventListener("focus", () => { window.__sdK2.focus++; });
+          el.addEventListener("blur", () => { window.__sdK2.blur++; });
+          el.addEventListener("keydown", (e) => { if (e.key === "Enter") window.__sdK2.tasten++; });
+          window.addEventListener("mousedown", (e) => { window.__sdK2.maus = { x: e.clientX, y: e.clientY, ziel: e.target === el ? "das Feld" : e.target.tagName + "." + String(e.target.className).slice(0, 80), verhindert: e.defaultPrevented }; }, { capture: true, once: true });
+          return true;
+        `);
+        const lage = `const k = window.__sdK2; const el = ${FELD}; const r = el.getBoundingClientRect(); const oben = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); const a = document.activeElement; return { dasselbeElement: el === k.el, feld: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)], darueber: oben === el ? "das Feld" : (oben ? oben.tagName + "." + String(oben.className).slice(0, 80) : null), fokus: a === el ? "das Feld" : (a ? a.tagName + "." + String(a.className).slice(0, 40) : null), focus: k.focus, blur: k.blur, maus: k.maus, tasten: k.tasten, blatt: app.workspace.activeLeaf?.view.getViewType() ?? null, vorn: document.hasFocus() };`;
+        const vorKlick = await cdp.evaluate<Record<string, unknown>>(lage);
+        await clickReal(cdp, FELD);
+        await new Promise((r) => setTimeout(r, 500));
+        const imFeld = await cdp.evaluate<boolean>(`return document.activeElement === ${FELD};`);
+        const nachKlick = await cdp.evaluate<Record<string, unknown>>(lage);
         const taste = { modifiers: 4, key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13 };
         for (const type of ["rawKeyDown", "keyUp"]) await cdp.send("Input.dispatchKeyEvent", { type, ...taste });
         await new Promise((r) => setTimeout(r, 3000));
         const danach = await cdp.evaluate<Record<string, unknown>>(lage);
-        const n = stub.anfragen().filter((a) => a.route === "chat").length;
-        record(K2_NAME, imFeld && n === 1, `${n} Anfrage(n) am Stub nach Cmd+Enter · Klicks bis zum Fokus: ${imFeld ? klicks : "kein Fokus"} · davor ${JSON.stringify(davor)} · danach ${JSON.stringify(danach)}`);
+        const n = stub.anfragen().filter((x) => x.route === "chat").length;
+        record(K2_NAME, imFeld && n === 1, `${n} Anfrage(n) am Stub nach Cmd+Enter · ein Klick, Fokus im Feld: ${imFeld} · Ruhe ${JSON.stringify(ruhe)} · vor dem Klick ${JSON.stringify(vorKlick)} · nach dem Klick ${JSON.stringify(nachKlick)} · nach der Taste ${JSON.stringify(danach)}`);
       });
       await gemessen(K4_NAME, async () => {
         await leereHalter(cdp);
