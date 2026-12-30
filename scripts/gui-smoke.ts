@@ -4301,12 +4301,45 @@ const standSektion: Section = {
     const stub = await startLlmStub({ models: ["k-modell"], takt: 20, standard: { text: "---\ntheme: kami\n---\n# Abfrage\n\n```dataview\nLIST\n```\n\n---\n\n# Zwei\n\nText", model: "k-modell" } });
     const vorher = await cdp.evaluate<string>(`const s = ${P}.settings; return JSON.stringify({ llmEndpoints: s.llmEndpoints, llmMaxTokens: s.llmMaxTokens, choice: s.choice });`);
     erzeugtePfade.push(STREAM_QUELLE, DECK);
+    // Sichtpruefung (Regel 12): Bilder der geaenderten Oberflaechen. Nur mit SMOKE_SHOT_DIR.
+    const shotDir = process.env.SMOKE_SHOT_DIR;
+    const bild = async (ziel: Cdp, datei: string, selector: string): Promise<void> => {
+      if (!shotDir) return;
+      mkdirSync(shotDir, { recursive: true });
+      const box = await boxOf(ziel, selector, 8);
+      if (box) writeFileSync(join(shotDir, datei), await capture(ziel, box, 2));
+    };
     const gemessen = async (name: string, f: () => Promise<void>): Promise<void> => {
       try { await f(); } catch (e) { bilanz.unmeasured(name, `Messung abgebrochen: ${(e as Error).message}`); }
     };
     const oeffne = async (): Promise<void> => {
       const grund = await oeffneErzeugenPanel(cdp, stub, { modell: "k-modell" });
       if (grund !== null) throw new Error(grund);
+    };
+    const neustart = `await app.plugins.disablePlugin(${JSON.stringify(PLUGIN_ID)}); await app.plugins.enablePlugin(${JSON.stringify(PLUGIN_ID)}); await new Promise((r) => setTimeout(r, 1500));`;
+    const gemesseneBilder = async (): Promise<void> => {
+      try {
+        await cdp.evaluate(`const p = ${P}; p.settings.choice = {}; p.settings.llmEndpoints = [{ url: ${JSON.stringify(stub.url)}, model: "k-modell", apiKey: "sk-smoke-bild" }]; await p.saveSettings(); ${neustart} return true;`);
+        await cdp.evaluate(`const p = ${P}; p.settings.llmEndpoints[0].url = "https://anderer-server.invalid:1234"; await p.saveSettings(); ${neustart} return true;`);
+        const offen = await oeffneTab(cdp, ctx);
+        try {
+          await offen.ziel.evaluate(`document.querySelector(".vertical-tab-content .okit-ep-row")?.scrollIntoView({ block: "center" }); await new Promise((r) => setTimeout(r, 500)); return true;`);
+          await bild(offen.ziel, "k-schluessel-anderer-server.png", ".vertical-tab-content");
+        } finally { await schliesseTab(cdp, offen); }
+        const datei = `\${app.vault.configDir}/plugins/${PLUGIN_ID}/data.json`;
+        const inhalt = await cdp.evaluate<string>(`return await app.vault.adapter.read(\`${datei}\`);`);
+        try {
+          await clearNotices(cdp);
+          await cdp.evaluate(`await app.plugins.disablePlugin(${JSON.stringify(PLUGIN_ID)}); await app.vault.adapter.write(\`${datei}\`, "{"); await app.plugins.enablePlugin(${JSON.stringify(PLUGIN_ID)}); await new Promise((r) => setTimeout(r, 2500)); return true;`);
+          await bild(cdp, "k-einstellungsdatei-unlesbar.png", ".notice-container");
+        } finally {
+          await cdp.evaluate(`await app.plugins.disablePlugin(${JSON.stringify(PLUGIN_ID)}); await app.vault.adapter.write(\`${datei}\`, ${JSON.stringify(inhalt)}); return true;`);
+          await clearNotices(cdp);
+          await cdp.evaluate(`await app.plugins.enablePlugin(${JSON.stringify(PLUGIN_ID)}); await new Promise((r) => setTimeout(r, 1500)); return true;`);
+        }
+      } catch (e) {
+        console.log(`  Bilder (Schluessel, Einstellungsdatei) nicht aufgenommen: ${(e as Error).message}`);
+      }
     };
     try {
       await gemessen(K1_NAME, async () => {
@@ -4316,6 +4349,7 @@ const standSektion: Section = {
         if (fertig === null) throw new Error("der Lauf kam nicht zu einem Ergebnis");
         const wert = await cdp.evaluate<string>(`const el = document.querySelector(".sd-gen-view .okit-stream-body"); return el ? getComputedStyle(el).userSelect : "(kein .okit-stream-body)";`);
         record(K1_NAME, wert === "text", `userSelect = ${wert}`);
+        await bild(cdp, "k-antwort.png", ".sd-gen-view");
         // K3 haengt am selben Lauf: uebernehmen und die Notiz lesen.
         await gemessen(K3_NAME, async () => {
           const notiz = await uebernimm(cdp, STREAM_QUELLE);
@@ -4352,12 +4386,17 @@ const standSektion: Section = {
             `);
             const offen = await oeffneTab(cdp, ctx);
             try {
-              return await offen.ziel.evaluate<boolean>(`
-                const zeile = [...document.querySelectorAll(".vertical-tab-content .setting-item")].find((z) => ["Copy into model profile", "Ins Modellprofil übernehmen"].includes((z.querySelector(".setting-item-name")?.textContent ?? "").trim()));
+              const zeile = `[...document.querySelectorAll(".vertical-tab-content .setting-item")].find((z) => ["Copy into model profile", "Ins Modellprofil übernehmen"].includes((z.querySelector(".setting-item-name")?.textContent ?? "").trim()))`;
+              const da = await offen.ziel.evaluate<boolean>(`
+                const zeile = ${zeile};
                 if (!zeile || zeile.getBoundingClientRect().height === 0) return false;
-                if (${klicke}) { zeile.querySelector("button")?.click(); await new Promise((r) => setTimeout(r, 500)); }
+                zeile.scrollIntoView({ block: "center" });
                 return true;
               `);
+              if (!da) return false;
+              await bild(offen.ziel, "k-modellprofil.png", ".vertical-tab-content");
+              if (klicke) await offen.ziel.evaluate(`${zeile}?.querySelector("button")?.click(); await new Promise((r) => setTimeout(r, 500)); return true;`);
+              return true;
             } finally { await schliesseTab(cdp, offen); }
           };
           const beiVorgabe = await zeigt(8192, false);
@@ -4370,6 +4409,8 @@ const standSektion: Section = {
           await entferneFakeManager(cdp, { invalidiere: [PLUGIN_ID] }).catch(() => undefined);
         }
       });
+      // Nur Bilder, keine Pruefpunkte: die Zeile mit dem Schluessel eines anderen Servers und die Meldung zur unlesbaren Einstellungsdatei.
+      if (shotDir) await gemesseneBilder();
     } finally {
       await leereHalter(cdp).catch(() => undefined);
       await cdp.evaluate(`const p = ${P}; Object.assign(p.settings, ${vorher}); await p.saveSettings(); p.llm.invalidate(); return true;`).catch(() => undefined);

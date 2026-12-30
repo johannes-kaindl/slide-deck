@@ -121,6 +121,10 @@ Der erste Lauf nach der Profilanlage ist ein Aufwärmlauf. Verbindliche Regeln z
 | ER4 | Ergebnis aus dem Verlauf als Ausgangslage | eine Handänderung danach bleibt stehen; Gegenprobe im selben Punkt: ohne sie wird ersetzt |
 | PS1 | Platzhalter des Pseudonymizers | Fake der API v1 im Plugin-Register: die Vorschau zeigt bei „Klartext zeigen“ den Klartext, sonst den Platzhalter; die Notiz bleibt byte-gleich |
 | BE1 | Bildplatz einfügen | der Dialog (`pickItem` des Kits) zeigt sechs Funktionen mit zweiter Zeile, Enter schreibt den `slide-image`-Block |
+| K1 | Antworttext im Erzeugen-Tab ist markierbar | `userSelect` des Antwort-Bereichs nach einem Lauf gegen den Stub ist `text` |
+| K2 | Cmd+Enter im Auftragsfeld startet den Lauf | nur macOS: die Taste per CDP ins Feld, der Stub sieht genau eine Anfrage |
+| K3 | Abfrage in der Antwort bleibt Text | Antwort mit ```` ```dataview ````-Fence, übernehmen: in der Deck-Notiz steht kein ausführbarer Fence |
+| K4 | Zeile „Ins Modellprofil übernehmen“ | Fake-Manager mit `adoptProfile`: bei der Vorgabe fehlt die Zeile, bei geänderter Antwortlänge steht sie und der Knopf gibt den Wert weiter. Mit `SMOKE_SHOT_DIR` entstehen Bilder (auch Schlüssel eines anderen Servers und unlesbare Einstellungsdatei, ohne Prüfpunkt) |
 
 **A8 und D2 fahren gegen `docs/themes/regression-deck.md`.** Der Treiber schreibt den Prüfling zur Laufzeit als `Regression deck.md` in den Vault und räumt ihn danach in den Papierkorb (`--keep` lässt ihn liegen). Bewusst keine zweite Kopie im Fixture: der Prüfling hat eine Quelle, und die Gegenprobe soll die Quelle treffen, nicht einen Stand von gestern.
 
