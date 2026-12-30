@@ -49,6 +49,7 @@ import {
   closeExtraLeaves,
   entferneFakeManager,
   installFakeManager,
+  clickReal,
   istAbgebrochen,
   ladePluginNeu,
   notices,
@@ -441,6 +442,12 @@ const ABSCHNITT_PUNKTE: Record<string, readonly string[]> = {
     "G16 Pflicht (b), Gegenprobe: ohne Rollbalken wird etwas unerreichbar",
   ],
   ersetzen: [ER1_NAME, ER2_NAME, ER3_NAME, ER4_NAME],
+  stand: [
+    "K1 Antworttext im Erzeugen-Tab ist markierbar (userSelect: text)",
+    "K2 Cmd+Enter im Auftragsfeld startet den Lauf (echte Taste, nur macOS)",
+    "K3 Abfrage in der Antwort bleibt in der Deck-Notiz Text",
+    "K4 „Ins Modellprofil uebernehmen“: erst bei geaenderter Antwortlaenge, der Knopf gibt sie an den Manager",
+  ],
   anfrage: [
     "R1 Abschnitt „Anfrage“ klappt auf und wieder zu",
     "R2 Wert ueberschreiben, dann zuruecksetzen — der Abschnitt bleibt aufgeklappt (zwei Edits hintereinander)",
@@ -4278,7 +4285,100 @@ const ersetzenSektion: Section = {
   },
 };
 
-const SECTIONS: Section[] = [vorschau, mermaid, bildplaetze, einstellungen, anfrage, verbindung, endpunktQuelle, explorer, schriftSektion, exportSektion, ersetzenSektion, chatSektion];
+/** K — Verhalten aus dem gehobenen Kit, das an 0.33.0 rot ist. Gegenstelle ist der LLM-Stub, K4 nutzt den zentralen Fake-Manager. */
+const [K1_NAME, K2_NAME, K3_NAME, K4_NAME] = [
+  "K1 Antworttext im Erzeugen-Tab ist markierbar (userSelect: text)",
+  "K2 Cmd+Enter im Auftragsfeld startet den Lauf (echte Taste, nur macOS)",
+  "K3 Abfrage in der Antwort bleibt in der Deck-Notiz Text",
+  "K4 „Ins Modellprofil uebernehmen“: erst bei geaenderter Antwortlaenge, der Knopf gibt sie an den Manager",
+] as const;
+const standSektion: Section = {
+  key: "stand",
+  title: "K · Markieren, Cmd+Enter, Abfragen als Text, Modellprofil",
+  async run(cdp, ctx) {
+    const P = `app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}]`;
+    const DECK = deckVon(STREAM_QUELLE);
+    const stub = await startLlmStub({ models: ["k-modell"], takt: 20, standard: { text: "---\ntheme: kami\n---\n# Abfrage\n\n```dataview\nLIST\n```\n\n---\n\n# Zwei\n\nText", model: "k-modell" } });
+    const vorher = await cdp.evaluate<string>(`const s = ${P}.settings; return JSON.stringify({ llmEndpoints: s.llmEndpoints, llmMaxTokens: s.llmMaxTokens, choice: s.choice });`);
+    erzeugtePfade.push(STREAM_QUELLE, DECK);
+    const gemessen = async (name: string, f: () => Promise<void>): Promise<void> => {
+      try { await f(); } catch (e) { bilanz.unmeasured(name, `Messung abgebrochen: ${(e as Error).message}`); }
+    };
+    const oeffne = async (): Promise<void> => {
+      const grund = await oeffneErzeugenPanel(cdp, stub, { modell: "k-modell" });
+      if (grund !== null) throw new Error(grund);
+    };
+    try {
+      await gemessen(K1_NAME, async () => {
+        await oeffne();
+        await cdp.evaluate(KLICK_SENDEN);
+        const fertig = await pollUntil<number>(cdp, `const h = ${P}.desk.panelHost; const n = h.session().rounds.rounds.length; return !h.busy() && n > 0 ? n : null;`, 30_000, 250);
+        if (fertig === null) throw new Error("der Lauf kam nicht zu einem Ergebnis");
+        const wert = await cdp.evaluate<string>(`const el = document.querySelector(".sd-gen-view .okit-stream-body"); return el ? getComputedStyle(el).userSelect : "(kein .okit-stream-body)";`);
+        record(K1_NAME, wert === "text", `userSelect = ${wert}`);
+        // K3 haengt am selben Lauf: uebernehmen und die Notiz lesen.
+        await gemessen(K3_NAME, async () => {
+          const notiz = await uebernimm(cdp, STREAM_QUELLE);
+          if (!notiz.includes("LIST")) throw new Error("keine Deck-Notiz mit der Antwort");
+          record(K3_NAME, !/^```dataview$/m.test(notiz), /^```dataview$/m.test(notiz) ? "Zaun steht ausfuehrbar in der Notiz" : `Zaun ist Text (U+2060: ${notiz.includes("\u2060")})`);
+        });
+      });
+      if (process.platform !== "darwin") bilanz.skipped(K2_NAME, "Cmd+Enter ist nur am Mac gemessen");
+      else await gemessen(K2_NAME, async () => {
+        await oeffne();
+        stub.loescheMitschnitt();
+        await clickReal(cdp, `document.querySelector(".sd-gen-view .okit-prompt-panel-input")`);
+        const taste = { modifiers: 4, key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13 };
+        for (const type of ["rawKeyDown", "keyUp"]) await cdp.send("Input.dispatchKeyEvent", { type, ...taste });
+        await new Promise((r) => setTimeout(r, 3000));
+        const n = stub.anfragen().filter((a) => a.route === "chat").length;
+        record(K2_NAME, n === 1, `${n} Anfrage(n) am Stub nach Cmd+Enter`);
+      });
+      await gemessen(K4_NAME, async () => {
+        await leereHalter(cdp);
+        await installFakeManager(cdp, { endpunkte: [{ id: "fake-k", label: "Fake-Endpunkt", url: stub.url, models: ["k-modell"], configModel: "keins" }], invalidiere: [PLUGIN_ID] });
+        try {
+          const zeigt = async (laenge: number, klicke: boolean): Promise<boolean> => {
+            await cdp.evaluate(`
+              globalThis.__sdAdopt ??= [];
+              app.plugins.plugins["llm-endpoint-manager"].api.adoptProfile = async (model, values) => { globalThis.__sdAdopt.push({ model, values }); return { profile: { id: "p", name: model, models: [model] }, filled: Object.keys(values) }; };
+              const p = ${P};
+              p.settings.choice = {};
+              p.settings.llmMaxTokens = ${laenge};
+              await p.saveSettings();
+              p.llm.invalidate();
+              await p.llm.resolve({ force: true });
+              return true;
+            `);
+            const offen = await oeffneTab(cdp, ctx);
+            try {
+              return await offen.ziel.evaluate<boolean>(`
+                const zeile = [...document.querySelectorAll(".vertical-tab-content .setting-item")].find((z) => ["Copy into model profile", "Ins Modellprofil übernehmen"].includes((z.querySelector(".setting-item-name")?.textContent ?? "").trim()));
+                if (!zeile || zeile.getBoundingClientRect().height === 0) return false;
+                if (${klicke}) { zeile.querySelector("button")?.click(); await new Promise((r) => setTimeout(r, 500)); }
+                return true;
+              `);
+            } finally { await schliesseTab(cdp, offen); }
+          };
+          const beiVorgabe = await zeigt(8192, false);
+          const beiAenderung = await zeigt(4000, true);
+          const aufrufe = await cdp.evaluate<{ model: string; values: { maxTokens?: number } }[]>(`return globalThis.__sdAdopt ?? [];`);
+          record(K4_NAME, !beiVorgabe && beiAenderung && aufrufe.length === 1 && aufrufe[0]?.values.maxTokens === 4000,
+            `Zeile bei Vorgabe: ${beiVorgabe} · bei 4000: ${beiAenderung} · Aufrufe: ${JSON.stringify(aufrufe)}`);
+        } finally {
+          await cdp.evaluate(`delete globalThis.__sdAdopt; return true;`).catch(() => undefined);
+          await entferneFakeManager(cdp, { invalidiere: [PLUGIN_ID] }).catch(() => undefined);
+        }
+      });
+    } finally {
+      await leereHalter(cdp).catch(() => undefined);
+      await cdp.evaluate(`const p = ${P}; Object.assign(p.settings, ${vorher}); await p.saveSettings(); p.llm.invalidate(); return true;`).catch(() => undefined);
+      await stub.stop();
+    }
+  },
+};
+
+const SECTIONS: Section[] = [vorschau, mermaid, bildplaetze, einstellungen, anfrage, verbindung, endpunktQuelle, explorer, schriftSektion, exportSektion, ersetzenSektion, chatSektion, standSektion];
 
 // --- Lauf --------------------------------------------------------------------
 

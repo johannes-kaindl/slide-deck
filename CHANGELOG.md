@@ -4,6 +4,34 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 ## [Unreleased]
 
+### Added
+
+- With an LLM Endpoint Manager that has model profiles, the profile of the chosen model applies to generation requests: sampling values, temperature, thinking level and answer length. Your own values under **Request** come first. A profile's answer length is used instead of **Max output tokens**.
+- New settings row **Copy into model profile**, shown with such a manager once **Max output tokens** differs from the default. It fills only what the profile leaves open.
+- The list of rounds and the preview name the model that answered.
+
+### Changed
+
+- If the settings file is there but cannot be read, Slide Deck no longer starts with default settings. A notice names the file and offers **Start over with default settings**.
+
+### Fixed
+
+- The text of an answer in the sidebar can be selected and copied.
+- Replacing the deck note, restoring a version, setting a theme and inserting a generated image count as done only when the change is saved. If that cannot be confirmed, a message says so.
+- Writing into a note that is open no longer lets Obsidian save the old text over the change, and no longer loses text typed meanwhile.
+- A note that is not saved as UTF-8 is no longer changed.
+- Inserting an image slot beside a numbered list no longer renumbers your own lines.
+- Cmd+Enter on the Mac sends the request from the request field.
+- On the iPhone, the themes folder is hidden in the file explorer again.
+- In a German interface, the reason of a failed request is a German sentence.
+- Settings are less often lost when they change on two devices or cannot be saved; a notice says when a save did not reach the file.
+
+### Security
+
+- Queries and commands of other plugins that a model writes into a deck, its header, footer or sender stay text, also in decks from the history and in notes saved from past requests.
+- Error messages no longer repeat a server address as typed, and a request with a key is only sent to `http` or `https` addresses.
+- While the LLM Endpoint Manager waits for its settings, nothing is sent to another endpoint in its place.
+
 ## [0.33.0] — 2026-12-25
 
 ### Added

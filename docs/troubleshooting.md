@@ -24,6 +24,20 @@ Each entry starts with what you see — the wording is the plugin's own English 
 
 **Fix:** nothing, for the first message; the slide is readable as text and you can rewrite it. For the second, run the generation again. Decks you write yourself are not touched.
 
+## Slide Deck does not start
+
+> Slide Deck has not started, because its settings file cannot be read (…).
+
+**Cause:** the plugin's `data.json` is damaged, only half synced or held by another program. Until it can be read, the sidebar, the commands, the settings tab and the image slots are missing. The file stays as it is. If you closed the notice, **Slide Deck: Check settings file** in the command palette shows it again.
+
+**Fix:** if a sync is still running or another program is using the file, let it finish. Otherwise restore the file from a backup or from the version history of Obsidian Sync. Slide Deck then starts by itself.
+
+If there is no good version, press **Start over with default settings** in the notice. All settings go back to their defaults. Your synced devices get the new settings too. The damaged file stays in the plugin folder as `data-unreadable-….json`. It can contain passwords or tokens, so delete it when you no longer need it.
+
+> Slide Deck: The damaged settings file could not be renamed, so nothing was changed (…).
+
+**Fix:** check whether the file is write-protected or in use by another program, then run **Slide Deck: Check settings file** and try again.
+
 ## A slide is flagged as overflowing
 
 > Slide 2: content overflows — condense it

@@ -322,6 +322,8 @@ Generating a presentation (the **Generate** button in the panel **Open presentat
 
 If the **LLM Endpoint Manager** plugin is installed, the endpoints (and their keys) come from it instead: the settings tab then offers an endpoint and model choice, and your local list stays as a fallback for when the manager is off. The manager can also provide **Claude** (native Messages API) as an endpoint; it takes no temperature, so the plugin sends none, and "thinking off" means the lowest effort. With a Claude endpoint the content of the note you generate from is sent to Anthropic.
 
+If the manager has a **model profile** for the chosen model, its sampling values, temperature, thinking level and answer length apply to generation requests. Your own values under **Request** come first; a profile's answer length is used instead of **Max output tokens**. The settings row **Copy into model profile** appears once **Max output tokens** differs from the default.
+
 - **Reachability pings, model lists and the model's context length** are requested when you open the **Generate** tab (or press refresh in its model row) or the settings tab (the settings tab shows the context length under each endpoint row that has a model). These are automatic requests to the configured endpoint(s).
 - **Note contents are sent only when you start a run** (**Generate**, **Change** or the command **Generate presentation from current note**; a change also sends the previous draft). Secrets in the text (private keys, bearer tokens, API keys) are replaced by placeholders on the way out; the generated deck gets the originals back.
 - No telemetry, no analytics, no third-party services.
