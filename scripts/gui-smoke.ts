@@ -4434,6 +4434,7 @@ const netzSektion: Section = {
   title: "NZ · Netzinhalte erst nach Erlaubnis",
   async run(cdp) {
     const zaehler = await startZaehler();
+    let livePreviewVorher: boolean | null = null;
     try {
       const stamm = `smoke-netz-${new URL(zaehler.url).port}`;
       const notiz = `${stamm}.md`;
@@ -4464,6 +4465,17 @@ const netzSektion: Section = {
         return true;
       `);
       const warte = (ms: number): Promise<void> => new Promise((ok) => setTimeout(ok, ms));
+      // Die Live-Vorschau des Editors laedt Netzbilder selbst; gezaehlt werden soll nur das Plugin, also Quelltext.
+      // Kontrolle: die bloss geoeffnete Notiz erzeugt keine Anfrage.
+      livePreviewVorher = await cdp.evaluate<boolean>(`
+        const v = app.vault.getConfig("livePreview");
+        app.vault.setConfig("livePreview", false);
+        app.workspace.detachLeavesOfType("markdown");
+        return v;
+      `);
+      if (!(await openExisting(cdp, notiz, "source"))) throw new Error(`Notiz fehlt im Vault: ${notiz}`);
+      await warte(3000);
+      const nurNotiz = zaehler.pfade().length;
       const ANSICHT = `app.workspace.getLeavesOfType(${JSON.stringify(VIEW_TYPE)})[0]?.view.containerEl`;
       const KNOPF = `${ANSICHT}?.querySelector("button.sd-remote-btn")`;
 
@@ -4520,11 +4532,14 @@ const netzSektion: Section = {
 
       const stile = stand.stilLaenge > 0 && stand.fill !== "" && stand.fill !== "rgb(0, 0, 0)";
       record(NZ1_NAME,
-        folien === 3 && vorschau === 0 && pngZahl === 3 && pdf === true && gesperrt === 0
+        nurNotiz === 0 && folien === 3 && vorschau === 0 && pngZahl === 3 && pdf === true && gesperrt === 0
           && stand.knopf === "Allow for this deck" && geklickt && angekommen().length === marken.length
           && stile && stand.bildBreite > 0,
-        `Folien ${folien} · Anfragen gesperrt: Vorschau ${vorschau}, nach PNG ${nachPng}, nach PDF ${gesperrt} · PNG ${pngZahl ?? "keine drei"} · PDF ${pdf === true} · Zeile ${JSON.stringify(stand.zeile)} · Knopf ${JSON.stringify(stand.knopf)}, geklickt ${geklickt} · danach angekommen ${JSON.stringify(angekommen())} · Mermaid-Stil ${stand.stilLaenge} Zeichen, fill ${JSON.stringify(stand.fill)} · Vault-Bild ${stand.bildBreite} px`);
-    } finally { await zaehler.close(); }
+        `Folien ${folien} · Anfragen nur Notiz im Editor: ${nurNotiz} · Anfragen gesperrt: Vorschau ${vorschau}, nach PNG ${nachPng}, nach PDF ${gesperrt} · PNG ${pngZahl ?? "keine drei"} · PDF ${pdf === true} · Zeile ${JSON.stringify(stand.zeile)} · Knopf ${JSON.stringify(stand.knopf)}, geklickt ${geklickt} · danach angekommen ${JSON.stringify(angekommen())} · Mermaid-Stil ${stand.stilLaenge} Zeichen, fill ${JSON.stringify(stand.fill)} · Vault-Bild ${stand.bildBreite} px`);
+    } finally {
+      if (livePreviewVorher !== null) await cdp.evaluate(`app.vault.setConfig("livePreview", ${JSON.stringify(livePreviewVorher)}); return true;`).catch(() => undefined);
+      await zaehler.close();
+    }
   },
 };
 
