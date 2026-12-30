@@ -12,6 +12,7 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 ### Changed
 
+- An API key in Slide Deck's own endpoint list belongs to the server it was entered for. If the address of an entry changes to another server, also through sync, the row says which server the key belongs to and offers **Use it here too**. Keys that are set up keep working. The list also says when a key is not stored on this device.
 - If the settings file is there but cannot be read, Slide Deck no longer starts with default settings. A notice names the file and offers **Start over with default settings**.
 
 ### Fixed
