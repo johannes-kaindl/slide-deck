@@ -4393,11 +4393,16 @@ const standSektion: Section = {
         await oeffne();
         stub.loescheMitschnitt();
         await clickReal(cdp, `document.querySelector(".sd-gen-view .okit-prompt-panel-input")`);
+        // Diagnose: ein Rot soll sagen, ob die Taste am Feld ankam, welches Blatt aktiv war und ob das Fenster vorn war.
+        await cdp.evaluate(`window.__sdTaste = 0; document.querySelector(".sd-gen-view .okit-prompt-panel-input")?.addEventListener("keydown", (e) => { if (e.key === "Enter") window.__sdTaste++; }); return true;`);
+        const lage = `return { blatt: app.workspace.activeLeaf?.view.getViewType() ?? null, fokus: document.activeElement?.className ?? null, vorn: document.hasFocus(), sicht: document.visibilityState, tasten: window.__sdTaste };`;
+        const davor = await cdp.evaluate<Record<string, unknown>>(lage);
         const taste = { modifiers: 4, key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13 };
         for (const type of ["rawKeyDown", "keyUp"]) await cdp.send("Input.dispatchKeyEvent", { type, ...taste });
         await new Promise((r) => setTimeout(r, 3000));
+        const danach = await cdp.evaluate<Record<string, unknown>>(lage);
         const n = stub.anfragen().filter((a) => a.route === "chat").length;
-        record(K2_NAME, n === 1, `${n} Anfrage(n) am Stub nach Cmd+Enter`);
+        record(K2_NAME, n === 1, `${n} Anfrage(n) am Stub nach Cmd+Enter · davor ${JSON.stringify(davor)} · danach ${JSON.stringify(danach)}`);
       });
       await gemessen(K4_NAME, async () => {
         await leereHalter(cdp);
